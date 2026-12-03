@@ -1,0 +1,132 @@
+<script>
+// Read-only quality checks over the same GIS snapshot used by map and diagrams.
+function amKey(v){return String(v==null?'':v).trim().toUpperCase();}
+function amPlacement(n){try{var p=JSON.parse(n.Penempatan_Aset||'{}');return p&&typeof p==='object'&&!Array.isArray(p)?p:{};}catch(e){return null;}}
+function amGps(v){var a=String(v||'').split(',');return a.length===2&&a.every(function(x){return x.trim()!==''&&Number.isFinite(Number(x));})&&Math.abs(Number(a[0]))<=90&&Math.abs(Number(a[1]))<=180;}
+function amAudit(data){
+  var nodes=data.nodes||[],cables=data.kabel||[],slots=data.slots||[],byId=new Map(),ids=new Map(),uids=new Map(),issues=[];
+  function add(kind,id,code,message){issues.push({kind:kind,id:id,code:code,message:message});}
+  nodes.forEach(function(n){var k=amKey(n.ID_Node);if(k)byId.set(k,n);});
+  nodes.concat(cables).forEach(function(n){var kind=n.ID_Node!=null?'node':'cable',id=String(kind==='node'?n.ID_Node:n.ID_Kabel),key=kind+':'+amKey(id),uid=amKey(n.UID_Aset);if(!amKey(id))add(kind,id,'id','Kode aset belum tersedia.');else if(ids.has(key))add(kind,id,'id','Kode aset ganda; perlu diperiksa sebelum integrasi.');else ids.set(key,true);if(!uid)add(kind,id,'uid','Belum memiliki UID tetap untuk integrasi perangkat.');else if(uids.has(uid))add(kind,id,'uid','UID dipakai lebih dari satu aset.');else uids.set(uid,true);});
+  nodes.forEach(function(n){
+    var p=amPlacement(n),seen=new Set([amKey(n.ID_Node)]),parent=p&&amKey(p.parent),root=n,broken=false;
+    if(!p)add('node',n.ID_Node,'placement','Format penempatan aset tidak dapat dibaca.');
+    while(parent){if(seen.has(parent)){add('node',n.ID_Node,'placement','Penempatan membentuk lingkaran.');broken=true;break;}seen.add(parent);var next=byId.get(parent);if(!next){add('node',n.ID_Node,'placement','Lokasi induk '+parent+' tidak ditemukan.');broken=true;break;}root=next;var nextP=amPlacement(root);parent=nextP&&amKey(nextP.parent);}
+    if(!broken&&!amGps(root.Koordinat_GPS))add('node',n.ID_Node,'gps','Koordinat lokasi belum valid; aset sulit ditampilkan di peta.');
+    if(amKey(n.Jenis_Node)==='OLT'&&!slots.some(function(s){return amKey(s.Lokasi)===amKey(n.ID_Node);}))add('node',n.ID_Node,'pon','Belum ada port PON terdokumentasi pada OLT.');
+  });
+  cables.forEach(function(k){
+    var a=amKey(k.Dari_Node),b=amKey(k.Ke_Node);
+    if(!byId.has(a)||!byId.has(b))add('cable',k.ID_Kabel,'endpoint','Salah satu ujung kabel belum menunjuk aset yang tersedia.');else if(a===b)add('cable',k.ID_Kabel,'endpoint','Kedua ujung kabel menunjuk aset yang sama.');
+    var route;try{route=JSON.parse(k.Jalur_Koordinat||'null');}catch(e){}
+    if(!Array.isArray(route)||route.length<2||!route.every(function(p){return Array.isArray(p)&&p.length===2&&amGps(p.join(','));}))add('cable',k.ID_Kabel,'route','Jalur kabel belum mempunyai rute peta yang valid.');
+    var cap=Number(k.Kapasitas_Core);if(!Number.isInteger(cap)||cap<1)add('cable',k.ID_Kabel,'capacity','Kapasitas core kabel belum valid.');
+  });
+  return {issues:issues,nodes:nodes.length,cables:cables.length,active:nodes.filter(function(n){return /^(OLT|ONT|ONU|ROUTER|SWITCH)$/i.test(String(n.Jenis_Node||'').trim());}),legacyPon:nodes.filter(function(n){return amKey(n.Jenis_Node)!=='OLT'&&slots.some(function(p){return amKey(p.Lokasi)===amKey(n.ID_Node);});}),affected:new Set(issues.map(function(x){return x.kind+':'+amKey(x.id);})).size};
+}
+var amState={filter:'all'};
+function amReady(){return !!nvData().revision&&!gisManagementState.busy&&!gisManagementState.error&&!nv.loading;}
+function amOpenIssue(issue){if(!amReady()||!gisManagementAllowed())return;if(issue.kind==='node'){bukaPusatJaringanGIS(issue.id,issue.code==='pon'?'diagram':'device');}else{var cable=(nvData().kabel||[]).find(function(k){return amKey(k.ID_Kabel)===amKey(issue.id);});if(cable&&cable.Dari_Node)bukaPusatJaringanGIS(cable.Dari_Node,'cables');else Swal.fire('Ujung kabel belum tersedia','Periksa kabel ini melalui Inventaris dan pulihkan aset ujungnya dari cadangan bila diperlukan.','info');}}
+function amRender(){
+  var box=nvEl('amPanel');if(!box||!gisManagementAllowed())return;box.replaceChildren();
+  var banner=gisSimpleEl('div',undefined,box,'am-banner');gisSimpleEl('h3','Monitoring & kesiapan data',banner);gisSimpleEl('p','Belum terhubung ke perangkat nyata. Halaman ini memeriksa dokumentasi aset; status online, alarm, trafik, dan sinyal langsung belum tersedia.',banner,'mb-0 small');
+  if(!amReady()){gisSimpleEl('p',gisManagementState.busy||nv.loading?'Sedang memuat data jaringan…':gisManagementState.error?'Data terbaru gagal dimuat. Gunakan Muat ulang data sebelum menilai kondisi aset.':'Muat data jaringan terlebih dahulu.',box,'am-empty');return;}
+  var report=amAudit(nvData()),grid=gisSimpleEl('div',undefined,box,'am-grid');
+  [[report.nodes,'Aset terdokumentasi'],[report.cables,'Kabel terdokumentasi'],[report.active.length,'Perangkat aktif dalam inventaris'],[report.affected,'Aset perlu pemeriksaan data']].forEach(function(x){var c=gisSimpleEl('div',undefined,grid,'am-metric');gisSimpleEl('strong',String(x[0]),c);gisSimpleEl('span',x[1],c,'small');});
+  report.legacyPon.forEach(function(n){var note=gisSimpleEl('div',undefined,box,'am-banner');gisSimpleEl('strong','Konfigurasi PON lama · '+(n.Nama_Lokasi||n.ID_Node),note);gisSimpleEl('p','Port PON masih tercatat pada lokasi ini. Perangkat OLT terpisah perlu dicocokkan dengan kondisi lapangan sebelum dihubungkan.',note,'small mt-2');gisSimpleButton(note,'Lihat diagram PON',function(){bukaPusatJaringanGIS(n.ID_Node,'diagram');},'btn btn-sm btn-outline-primary');});gisSimpleEl('h3','Perangkat untuk integrasi berikutnya',box);gisSimpleEl('p','OLT, router, switch, dan ONT/ONU di bawah ini adalah catatan inventaris. ODP, closure, dan kabel adalah aset pasif. Keterangan fisik “Normal” tidak berarti perangkat sedang online.',box,'small text-muted');
+  var wrap=gisSimpleEl('div',undefined,box,'am-active'),table=gisSimpleEl('table',undefined,wrap,'w-100'),head=gisSimpleEl('tr',undefined,gisSimpleEl('thead',undefined,table));['Perangkat','Jenis','Koneksi monitoring','Tindakan'].forEach(function(t){gisSimpleEl('th',t,head);});var body=gisSimpleEl('tbody',undefined,table);
+  report.active.forEach(function(n){var tr=gisSimpleEl('tr',undefined,body);gisSimpleEl('td',(n.Nama_Lokasi||n.ID_Node)+' · '+n.ID_Node,tr);gisSimpleEl('td',n.Jenis_Node,tr);gisSimpleEl('td','Belum dihubungkan',tr);gisSimpleButton(gisSimpleEl('td',undefined,tr),'Identitas & port',function(){nvIdentity(n);},'btn btn-sm btn-outline-secondary');});
+  if(!report.active.length)gisSimpleEl('p','Belum ada OLT, router, switch, atau ONT/ONU dalam inventaris.',wrap,'small');
+  gisSimpleEl('h3','Yang perlu dirapikan',box,'mt-4');gisSimpleEl('p',report.issues.length+' temuan dokumentasi. Pemeriksaan ini tidak membuktikan kesesuaian kondisi di lapangan; konfirmasi bersama tim tetap diperlukan.',box,'small text-muted');
+  var filter=gisSimpleEl('select',undefined,box,'form-select form-select-sm');filter.id='amFilter';filter.setAttribute('aria-label','Saring pemeriksaan data');[['all','Semua pemeriksaan'],['uid','Identitas aset'],['placement','Penempatan'],['gps','Koordinat'],['pon','Port PON'],['endpoint','Ujung kabel'],['route','Rute kabel'],['capacity','Kapasitas kabel'],['id','Kode aset']].forEach(function(x){var o=gisSimpleEl('option',x[1],filter);o.value=x[0];});filter.value=amState.filter;filter.onchange=function(){amState.filter=filter.value;amRender();nvEl('amFilter').focus();};
+  var identity=report.issues.filter(function(x){return x.code==='uid';});if(identity.length&&(amState.filter==='all'||amState.filter==='uid')){var note=gisSimpleEl('div',undefined,box,'am-banner');gisSimpleEl('strong',identity.length+' aset memerlukan penyiapan identitas integrasi',note);gisSimpleEl('p','Identitas tetap aset lama perlu disiapkan melalui migrasi terpusat dengan cadangan dan pemeriksaan referensi.',note,'small mt-2 mb-0');var details=gisSimpleEl('details',undefined,note);gisSimpleEl('summary','Lihat daftar aset',details);identity.forEach(function(x){gisSimpleEl('p',x.id+' · '+x.message,details,'small mb-1');});}var list=gisSimpleEl('div',undefined,box,'am-list'),items=report.issues.filter(function(x){return x.code!=='uid'&&(amState.filter==='all'||x.code===amState.filter);});items.slice(0,100).forEach(function(issue){var row=gisSimpleEl('div',undefined,list,'am-issue'),text=gisSimpleEl('div',undefined,row);gisSimpleEl('strong',issue.id||'Tanpa kode',text);gisSimpleEl('p',issue.message,text);gisSimpleButton(row,'Tinjau',function(){amOpenIssue(issue);},'btn btn-sm btn-outline-primary');});
+  if(!items.length&&amState.filter!=='uid')gisSimpleEl('p',amState.filter==='all'?'Tidak ada temuan struktur lain pada pemeriksaan ini. Kesesuaian lapangan belum dinilai.':'Tidak ada temuan untuk kategori ini. Verifikasi lapangan belum dinilai.',list,'am-empty');if(items.length>100)gisSimpleEl('p','Menampilkan 100 dari '+items.length+' temuan. Gunakan filter untuk mempersempit.',box,'small');
+}
+(function(){
+  var root=nvEl('networkManagementView'),tabs=root.querySelector('.mg-tabs'),button=gisSimpleButton(tabs,'Monitoring',function(){gisManagementSelectTab('monitor');},'btn btn-outline-primary');button.id='amTab';button.setAttribute('role','tab');button.setAttribute('aria-controls','amPanel');button.setAttribute('aria-selected','false');
+  var panel=gisSimpleEl('section',undefined,root.querySelector('.mg-surface'),'mg-pane');panel.id='amPanel';panel.hidden=true;panel.setAttribute('role','tabpanel');panel.setAttribute('aria-labelledby','amTab');
+  var oldSelect=gisManagementSelectTab;gisManagementSelectTab=function(tab){var monitor=tab==='monitor';oldSelect(monitor?'dc':tab);panel.hidden=!monitor;button.setAttribute('aria-selected',String(monitor));button.tabIndex=monitor?0:-1;if(monitor){gisManagementState.tab='monitor';root.querySelectorAll('[data-mg-tab]').forEach(function(b){b.setAttribute('aria-selected','false');b.tabIndex=-1;});['mgPanelDc','mgPanelAssets','mgPanelDiagram'].forEach(function(id){nvEl(id).hidden=true;});amRender();}amHighlight();};
+  // Capture replaces the old three-tab arrow handler so the new tab is reachable.
+  tabs.addEventListener('keydown',function(e){if(!['ArrowRight','ArrowLeft','Home','End'].includes(e.key))return;var list=Array.from(tabs.querySelectorAll('[role=tab]:not([hidden])')),i=list.indexOf(e.target);if(i<0)return;e.preventDefault();e.stopImmediatePropagation();var next=e.key==='Home'?0:e.key==='End'?list.length-1:(i+(e.key==='ArrowRight'?1:list.length-1))%list.length;gisManagementSelectTab(list[next]===button?'monitor':list[next].dataset.mgTab);list[next].focus();},true);
+  var oldRender=gisManagementRender;gisManagementRender=function(){oldRender();if(gisManagementState.tab==='monitor')amRender();};
+  window.addEventListener('gis:load-end',function(){if(gisManagementState.tab==='monitor')amRender();});
+  var map=nvEl('menuOdcOdp'),dc=nvEl('menuNetworkManagement'),menu=map.parentNode,original=Array.from(menu.children),operations=gisSimpleEl('section');operations.className='am-operations';operations.id='amOperations';operations.setAttribute('aria-labelledby','amOperationsTitle');gisSimpleEl('div','Operasional & administrasi',operations,'am-operations-title').id='amOperationsTitle';var net=gisSimpleEl('div','ASET & MONITORING',undefined,'menu-group');menu.prepend(net,map,dc);dc.querySelector('div').lastChild.textContent=' Data Center';
+  original.forEach(function(el){if(el===map||el===dc||(el.getAttribute('onclick')||'').includes('logout('))return;if(el.classList.contains('menu-group')&&el.textContent==='Teknisi & Jaringan')el.textContent='Teknisi';operations.appendChild(el);});
+  function entry(label,id,tab){var b=gisSimpleButton(menu,label,function(){amGo(tab,b);},'menu-item am-nav-button');b.id=id;b.dataset.amEntry=tab;menu.insertBefore(b,operations.parentNode===menu?operations:null);return b;}
+  entry('Inventaris aset & kabel','amInventoryNav','assets');entry('Monitoring & kesiapan','amMonitorNav','monitor');menu.appendChild(operations);var logout=original.find(function(el){return (el.getAttribute('onclick')||'').includes('logout(');});if(logout)menu.appendChild(logout);
+  var oldAccess=terapkanMenuAkses;terapkanMenuAkses=function(){oldAccess.apply(this,arguments);amAccess();};
+  var oldSwitch=switchView;switchView=function(view){oldSwitch(view);if(nvEl(view)&&nvEl(view).classList.contains('active-view')){if(view==='networkManagementView'&&gisManagementState.tab==='monitor')amRender();amHighlight();}};
+  amAccess();
+})();
+function amAccess(){var allowed=gisManagementAllowed();['amInventoryNav','amMonitorNav'].forEach(function(id){nvEl(id).hidden=!allowed;});}
+function amGo(tab,button){if(!gisManagementAllowed()||nv.busy||nv.mode!=='select')return;navigasiAman('networkManagementView',button);if(nvEl('networkManagementView').classList.contains('active-view'))gisManagementSelectTab(tab);}
+function amHighlight(){var page=nvEl('networkManagementView');if(!page||!page.classList.contains('active-view'))return;var selected=gisManagementState.tab==='assets'?'amInventoryNav':gisManagementState.tab==='monitor'?'amMonitorNav':'menuNetworkManagement';['amInventoryNav','amMonitorNav','menuNetworkManagement'].forEach(function(id){var b=nvEl(id);if(!b)return;b.classList.toggle('active',id===selected);if(id===selected)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});var heading=nvEl('networkManagementView').querySelector('.mg-heading h2'),intro=nvEl('networkManagementView').querySelector('.mg-intro');heading.textContent=selected==='amMonitorNav'?'Monitoring & Kesiapan Data':selected==='amInventoryNav'?'Inventaris Aset & Kabel':'Data Center & Diagram';intro.textContent=selected==='amMonitorNav'?'Periksa kesiapan dokumentasi dan persiapkan pembacaan perangkat nyata.':selected==='amInventoryNav'?'Cari aset dan kabel dari inventaris yang sama dengan peta.':'Pilih lokasi atau perangkat, lalu kelola port dan sambungannya melalui diagram.';nvEl('headerTitle').textContent=selected==='amInventoryNav'?'Inventaris Aset & Kabel':selected==='amMonitorNav'?'Monitoring & Kesiapan Data':'Data Center';}
+</script>
+
+<style id="optical-leaflet-style">
+/* Optical Command presentation, scoped to the existing Leaflet workspace. */
+#gisWorkspace#gisWorkspace{--gis-surface:#111c2e;--gis-ink:#e5eefb;--gis-border:#2b3b51;background:var(--gis-surface);color:var(--gis-ink);border:1px solid var(--gis-border);border-radius:18px;overflow:hidden;box-shadow:0 12px 32px #08111e28}
+#gisWorkspace#gisWorkspace .gis-layout{height:calc(100dvh - 205px);min-height:540px}
+#gisWorkspace#gisWorkspace .gis-map-toolbar{background:#0e1727;color:#e5eefb;padding:16px 18px;gap:12px;border-bottom:1px solid #2b3b51}
+#gisWorkspace#gisWorkspace .gis-map-toolbar h5{color:#e5eefb!important;font-size:18px;letter-spacing:-.3px}
+#gisWorkspace#gisWorkspace .gis-map-actions{gap:6px}
+#gisWorkspace#gisWorkspace .gis-map-actions .btn{border-radius:8px;min-height:38px;font-size:12px;border:1px solid #344a64!important;background:#19293d!important;color:#dce8f8!important}
+#gisWorkspace#gisWorkspace .gis-map-actions button[aria-pressed=true]{background:#0b4155!important;color:#8ce4ff!important;border-color:#1eb6d1!important}
+#gisWorkspace#gisWorkspace .gis-map-actions .btn-primary{background:#087d94!important;color:#fff!important}
+#gisWorkspace #nvBar{background:#142135;border-bottom:1px solid #2b3b51;padding:10px 18px;gap:8px;color:#aebed4}
+#gisWorkspace #nvBar .btn{background:#192c43;color:#d9edfc;border:1px solid #38516b;border-radius:8px;font-size:12px;min-height:38px}
+#gisWorkspace #nvBar .badge{background:#23364c!important;color:#a8c0d8;border:1px solid #3c5068;font-weight:500;white-space:normal;text-align:left}
+#gisWorkspace #nvStatus{color:#adc1d7;font-size:11px;line-height:1.5}
+#gisWorkspace #ocCommand{display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:#0e192a;padding:12px 18px;border-bottom:1px solid #2b3b51;position:relative;z-index:1004;flex-shrink:0}
+#gisWorkspace .oc-search{position:relative;flex:1 1 230px;max-width:480px;min-width:0}
+#gisWorkspace #nvSearch{margin:0;min-height:42px;background:#18293e;color:#e5eefb;border:1px solid #3a526d;border-radius:10px;font-size:14px;padding:10px 14px}
+#gisWorkspace #nvSearch::placeholder{color:#91a8bf}
+#gisWorkspace #nvResults{position:absolute;top:calc(100% + 6px);left:0;right:0;background:#152339;color:#dce7f6;border:1px solid #3a526d;box-shadow:0 12px 28px #0005;border-radius:10px;max-height:280px;padding:8px;z-index:1010}
+#gisWorkspace #nvResults[hidden]{display:none!important}
+#gisWorkspace #nvResults button{color:#dce7f6;background:#1c3048;border-color:#36516b;min-height:42px;border-radius:7px}
+#gisWorkspace #ocMetrics{display:flex;gap:18px;font-size:11px;color:#9db2ca;margin-left:auto;flex-wrap:wrap}
+#gisWorkspace #ocMetrics strong{color:#eef6ff;font-size:17px;margin-right:4px;font-variant-numeric:tabular-nums}
+#gisWorkspace #ocLayers{display:flex;gap:7px;flex-wrap:wrap;background:#111e30;padding:10px 18px;border-bottom:1px solid #2b3b51;flex-shrink:0}
+#gisWorkspace #ocLayers button{min-height:34px;border-radius:8px;padding:6px 12px;font-size:11px;background:#17263b;color:#a9bcd3;border:1px solid #334960}
+#gisWorkspace #ocLayers button[aria-pressed=true]{background:#0d3648;color:#8fe6ff;border-color:#168aa6;box-shadow:inset 0 0 0 1px #168aa620}
+#gisWorkspace #ocLayers button span{margin-left:7px;border-radius:5px;background:#ffffff12;padding:1px 5px;font-variant-numeric:tabular-nums}
+#gisWorkspace#gisWorkspace #gisFilters{background:#111c2e;border-color:#2b3b51;width:300px;flex-basis:300px;color:#dce7f6}
+#gisWorkspace#gisWorkspace .text-muted{color:#a4b7cf!important}
+#gisWorkspace#gisWorkspace .gis-close-button{background:#1e3047;color:#dce7f6;border-color:#39506b}
+#gisWorkspace#gisWorkspace .gis-asset-filter{padding:8px 0;min-height:40px}
+#gisWorkspace#gisWorkspace .gis-asset-count{background:#21364f;color:#b6d6ef}
+#gisWorkspace#gisWorkspace .gis-inventory-head>div,#gisWorkspace#gisWorkspace .gis-cable-total{background:#16263b;border-color:#30455e}
+#gisWorkspace#gisWorkspace .gis-inventory-head strong{color:#73d8f4}
+#gisWorkspace#gisWorkspace .gis-asset-section summary{border-color:#30455e;color:#dce7f6}
+#gisWorkspace#gisWorkspace #nvDetail{left:auto;right:16px;top:auto;bottom:16px;width:350px;max-width:calc(100% - 32px);max-height:calc(100% - 230px);background:#142338;color:#e8f1fc;border:1px solid #3b526e;border-top:3px solid #21c1e1;border-radius:14px;padding:18px;box-shadow:0 12px 34px #0006}
+#gisWorkspace#gisWorkspace #nvDetail h3{font-size:18px;padding-right:25px}
+#gisWorkspace#gisWorkspace #nvDetail p{border-bottom:1px solid #2c415a;padding-bottom:10px;line-height:1.6}
+#gisWorkspace#gisWorkspace #nvDetail .btn{background:#20374f;color:#dcecf9;border-color:#3a5672;border-radius:8px;min-height:40px;font-size:12px}
+#gisWorkspace#gisWorkspace #nvDetail .btn-primary{background:#07829c;border-color:#119cba;color:white}
+#gisWorkspace#gisWorkspace .leaflet-control-layers,#gisWorkspace#gisWorkspace .leaflet-bar a{background:#15253a;color:#e5eefb;border-color:#3b526e}
+#gisWorkspace#gisWorkspace .leaflet-control-layers{border:1px solid #3b526e;border-radius:9px}
+#gisWorkspace#gisWorkspace .leaflet-control-layers label{color:#dce7f6}
+#gisWorkspace#gisWorkspace .leaflet-bar{border:1px solid #3b526e;border-radius:9px;overflow:hidden}
+#gisWorkspace#gisWorkspace.gis-fullscreen .gis-layout{height:100%;min-height:0}
+#gisWorkspace#gisWorkspace [hidden]{display:none!important}
+@media(max-width:767px){
+ #gisWorkspace#gisWorkspace{border-radius:12px}
+ #gisWorkspace#gisWorkspace .gis-layout{height:calc(100dvh - 155px);min-height:570px}
+ #gisWorkspace#gisWorkspace .gis-map-toolbar{padding:10px;align-items:flex-start}
+ #gisWorkspace#gisWorkspace .gis-map-toolbar h5{font-size:15px}
+ #gisWorkspace#gisWorkspace .gis-map-actions{width:100%;gap:5px}
+ #gisWorkspace#gisWorkspace .gis-map-actions .btn{min-height:40px;padding:7px 9px;font-size:11px}
+ #gisWorkspace #nvBar{padding:8px 10px}
+ #gisWorkspace #nvStatus{flex-basis:100%;min-width:0}
+ #gisWorkspace #ocCommand{padding:8px 10px;gap:8px}
+ #gisWorkspace .oc-search{flex-basis:100%;max-width:none}
+ #gisWorkspace #nvSearch{font-size:16px}
+ #gisWorkspace #ocMetrics{margin-left:0;gap:13px;font-size:10px}
+ #gisWorkspace #ocMetrics strong{font-size:14px}
+ #gisWorkspace #ocLayers{padding:8px 10px;flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain}
+ #gisWorkspace #ocLayers button{white-space:nowrap;flex-shrink:0;min-height:40px}
+ #gisWorkspace#gisWorkspace #nvDetail{left:10px;right:10px;bottom:10px;width:auto;max-width:none;max-height:42%;padding:14px}
+ #gisWorkspace#gisWorkspace #gisFilters{width:min(320px,100%);max-width:100%}
+ #gisWorkspace#gisWorkspace.gis-fullscreen .gis-layout{height:100%;min-height:0}
+}
+</style>

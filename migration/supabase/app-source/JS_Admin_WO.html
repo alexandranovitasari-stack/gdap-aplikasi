@@ -1,0 +1,394 @@
+<script>
+// =========================================================================
+// 1. VARIABEL GLOBAL & PENGATURAN TAB
+// =========================================================================
+var currentAdminTab = 'Aktif'; 
+var timerPencarian;
+
+// Fungsi saklar untuk tombol tab HTML
+function gantiTabWO(namaTab) {
+    currentAdminTab = namaTab;
+    var btnAktif = document.getElementById('btnTabAktif');
+    var btnSelesai = document.getElementById('btnTabSelesai');
+    
+    if (btnAktif && btnSelesai) {
+        if (namaTab === 'Aktif') {
+            btnAktif.className = 'btn btn-primary fw-bold px-4 shadow-sm';
+            btnSelesai.className = 'btn btn-outline-primary fw-bold px-4 shadow-sm';
+        } else {
+            btnAktif.className = 'btn btn-outline-primary fw-bold px-4 shadow-sm';
+            btnSelesai.className = 'btn btn-primary fw-bold px-4 shadow-sm';
+        }
+    }
+    renderTabelAdmin();
+}
+
+// =========================================================================
+// 2. MESIN PENCARIAN & FILTER (DATA-DRIVEN)
+// =========================================================================
+function jalankanPencarian() {
+    clearTimeout(timerPencarian);
+    timerPencarian = setTimeout(() => { renderTabelAdmin(); }, 300);
+}
+
+function saringTabelAdmin() { renderTabelAdmin(); }
+
+function gantiJenisTabel() {
+    renderTabelAdmin(); 
+    if (typeof renderPetaAdmin === 'function') renderPetaAdmin();  
+}
+
+// =========================================================================
+// 3. PEMUATAN DATA DARI DATABASE (BACKEND)
+// =========================================================================
+function loadAdminData(){woLoadPage(true);}
+function renderTabelAdmin(){woLoadPage(true);}
+function renderBarisAdmin(sortedData){
+ var tbody=document.getElementById('adminTbody');if(!tbody)return;
+ var tabSaatIni=currentAdminTab||'Aktif';
+    var html = '';
+    if (sortedData.length === 0) { 
+        tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted py-4 fw-bold">Tidak ada tiket yang cocok dengan filter saat ini.</td></tr>'; 
+        return; 
+    }
+
+    sortedData.forEach(function(rawRow) {
+        var row={};Object.keys(rawRow).forEach(function(k){row[k]=rawRow[k]==null?rawRow[k]:escapeUI(String(rawRow[k]));});
+        var idWO = row.ID_WO || "-"; 
+        var pelanggan = row.Nama_Pelanggan || "Tanpa Nama"; 
+        var status = row.Status_Pengerjaan || row.Status || "Baru";
+        var tanggal = row.Waktu || row.Tanggal_Dibuat || "-"; 
+        var lokasi = row.Lokasi || row.Alamat || "-"; 
+        var masalah = row.Detail_Masalah || row.Jenis_Masalah || row.Detail_Keluhan || "-"; 
+        var kategori = row.Kategori || row.Paket_Layanan || "Infrastruktur"; 
+        
+        var teknisiStr = (row.Nama_Teknisi || row.Teknisi || "").trim();
+        var isBebas = (teknisiStr === '' || teknisiStr.toLowerCase() === 'bebas');
+        var teknisi = isBebas ? "BELUM ADA (BURSA)" : teknisiStr;
+        
+        var laporanRaw = row.Catatan_Laporan || row.Keterangan_Admin || row.Catatan_Tugas || row.Laporan_Teknisi || row.Solusi || ""; 
+        var laporanSingkat = laporanRaw ? `"${laporanRaw.substring(0, 300)}${laporanRaw.length > 300 ? '...' : ''}"` : "Belum ada laporan.";
+        
+        var badgeStatus = 'wo-status-neutral'; var ikonStatus = '<span class=woi-clock aria-hidden=true></span>'; 
+        var stLower = status.toLowerCase();
+        
+        if (stLower.includes('selesai') || stLower.includes('batal')) { badgeStatus = stLower.includes('batal') ? 'wo-status-neutral' : 'wo-status-success'; ikonStatus = '<span class=woi-check aria-hidden=true></span>'; } 
+        else if (stLower.includes('pending')) { badgeStatus = 'wo-status-pending'; ikonStatus = '<span class=woi-clock aria-hidden=true></span>'; } 
+        else if (stLower.includes('darurat') || isBebas) { badgeStatus = 'wo-status-urgent'; ikonStatus = '<span class=woi-alert aria-hidden=true></span>'; }
+        else if (stLower.includes('baru')) { badgeStatus = 'wo-status-new'; ikonStatus = '<span class=woi-plus aria-hidden=true></span>'; }
+        else { badgeStatus = 'wo-status-progress'; ikonStatus = '<span class=woi-user aria-hidden=true></span>'; }
+
+        var btnBursa = ''; 
+        if (tabSaatIni === 'Aktif' && status !== 'Darurat' && !isBebas) { 
+            btnBursa = `<button class="btn btn-sm btn-outline-danger w-100 mt-2 fw-bold" onclick="lemparKeBursa(${escapeUI(JSON.stringify(String(rawRow.ID_WO||"")))})"><span class=woi-send aria-hidden=true></span> Lempar Bursa</button>`; 
+        }
+        
+        var isProyek = (row.Tipe_Tiket === 'PROYEK' || idWO.startsWith('PRJ-'));
+        var btnEdit = isProyek ? `<button class="btn btn-sm btn-light border text-warning fw-bold" title="Edit Proyek" onclick="bukaEditProyekModal(${escapeUI(JSON.stringify(String(rawRow.ID_WO||"")))})"><span class=woi-edit aria-hidden=true></span></button>` : `<button class="btn btn-sm btn-light border text-warning fw-bold" title="Edit WO" onclick="bukaEditModal(${escapeUI(JSON.stringify(String(rawRow.ID_WO||"")))})"><span class=woi-edit aria-hidden=true></span></button>`;
+        
+        html += `
+            <tr class="align-middle border-bottom">
+            <td class="py-3 px-2"><div class="fw-bold text-primary mb-1" style="font-size: 0.85rem;">${idWO}</div><div class="small text-muted fw-bold"><span class=woi-calendar aria-hidden=true></span> ${tanggal}</div></td>
+            <td class="py-3"><div class="fw-bold text-dark mb-1" style="font-size: 0.95rem; text-transform: uppercase;">${pelanggan}</div><div class="small text-muted mb-1"><span class=woi-pin aria-hidden=true></span> ${lokasi}</div></td>
+            <td class="py-3"><div class="mb-2"><span class="badge bg-secondary me-1">${isProyek ? '<span class=woi-building aria-hidden=true></span> PROYEK' : kategori}</span><span class="badge bg-danger shadow-sm">${masalah}</span></div><div class="small text-muted fst-italic" style="max-width: 250px; white-space: normal; font-size: 0.8rem;"><span class=woi-note aria-hidden=true></span> ${laporanSingkat}</div></td>
+            <td class="py-3"><div class="badge wo-status ${badgeStatus} mb-2">${ikonStatus} ${status.toUpperCase()}</div><div class="small text-muted fw-bold" style="font-size: 0.75rem;">Tim Penanggung Jawab:</div><div class="small wo-assignees ${isBebas ? 'text-danger' : 'text-primary'} fw-bold"><span class=woi-user aria-hidden=true></span> ${teknisi}</div>${btnBursa}</td>
+            <td class="py-3 text-center"><div class="btn-group shadow-sm w-100"><button class="btn btn-sm btn-light border text-info fw-bold" title="Lihat Detail" onclick="lihatDetailAdmin(${escapeUI(JSON.stringify(String(rawRow.ID_WO||"")))})"><span class=woi-eye aria-hidden=true></span></button>${btnEdit}<button class="btn btn-sm btn-light border text-danger fw-bold" title="Hapus Data" onclick="hapusTiketWO(${escapeUI(JSON.stringify(String(rawRow.ID_WO||"")))})"><span class=woi-trash aria-hidden=true></span></button></div></td>
+            </tr>`;
+    });
+    
+    tbody.innerHTML = html;
+
+}
+
+// =========================================================================
+// 5. FUNGSI-FUNGSI AKSI & MODAL (DENGAN PENGAMAN SPA)
+// =========================================================================
+function hapusTiketWO(woId) { 
+    Swal.fire({ title: 'Hapus Tiket?', icon: 'warning', showCancelButton: true, confirmButtonText: 'Hapus' }).then((res)=>{ 
+        if(res.isConfirmed) { 
+            Swal.fire({title: 'Menghapus...', didOpen:()=>{Swal.showLoading()}}); 
+            gdapRun.withSuccessHandler(function(res) { 
+                Swal.fire('Dihapus', res, 'success'); loadAdminData(); 
+            }).deleteTicket(woId); 
+        } 
+    }); 
+}
+
+async function lemparKeBursa(woId) {
+    if (!woStoreHas(woId)) { woLoadDetail(woId,function(){lemparKeBursa(woId);}); return; }
+    var sending = lemparKeBursa.pending || (lemparKeBursa.pending = new Set());
+    if (sending.has(woId)) return;
+    sending.add(woId);
+    var owner = localStorage.getItem('gdap_web_token'), ticket = globalAdminData.find(function(row){return row.ID_WO === woId;});
+    var quota = Number(ticket && ticket.Kuota_Teknisi), current = Number.isInteger(quota) && quota >= 1 && quota <= 20 ? quota : 1;
+    try {
+        var result = await Swal.fire({title:'Lempar ke Bursa Darurat?',text:'Penugasan saat ini akan dikosongkan. Semua pengguna aktif dapat mengambil tiket sampai kuota penuh.',icon:'warning',input:'number',inputLabel:'Kuota pengambil (orang)',inputValue:current,inputAttributes:{min:'1',max:'20',step:'1',inputmode:'numeric'},inputValidator:function(value){var n=Number(value);if(!String(value).trim()||!Number.isInteger(n)||n<1||n>20)return 'Masukkan kuota berupa angka bulat 1 sampai 20.';},showCancelButton:true,confirmButtonText:'Lempar ke bursa',cancelButtonText:'Batal'});
+        if (!result.isConfirmed || owner !== localStorage.getItem('gdap_web_token')) return;
+        Swal.fire({title:'Menyimpan bursa…',allowOutsideClick:false,didOpen:function(){Swal.showLoading();}});
+        var notice = await new Promise(function(ok,fail){gdapRun.withSuccessHandler(ok).withFailureHandler(fail).eksekusiLemparBursa(woId,Number(result.value));});
+        if (owner !== localStorage.getItem('gdap_web_token')) return;
+        await Swal.fire('Berhasil',notice,'success');loadAdminData();
+    } catch(error) {
+        if (owner === localStorage.getItem('gdap_web_token')) Swal.fire('Bursa belum tersimpan',error.message || 'Periksa koneksi dan muat ulang sebelum mencoba kembali.','error');
+    } finally { sending.delete(woId); }
+}
+
+function bukaEditModal(woId) {
+    if(!woStoreHas(woId)){woLoadDetail(woId,function(){bukaEditModal(woId);});return;} 
+    var ticket = globalAdminData.find(function(row) { return row.ID_WO === woId; }); 
+    if(!ticket) return; 
+    
+    document.getElementById('editWoId').value = ticket.ID_WO; 
+    document.getElementById('editPelanggan').value = ticket.Nama_Pelanggan; 
+    document.getElementById('editWa').value = ticket.No_WhatsApp ? ticket.No_WhatsApp.toString().replace('+62','') : ""; 
+    document.getElementById('editAlamat').value = ticket.Alamat; 
+    document.getElementById('editKoordinat').value = ticket.Koordinat_Awal || ""; 
+    document.getElementById('editOdp').value = ticket.No_ODP || ""; 
+    document.getElementById('editPaket').value = ticket.Paket_Layanan || ""; 
+    document.getElementById('editMasalah').value = ticket.Jenis_Masalah || "Pasang Baru"; 
+    document.getElementById('editJadwal').value = ticket.Jadwal_Kunjungan || ""; 
+    document.getElementById('editKeterangan').value = ticket.Keterangan_Admin || ""; 
+    
+    var arr = (ticket.Nama_Teknisi || "").split(', '); 
+    document.querySelectorAll('.edit-assign-cb').forEach(function(cb) { cb.checked = arr.includes(cb.value); }); 
+    
+    // PERBAIKAN: Pemanggilan Modal yang Aman
+    var elemenModal = document.getElementById('editModal'); 
+    if(elemenModal) {
+        var m = bootstrap.Modal.getInstance(elemenModal) || new bootstrap.Modal(elemenModal);
+        m.show();
+    }
+}
+
+function simpanEditTiket() { 
+    var btn = document.getElementById('btnSimpanEdit'); 
+    btn.innerText = "Menyimpan..."; btn.disabled = true; 
+    var teamAssignment = getAssignedValues('edit-assign-cb'); 
+    var formData = { woId: document.getElementById('editWoId').value, pelanggan: document.getElementById('editPelanggan').value, wa: document.getElementById('editWa').value, alamat: document.getElementById('editAlamat').value, koordinat: document.getElementById('editKoordinat').value, odp: document.getElementById('editOdp').value, paket: document.getElementById('editPaket').value, masalah: document.getElementById('editMasalah').value, jadwal: document.getElementById('editJadwal').value, keterangan: document.getElementById('editKeterangan').value, assignTo: teamAssignment }; 
+    
+    gdapRun.withSuccessHandler(function(res) { 
+        Swal.fire('Tersimpan!', res, 'success'); 
+        // PERBAIKAN: Menutup Modal Secara Aman
+        var elemenModal = document.getElementById('editModal'); 
+        if(elemenModal) { var m = bootstrap.Modal.getInstance(elemenModal); if(m) m.hide(); }
+        btn.innerText = "Simpan Perubahan"; btn.disabled = false; 
+        loadAdminData(); 
+    }).updateTicket(formData); 
+}
+
+function bukaEditProyekModal(woId) {
+    if(!woStoreHas(woId)){woLoadDetail(woId,function(){bukaEditProyekModal(woId);});return;} 
+    var ticket = globalAdminData.find(function(row) { return row.ID_WO === woId; }); 
+    if(!ticket) return; 
+    
+    document.getElementById('editProyekId').value = ticket.ID_WO; 
+    document.getElementById('editProyekJudul').value = ticket.Nama_Pelanggan || ""; 
+    document.getElementById('editProyekWilayah').value = ticket.Wilayah || ""; 
+    document.getElementById('editProyekLokasi').value = ticket.Alamat || ""; 
+    document.getElementById('editWaProyek').value = ticket.No_WhatsApp || ""; 
+    document.getElementById('editKoordinatProyek').value = ticket.Koordinat_Awal || ""; 
+    document.getElementById('editProyekArea').value = ticket.No_ODP || ""; 
+    document.getElementById('editProyekJenis').value = ticket.Jenis_Masalah || ""; 
+    document.getElementById('editProyekCatatan').value = ticket.Keterangan_Admin || ""; 
+    
+    var arr = (ticket.Nama_Teknisi || "").split(', '); 
+    document.querySelectorAll('.edit-proyek-cb').forEach(function(cb) { cb.checked = arr.includes(cb.value); }); 
+    
+    // PERBAIKAN: Pemanggilan Modal yang Aman
+    var elemenModal = document.getElementById('editProyekModal'); // Pastikan ID ini ada di HTML
+    if(elemenModal) {
+        var m = bootstrap.Modal.getInstance(elemenModal) || new bootstrap.Modal(elemenModal);
+        m.show();
+    }
+}
+
+function simpanEditProyek() { 
+    var btn = document.getElementById('btnSimpanEditProyek'); 
+    btn.innerText = "Menyimpan..."; btn.disabled = true; 
+    var cbs = document.querySelectorAll('.edit-proyek-cb:checked'); 
+    var arrTeknisi = []; cbs.forEach(function(cb) { arrTeknisi.push(cb.value); }); 
+    var teamAssignment = arrTeknisi.join(', '); 
+    var formData = { woId: document.getElementById('editProyekId').value, judul: document.getElementById('editProyekJudul').value, wilayah: document.getElementById('editProyekWilayah').value, lokasi: document.getElementById('editProyekLokasi').value, wa: document.getElementById('editWaProyek').value, koordinat: document.getElementById('editKoordinatProyek').value, area: document.getElementById('editProyekArea').value, jenis: document.getElementById('editProyekJenis').value, catatan: document.getElementById('editProyekCatatan').value, assignTo: teamAssignment }; 
+    
+    gdapRun.withSuccessHandler(function(res) { 
+        Swal.fire('Tersimpan!', res, 'success'); 
+        // PERBAIKAN: Menutup Modal Secara Aman
+        var elemenModal = document.getElementById('editProyekModal');
+        if(elemenModal) { var m = bootstrap.Modal.getInstance(elemenModal); if(m) m.hide(); }
+        btn.innerText = "Simpan Perubahan"; btn.disabled = false; loadAdminData(); 
+    }).withFailureHandler(function(err){ 
+        Swal.fire('Gagal!', err.message, 'error'); 
+        btn.innerText = "Simpan Perubahan"; btn.disabled = false; 
+    }).updateTicketProyek(formData); 
+}
+
+function lihatDetailAdmin(woId) {
+    if(!woStoreHas(woId)){woLoadDetail(woId,function(){lihatDetailAdmin(woId);});return;} 
+    var ticket = globalAdminData.find(function(row) { return row.ID_WO === woId; }); 
+    if (!ticket) return; idTiketDipilih = woId; 
+    
+    var kLink = ticket.Foto_KTP_Admin ? '<a href="' + ticket.Foto_KTP_Admin + '" target="_blank" class="fw-bold text-danger">Buka KTP</a>' : '-'; 
+    var rLink = ticket.Foto_Rumah_Admin ? '<a href="' + ticket.Foto_Rumah_Admin + '" target="_blank" class="fw-bold text-primary">Buka Rumah</a>' : '-'; 
+    if(ticket.ID_PSB && ticket.Foto_Rumah_Admin)rLink='<button type="button" class="btn btn-sm btn-outline-primary" onclick="psbFotoRumahWO('+escapeUI(JSON.stringify(String(ticket.ID_WO)))+')">Lihat foto rumah PSB</button>';
+    
+    var html = `
+        <div class="detail-item"><div class="detail-label">Nomor WO</div><div class="detail-value text-primary fw-bold">${ticket.ID_WO || '-'}</div></div>
+        <div class="detail-item"><div class="detail-label">Waktu Masuk & Selesai</div><div class="detail-value">${ticket.Waktu || ticket.Tanggal_Dibuat || '-'} <br> <span class="text-success">${ticket.Waktu_Selesai || 'Belum selesai'}</span></div></div>
+        <div class="detail-item"><div class="detail-label">Pelanggan</div><div class="detail-value">${ticket.Nama_Pelanggan || '-'} <span class="badge bg-secondary ms-1">${ticket.Paket_Layanan || '-'}</span></div></div>
+        <div class="detail-item"><div class="detail-label">File Pendukung</div><div class="detail-value">${rLink} &nbsp;|&nbsp; ${kLink}</div></div>
+        <div class="detail-item"><div class="detail-label">Alamat Lengkap</div><div class="detail-value">${ticket.Alamat || ticket.Lokasi_Kerja || '-'}</div></div>
+        <div class="detail-item"><div class="detail-label">Jenis Masalah / Kategori</div><div class="detail-value text-danger fw-bold">${ticket.Jenis_Masalah || ticket.Detail_Keluhan || ticket.Kategori || '-'}</div></div>
+        <div class="detail-item"><div class="detail-label">No. ODP / Target Area</div><div class="detail-value fw-bold">${ticket.No_ODP || '-'} ${ticket.Port_ODP ? '(Port '+ticket.Port_ODP+')' : ''}</div></div>
+        <div class="detail-item"><div class="detail-label">Catatan Admin / Instruksi</div><div class="detail-value text-warning" style="white-space: pre-wrap;">${ticket.Keterangan_Admin || ticket.Catatan_Tugas || 'Tidak ada catatan admin.'}</div></div>
+        <div class="detail-item"><div class="detail-label">Tim Lapangan</div><div class="detail-value text-success fw-bold">${ticket.Nama_Teknisi || 'Belum ditugaskan'}</div></div>
+        <div class="detail-item"><div class="detail-label">Material Terpakai</div><div class="detail-value text-danger">${ticket.Material_Digunakan || ticket.Material_Terpakai || '-'}</div></div>
+        <div class="detail-item"><div class="detail-label">Laporan Teknisi / Solusi</div><div class="detail-value" style="white-space: pre-wrap; font-style: italic;">${ticket.Catatan_Laporan || ticket.Laporan_Teknisi || ticket.Solusi || 'Belum ada laporan dari teknisi.'}</div></div>`; 
+        
+    if ((ticket.Status_Pengerjaan || ticket.Status) === 'Pending' && ticket.Foto_Perangkat) { 
+        html += '<div class="detail-item mt-2"><div class="detail-label text-warning">Bukti Chat Pending</div><div class="detail-value"><a href="' + ticket.Foto_Perangkat + '" target="_blank" class="btn btn-sm btn-warning">Lihat Bukti Chat</a></div></div>'; 
+    } 
+    
+    var waRawAdmin = ticket.No_WhatsApp ? ticket.No_WhatsApp.toString().replace(/[^0-9]/g, '') : ''; 
+    if (waRawAdmin.startsWith('0')) waRawAdmin = '62' + waRawAdmin.substring(1); 
+    var safeNamaAdmin = (ticket.Nama_Pelanggan || '').replace(/"/g, "&quot;").replace(/'/g, "\\'"); 
+    var safeCat = (ticket.Catatan_Laporan || ticket.Keterangan_Admin || '').replace(/"/g, "&quot;").replace(/'/g, "\\'"); 
+    
+    if (waRawAdmin) { 
+        // Menggunakan Bootstrap modal hide dengan aman untuk menutup modal Detail sebelum buka Chat WA
+        html += `<button type="button" class="btn btn-outline-success fw-bold w-100 mt-3 shadow-sm" onclick="var mElem=document.getElementById('adminDetailModal'); if(mElem){ var mInst=bootstrap.Modal.getInstance(mElem); if(mInst) mInst.hide(); } setTimeout(function(){bukaModalWA('Admin', '${safeNamaAdmin}', '${waRawAdmin}', '${ticket.ID_WO}', '${(ticket.Jenis_Masalah||'')}', '${(ticket.Nama_Teknisi||'')}', '${safeCat}');}, 500);"><span class=woi-chat aria-hidden=true></span> Hubungi Pelanggan (WA)</button>`; 
+    } 
+    
+    document.getElementById('adminDetailBody').innerHTML = html; 
+    
+    // PERBAIKAN: Pemanggilan Modal yang Aman
+    var adminModalElem = document.getElementById('adminDetailModal'); 
+    if(adminModalElem) {
+        var m = bootstrap.Modal.getInstance(adminModalElem) || new bootstrap.Modal(adminModalElem);
+        m.show();
+    }
+}
+
+// =========================================================================
+// 6. MESIN BUAT TIKET BARU (RAPAT & BERSIH)
+// =========================================================================
+async function kirimTiketManual() { 
+    var pelanggan = document.getElementById('pelanggan') ? document.getElementById('pelanggan').value : ''; 
+    var waInput = document.getElementById('wa') ? document.getElementById('wa').value : ''; 
+    var alamat = document.getElementById('alamat') ? document.getElementById('alamat').value : ''; 
+    var btn = document.getElementById('btnKirim'); 
+    
+    if(pelanggan.trim() === "" || alamat.trim() === "" || waInput.trim() === "") { Swal.fire('Perhatian', 'Nama, WA, dan Alamat Wajib diisi!', 'warning'); return; } 
+    if(btn) { btn.innerText = "Mengunggah File & Data..."; btn.disabled = true; } 
+    
+    var waFinal = waInput.trim(); 
+    if(waFinal.startsWith('+62')) waFinal = waFinal.substring(3); 
+    else if(waFinal.startsWith('62')) waFinal = waFinal.substring(2); 
+    else if(waFinal.startsWith('0')) waFinal = waFinal.substring(1); 
+    waFinal = "+62" + waFinal; 
+    
+    var fileRumah = document.getElementById('adminUploadRumah') ? document.getElementById('adminUploadRumah').files[0] : null; 
+    var fileKtp = document.getElementById('adminUploadKtp') ? document.getElementById('adminUploadKtp').files[0] : null; 
+    var b64Rumah = "", b64Ktp = ""; 
+    
+    try { 
+        if(fileRumah) b64Rumah = await compressImageAsync(fileRumah); 
+        if(fileKtp) b64Ktp = await compressImageAsync(fileKtp); 
+    } catch(e) { 
+        Swal.fire('Error Foto', e.message, 'error'); 
+        if(btn) { btn.innerText = "Buat & Terbitkan Tiket"; btn.disabled = false; } return; 
+    } 
+    
+    var teamAssignment = typeof getAssignedValues === 'function' ? getAssignedValues('assign-cb') : "Bebas"; 
+    var formData = { pelanggan: pelanggan, wa: waFinal, alamat: alamat, koordinat: document.getElementById('koordinat') ? document.getElementById('koordinat').value : '', odp: document.getElementById('odp') ? document.getElementById('odp').value : '', paket: document.getElementById('paket') ? document.getElementById('paket').value : '', masalah: document.getElementById('masalah') ? document.getElementById('masalah').value : 'Pasang Baru', jadwal: document.getElementById('jadwal') ? document.getElementById('jadwal').value : '', keterangan: document.getElementById('keterangan') ? document.getElementById('keterangan').value : '', assignTo: teamAssignment, fotoRumah: b64Rumah, fotoKTP: b64Ktp, kuota: document.getElementById('kuota') ? document.getElementById('kuota').value : 1 }; 
+    
+    gdapRun.withSuccessHandler(function(res) { 
+        Swal.fire('Berhasil!', res, 'success'); if (typeof switchView === 'function') { switchView('adminView'); } 
+    }).withFailureHandler(function(err) { 
+        Swal.fire('Gagal!', err.message, 'error'); if(btn) { btn.innerText = "Buat & Terbitkan Tiket"; btn.disabled = false; } 
+    }).createTicket(formData); 
+}
+
+function legacyLoadTeknisiBuatTiket_() { 
+    var boxBuat = document.getElementById('wadahTeknisiBaru'); 
+    if(boxBuat) boxBuat.innerHTML = '<div class="text-center text-muted small py-2">Memuat daftar teknisi...</div>'; 
+    gdapRun.withSuccessHandler(function(users) { 
+        var htmlDaftar = ''; 
+        if (!users || users.length === 0) { 
+            htmlDaftar = '<small class="text-danger">Tidak ada data teknisi.</small>'; 
+        } else { 
+            users.forEach(function(u, idx) { 
+                if (u.role !== 'Administrator') { htmlDaftar += '<div class="col-4 mb-1"><div class="form-check"><input class="form-check-input assign-cb-cepat" type="checkbox" value="' + u.nama + '" id="cb_cepat_' + idx + '"><label class="form-check-label text-dark" style="font-size: 0.95rem; cursor: pointer;" for="cb_cepat_' + idx + '">' + u.nama + '</label></div></div>'; } 
+            }); 
+            htmlDaftar = '<div class="row g-1">' + htmlDaftar + '</div>'; 
+        } 
+        if (boxBuat) { boxBuat.innerHTML = htmlDaftar; boxBuat.style.maxHeight = 'none'; boxBuat.style.overflowY = 'visible'; boxBuat.style.height = 'auto'; } 
+    }).getUsersListForDropdown(); 
+}
+
+function legacyCompressImageAsync_(file) { 
+    return new Promise(function(resolve, reject) { 
+        if (!file) return resolve(""); 
+        var imgUrl = URL.createObjectURL(file); 
+        var img = new Image(); 
+        img.onload = function() { 
+            try { 
+                var canvas = document.createElement('canvas'); 
+                var MAX_WIDTH = 700; var scaleSize = MAX_WIDTH / img.width; 
+                if(scaleSize >= 1) { scaleSize = 1; } 
+                canvas.width = img.width * scaleSize; canvas.height = img.height * scaleSize; 
+                var ctx = canvas.getContext('2d'); ctx.drawImage(img, 0, 0, canvas.width, canvas.height); 
+                resolve(canvas.toDataURL('image/jpeg', 0.5)); 
+            } catch(e) { reject(new Error("RAM Penuh.")); } 
+        }; 
+        img.onerror = function() { reject(new Error("Format foto ditolak.")); }; img.src = imgUrl; 
+    }); 
+}
+
+function toggleFormKtp() { 
+    var inputMasalah = document.getElementById('masalahBaru'); var divKtp = document.getElementById('divKtpBaru'); 
+    if (!inputMasalah || !divKtp) return; 
+    var nilaiMasalah = inputMasalah.value.trim().toUpperCase(); 
+    if (nilaiMasalah === "PSB" || nilaiMasalah.includes("PASANG BARU")) { divKtp.style.display = "block"; } 
+    else { divKtp.style.display = "none"; var inputKtpFile = document.getElementById('fotoKtpBaru'); if (inputKtpFile) inputKtpFile.value = ""; } 
+}
+
+async function kirimTiketCepat() { 
+    var pelanggan = document.getElementById('pelangganBaru') ? document.getElementById('pelangganBaru').value : (document.getElementById('pelanggan') ? document.getElementById('pelanggan').value : ''); 
+    var waInput = document.getElementById('waBaru') ? document.getElementById('waBaru').value : (document.getElementById('wa') ? document.getElementById('wa').value : ''); 
+    var alamat = document.getElementById('alamatBaru') ? document.getElementById('alamatBaru').value : (document.getElementById('alamat') ? document.getElementById('alamat').value : ''); 
+    var btn = document.getElementById('btnKirimWO'); 
+    
+    if(pelanggan.trim() === "" || alamat.trim() === "" || waInput.trim() === "") { Swal.fire('Perhatian', 'Nama, WA, dan Alamat Wajib diisi!', 'warning'); return; } 
+    if(btn) { btn.innerText = "Mengunggah File & Data..."; btn.disabled = true; } 
+    
+    var waBersih = waInput.trim().replace(/[^0-9]/g, ''); 
+    if(waBersih.startsWith('62')) { waBersih = waBersih.substring(2); } 
+    else if(waBersih.startsWith('0')) { waBersih = waBersih.substring(1); } 
+    var waFinal = "+62" + waBersih; 
+    
+    var fileRumah = document.getElementById('fotoRumahBaru') ? document.getElementById('fotoRumahBaru').files[0] : null; 
+    var fileKtp = document.getElementById('fotoKtpBaru') ? document.getElementById('fotoKtpBaru').files[0] : null; 
+    var b64Rumah = "", b64Ktp = ""; 
+    
+    try { 
+        if(fileRumah) b64Rumah = await compressImageAsync(fileRumah); 
+        var jenisMasalahVal = document.getElementById('masalahBaru') ? document.getElementById('masalahBaru').value : ''; 
+        if((jenisMasalahVal === "Pasang Baru (PSB)" || jenisMasalahVal.toUpperCase().includes("PSB")) && fileKtp) { b64Ktp = await compressImageAsync(fileKtp); } 
+    } catch(e) { 
+        Swal.fire('Error Foto', e.message, 'error'); if(btn) { btn.innerHTML = "<span class=woi-send aria-hidden=true></span> Buat & Terbitkan Tiket"; btn.disabled = false; } return; 
+    } 
+    
+    var cbs = document.querySelectorAll('.assign-cb-cepat:checked'); var arr = []; cbs.forEach(function(c) { arr.push(c.value); }); 
+    var teamAssignment = arr.length > 0 ? arr.join(', ') : "Bebas"; 
+    var nilaiKuota = document.getElementById('kuotaBaru') ? document.getElementById('kuotaBaru').value : 1; 
+    var formData = { pelanggan: pelanggan, wa: waFinal, alamat: alamat, koordinat: document.getElementById('koordinatBaru') ? document.getElementById('koordinatBaru').value : (document.getElementById('koordinat') ? document.getElementById('koordinat').value : ''), odp: document.getElementById('odpBaru') ? document.getElementById('odpBaru').value : (document.getElementById('odp') ? document.getElementById('odp').value : ''), paket: document.getElementById('paketBaru') ? document.getElementById('paketBaru').value : (document.getElementById('paket') ? document.getElementById('paket').value : ''), masalah: jenisMasalahVal || 'Pasang Baru', jadwal: document.getElementById('jadwalBaru') ? document.getElementById('jadwalBaru').value : '', keterangan: document.getElementById('keteranganBaru') ? document.getElementById('keteranganBaru').value : '', assignTo: teamAssignment, fotoRumah: b64Rumah, fotoKTP: b64Ktp, kuota: nilaiKuota }; 
+    
+    gdapRun.withSuccessHandler(function(res) { 
+        Swal.fire('Berhasil!', res, 'success'); 
+        if(btn){btn.disabled=false;btn.innerHTML="<i class='bx bx-send'></i> Buat & Terbitkan Tiket";} 
+        if (typeof navigasiAman === 'function') navigasiAman('adminView', null); else if (typeof switchView === 'function') switchView('adminView'); 
+    }).withFailureHandler(function(err) { 
+        Swal.fire('Gagal!', err.message, 'error'); if(btn) { btn.innerHTML = "<span class=woi-send aria-hidden=true></span> Buat & Terbitkan Tiket"; btn.disabled = false; } 
+    }).createTicket(formData); 
+}
+</script>

@@ -1,0 +1,60 @@
+select set_config('request.jwt.claim.role','service_role',true);
+insert into gdap_private.accounts(subject,username,display_name,role_name) values
+ ('fafa0000-0000-4000-8000-000000000021','community-a','Community Owner','Teknisi'),
+ ('fafa0000-0000-4000-8000-000000000022','community-b','Community Listener','Teknisi'),
+ ('fafa0000-0000-4000-8000-000000000023','community-c','Community Other','Teknisi');
+insert into gdap_private.credentials(subject,password_hash) select subject,'$gdap$pbkdf2-sha256$1$600000$'||repeat('a',64)||'$'||repeat('b',64) from gdap_private.accounts where username like 'community-%';
+create function pg_temp.c_check(v boolean,label text) returns void language plpgsql as $$begin if v is distinct from true then raise exception 'Check failed: %',label;end if;end $$;
+create function pg_temp.c_reject(stmt text,expected text) returns void language plpgsql as $$declare code text;begin begin execute stmt;exception when others then get stacked diagnostics code=returned_sqlstate;end;if code is distinct from expected then raise exception 'Expected %, got %: %',expected,code,stmt;end if;end $$;
+create temp table community_checks(checks int) on commit drop;
+do $test$
+declare a text:=repeat('a3',32);b text:=repeat('b3',32);c text:=repeat('c3',32);b2 text:=repeat('d3',32);r jsonb;ctx jsonb;rid uuid;j1 uuid:=gen_random_uuid();j2 uuid:=gen_random_uuid();j3 uuid:=gen_random_uuid();jc uuid:=gen_random_uuid();old_id uuid;new_id uuid;checks int:=0;
+begin
+ r:=public.gdap_login_begin('community-a','android');perform public.gdap_login_finish((r->>'attempt')::uuid,true,a);
+ r:=public.gdap_login_begin('community-b','android');perform public.gdap_login_finish((r->>'attempt')::uuid,true,b);
+ r:=public.gdap_login_begin('community-b','android');perform public.gdap_login_finish((r->>'attempt')::uuid,true,b2);
+ update gdap_private.sessions set revoked_at=null where token_hash in(b,b2);
+ r:=public.gdap_login_begin('community-c','android');perform public.gdap_login_finish((r->>'attempt')::uuid,true,c);
+ r:=public.gdap_voice_room_rpc(a,'create',jsonb_build_object('title','Direct chairs test','speakerSeats',5,'requestId',gen_random_uuid()));
+ select (x->>'id')::uuid into rid from jsonb_array_elements(r->'rooms') x where x->>'title'='Direct chairs test';
+ perform pg_temp.c_check(rid is not null,'nonadmin creates');checks:=checks+1;
+ perform pg_temp.c_reject(format('select public.gdap_voice_room_rpc(%L,null,''{}''::jsonb)',b),'22023');checks:=checks+1;
+ r:=public.gdap_voice_room_rpc(c,'list');perform pg_temp.c_check(exists(select 1 from jsonb_array_elements(r->'rooms') x where x->>'id'=rid::text),'all active members see room');checks:=checks+1;
+ perform pg_temp.c_reject(format('select public.gdap_voice_room_rpc(%L,''claimSeat'',%L)',b,jsonb_build_object('roomId',rid,'requestId',j1,'seat',1)),'42501');checks:=checks+1;
+ ctx:=public.gdap_voice_room_rpc(b,'join',jsonb_build_object('roomId',rid,'requestId',j1));old_id:=(ctx->>'identity')::uuid;
+ perform pg_temp.c_check(ctx->>'canPublish'='false','initial listener cannot publish');checks:=checks+1;
+ perform pg_temp.c_reject(format('select public.gdap_voice_room_rpc(%L,''claimSeat'',%L)',b2,jsonb_build_object('roomId',rid,'requestId',j1,'seat',1)),'42501');checks:=checks+1;
+ perform pg_temp.c_reject(format('select public.gdap_voice_room_rpc(%L,''claimSeat'',%L)',b,jsonb_build_object('roomId',rid,'requestId',j1,'seat',6)),'22023');checks:=checks+1;
+ perform pg_temp.c_reject(format('select public.gdap_voice_room_rpc(%L,''claimSeat'',%L)',b,jsonb_build_object('roomId',rid,'requestId',j1,'seat',1,'subject','fafa0000-0000-4000-8000-000000000023')),'22023');checks:=checks+1;
+ r:=public.gdap_voice_room_rpc(b,'claimSeat',jsonb_build_object('roomId',rid,'requestId',j1,'seat',2));
+ perform pg_temp.c_check(r->>'transition'='true' and exists(select 1 from gdap_private.voice_room_speakers where room_id=rid and subject='fafa0000-0000-4000-8000-000000000022' and seat_no=2),'listener claims without approval');checks:=checks+1;
+ perform pg_temp.c_check((select left_at is not null and not cleanup_done from gdap_private.voice_room_seats where id=old_id),'old identity must be revoked');checks:=checks+1;
+ r:=public.gdap_voice_room_rpc(b,'claimSeat',jsonb_build_object('roomId',rid,'requestId',j1,'seat',2));perform pg_temp.c_check(r->>'transition'='true','claim replay stable');checks:=checks+1;
+ perform pg_temp.c_reject(format('select public.gdap_voice_room_rpc(%L,''claimSeat'',%L)',b,jsonb_build_object('roomId',rid,'requestId',j1,'seat',3)),'40001');checks:=checks+1;
+ perform pg_temp.c_reject(format('select public.gdap_voice_room_rpc(%L,''join'',%L)',b,jsonb_build_object('roomId',rid,'requestId',j2)),'PT409');checks:=checks+1;
+ update gdap_private.voice_room_seats set cleanup_done=true where id=old_id;
+ ctx:=public.gdap_voice_room_rpc(b,'join',jsonb_build_object('roomId',rid,'requestId',j2));new_id:=(ctx->>'identity')::uuid;
+ perform pg_temp.c_check(ctx->>'canPublish'='true' and ctx->>'speakerSeat'='2' and new_id<>old_id,'new identity receives correct publisher grant');checks:=checks+1;
+ ctx:=public.gdap_voice_room_rpc(c,'join',jsonb_build_object('roomId',rid,'requestId',jc));
+ perform pg_temp.c_reject(format('select public.gdap_voice_room_rpc(%L,''claimSeat'',%L)',c,jsonb_build_object('roomId',rid,'requestId',jc,'seat',2)),'PT409');checks:=checks+1;
+ perform pg_temp.c_check((select count(*)=1 from gdap_private.voice_room_speakers where room_id=rid and seat_no=2),'one occupant per chair');checks:=checks+1;
+ perform pg_temp.c_reject(format('select public.gdap_voice_room_rpc(%L,''dropSeat'',%L)',b2,jsonb_build_object('roomId',rid,'requestId',j2)),'42501');checks:=checks+1;
+ perform pg_temp.c_reject(format('select public.gdap_voice_room_rpc(%L,''demote'',%L)',c,jsonb_build_object('roomId',rid,'subject','fafa0000-0000-4000-8000-000000000022')),'42501');checks:=checks+1;
+ r:=public.gdap_voice_room_rpc(b,'dropSeat',jsonb_build_object('roomId',rid,'requestId',j2));
+ perform pg_temp.c_check(not exists(select 1 from gdap_private.voice_room_speakers where room_id=rid),'self drop releases grant');checks:=checks+1;
+ perform pg_temp.c_check((select left_at is not null and not cleanup_done from gdap_private.voice_room_seats where id=new_id),'publisher identity queued for revocation');checks:=checks+1;
+ perform pg_temp.c_reject(format('select public.gdap_voice_room_rpc(%L,''claimSeat'',%L)',c,jsonb_build_object('roomId',rid,'requestId',jc,'seat',2)),'PT409');checks:=checks+1;
+ r:=public.gdap_voice_room_rpc(b,'dropSeat',jsonb_build_object('roomId',rid,'requestId',j2));perform pg_temp.c_check(r->>'transition'='true','drop replay stable');checks:=checks+1;
+ r:=public.gdap_voice_room_rpc(b,'claimSeat',jsonb_build_object('roomId',rid,'requestId',j1,'seat',2));perform pg_temp.c_check(not exists(select 1 from gdap_private.voice_room_speakers where room_id=rid),'stale claim retry cannot resurrect released grant');checks:=checks+1;
+ update gdap_private.voice_room_seats set cleanup_done=true where id=new_id;
+ ctx:=public.gdap_voice_room_rpc(b,'join',jsonb_build_object('roomId',rid,'requestId',j3));perform pg_temp.c_check(ctx->>'canPublish'='false','drop reconnects as listener');checks:=checks+1;
+ perform pg_temp.c_reject(format('select public.gdap_voice_room_rpc(%L,''requestSeat'',%L)',b,jsonb_build_object('roomId',rid,'requestId',j3)),'PT409');checks:=checks+1;
+ r:=public.gdap_voice_room_rpc(c,'claimSeat',jsonb_build_object('roomId',rid,'requestId',jc,'seat',2));perform pg_temp.c_check(exists(select 1 from gdap_private.voice_room_speakers where room_id=rid and subject='fafa0000-0000-4000-8000-000000000023'),'released chair can be claimed by another participant');checks:=checks+1;
+ perform pg_temp.c_reject(format('select public.gdap_voice_room_rpc(%L,''setSeats'',%L)',b,jsonb_build_object('roomId',rid,'speakerSeats',1)),'42501');checks:=checks+1;
+ perform pg_temp.c_reject(format('select public.gdap_voice_room_rpc(%L,''setSeats'',%L)',a,jsonb_build_object('roomId',rid,'speakerSeats',1)),'PT409');checks:=checks+1;
+ perform pg_temp.c_check(not has_function_privilege('anon','public.gdap_voice_room_rpc(text,text,jsonb)','EXECUTE') and not has_function_privilege('authenticated','public.gdap_voice_room_rpc(text,text,jsonb)','EXECUTE') and not has_function_privilege('service_role','public.gdap_voice_room_rpc_before_direct_chairs(text,text,jsonb)','EXECUTE'),'no direct client or legacy bypass');checks:=checks+1;
+ r:=public.gdap_voice_room_rpc(a,'close',jsonb_build_object('roomId',rid));perform pg_temp.c_check(r->>'closed'='true','owner still closes');checks:=checks+1;
+ insert into community_checks values(checks);
+end $test$;
+select 'PASS' as result,checks from community_checks;
+rollback;

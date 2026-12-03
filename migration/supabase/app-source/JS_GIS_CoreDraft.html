@@ -1,0 +1,11 @@
+<script>
+// One in-memory session per editor. Nothing is written to Sheets or localStorage.
+function gisCoreDraftSession(base,initial,limit){
+ var clone=function(x){return JSON.parse(JSON.stringify(x));},saved=clone(base),rows=clone(initial),past=[],future=[];
+ limit=limit||40;
+ function change(next){if(JSON.stringify(next)===JSON.stringify(rows))return false;past.push(clone(rows));if(past.length>limit)past.shift();future=[];rows=clone(next);return true;}
+ function undo(){if(!past.length)return false;future.push(clone(rows));rows=past.pop();return true;}
+ function redo(){if(!future.length)return false;past.push(clone(rows));rows=future.pop();return true;}
+ return {rows:function(){return clone(rows);},change:change,undo:undo,redo:redo,canUndo:function(){return !!past.length;},canRedo:function(){return !!future.length;},dirty:function(){return JSON.stringify(rows)!==JSON.stringify(saved);}};
+}
+</script>

@@ -1,0 +1,25 @@
+<div class="gdap-page-heading"><div class="gdap-page-title"><div class="gdap-page-icon"><span class="woi-clock" aria-hidden="true"></span></div><div><span class="gdap-eyebrow">GDAP / RUANG KERJA</span><h2>Validasi lembur</h2><p>Tinjau waktu kerja tambahan dan bukti pekerjaan dengan jelas dan teratur.</p></div></div><div class="gdap-page-actions"><button class="btn btn-light" onclick="muatDataLembur()"><span class="woi-refresh" aria-hidden="true"></span> Muat ulang</button></div></div>    <!-- TABEL DATA LEMBUR -->
+    <div class="card border-0 shadow-sm" style="border-radius: 20px; overflow: hidden; background: #ffffff;">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0" style="font-size: 0.9rem;">
+          <thead style="background-color: #f8fafc; border-bottom: 2px solid #e2e8f0;">
+            <tr>
+              <th class="text-secondary fw-bold py-3 px-4">TANGGAL</th>
+              <th class="text-secondary fw-bold py-3">TEKNISI</th>
+              <th class="text-secondary fw-bold py-3">INFO WAKTU</th>
+              <th class="text-secondary fw-bold py-3">TIKET & ALASAN</th>
+              <th class="text-secondary fw-bold py-3 text-center">FOTO</th>
+              <th class="text-secondary fw-bold py-3 text-center">AKSI VALIDASI</th>
+            </tr>
+          </thead>
+          <tbody id="tabelDataLembur">
+            <tr>
+              <td colspan="6" class="text-center py-5 text-muted">
+                <div class="spinner-border text-primary mb-3" role="status"></div>
+                <div>Mengambil data pengajuan lembur...</div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>

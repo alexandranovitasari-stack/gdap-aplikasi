@@ -1,0 +1,169 @@
+<script>
+    function loadTechData() {
+      var container = document.getElementById('techTaskList'); container.innerHTML = '<p class="text-center text-primary fw-bold mt-5">Mencari tugas di satelit...</p>'; document.getElementById('btnUrutJarak').style.display = 'inline-block';
+      gdapRun.withSuccessHandler(function(data) {
+        if (!data || data.length === 0) { renderEmptyTech(); return; }
+        
+        var validData = []; 
+        data.forEach(function(row) { 
+            var st = row.Status_Pengerjaan || row.Status; 
+            if(st !== 'Selesai' && st !== 'Batal') { 
+                var assignedArr = (row.Nama_Teknisi || '').split(', '); 
+                var isBebas = (row.Nama_Teknisi || '').trim() === '' || (row.Nama_Teknisi || '').trim() === 'Bebas';
+                
+                // PERBAIKAN: Tiket dengan status bebas/kosong, atau ditugaskan ke teknisi ini, atau berstatus darurat akan ditarik
+                if(GDAP_MARKET_POLICY.state(row).open || assignedArr.includes(userLogin.nama)) {
+                    validData.push(row); 
+                } 
+            } 
+        }); 
+        validData.reverse(); 
+        
+        var dData = validData.filter(function(r){ return (r.Status_Pengerjaan||r.Status) === 'Darurat';}); 
+        var pData = validData.filter(function(r){ return (r.Status_Pengerjaan||r.Status) === 'Pending';}); 
+        var bData = validData.filter(function(r){ return (r.Status_Pengerjaan||r.Status) !== 'Pending' && (r.Status_Pengerjaan||r.Status) !== 'Darurat';}); 
+        
+        globalTechData = dData.concat(pData).concat(bData);
+        if (globalTechData.length === 0) { renderEmptyTech(); return; }
+        document.getElementById('btnUrutJarak').style.display = 'inline-block'; 
+        renderTechList(globalTechData);
+        if (typeof renderPetaTeknisi === 'function') renderPetaTeknisi(); // <--- TAMBAHKAN BARIS INI
+      }).withFailureHandler(function(err){ container.innerHTML = '<div class="alert alert-danger mt-4"><b>Gagal Memuat:</b><br>'+err.message+'</div>'; }).getWorkOrders();
+    }
+    
+    function renderEmptyTech() { globalTechData = []; if(typeof renderPetaTeknisi === "function") renderPetaTeknisi(); document.getElementById('techTaskList').innerHTML = '<div class="card border-0 shadow-sm text-center py-5 mt-4" style="border-radius: 15px;"><div class="card-body py-4"><div class="display-1 mb-3"><span class=woi-coffee aria-hidden=true></span></div><h4 class="fw-bold text-dark mb-2">Kerja Bagus!</h4><p class="text-muted mb-4">Semua tiket pekerjaan Anda sudah tuntas.<br>Silakan istirahat sejenak.</p><button class="btn btn-primary fw-bold px-4 rounded-pill shadow-sm" onclick="loadTechData()">Cek Tugas Baru</button></div></div>'; }
+    
+    function renderTechList(dataArray) {
+      var container = document.getElementById('techTaskList'); var html = '';
+      
+      html += `<style>
+        @keyframes pulse-red {
+            0% { box-shadow: 0 0 0 0 rgba(220, 53, 69, 0.7); }
+            70% { box-shadow: 0 0 0 15px rgba(220, 53, 69, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(220, 53, 69, 0); }
+        }
+        .bursa-card { border: 3px solid #dc3545 !important; animation: pulse-red 2s infinite; background-color: #fff5f5; }
+        .bursa-badge { background-color: #dc3545; color: white; padding: 5px 10px; font-weight: bold; border-radius: 5px; font-size: 0.9rem; }
+      </style>`;
+
+      dataArray.forEach(function(row) {
+        var status = row.Status_Pengerjaan || row.Status; var assignedTo = row.Nama_Teknisi || ''; var kordinat = row.Koordinat_Awal || ''; var mapLink = kordinat ? 'https://www.google.com/maps/dir/?api=1&destination=' + kordinat : '#';
+        var waRaw = row.No_WhatsApp ? row.No_WhatsApp.toString().replace(/[^0-9]/g, '') : ''; if(waRaw.startsWith('0')) waRaw = '62' + waRaw.substring(1);
+        var safeNama = (row.Nama_Pelanggan || '').replace(/"/g, "&quot;").replace(/'/g, "\\'");
+        var waButton = waRaw ? '<button class="btn btn-sm btn-success mb-2 w-100 fw-bold shadow-sm" onclick="bukaModalWA(\'Teknisi\', \'' + safeNama + '\', \'' + waRaw + '\', \'' + row.ID_WO + '\', \'\', \'\', \'\')"><span class=woi-chat aria-hidden=true></span> WA Pelanggan</button>' : '';
+        
+        var overdue = isOverdue(row.Tanggal_Dibuat); 
+        var cardClass = "card tech-card p-3 shadow-sm";
+        var isBebasTask = assignedTo.trim() === '' || assignedTo.trim() === 'Bebas';
+        if (status === 'Darurat' || isBebasTask) cardClass = "card tech-card p-3 shadow-lg bursa-card"; 
+        else if (overdue) cardClass = "card tech-card tech-card-danger p-3 shadow-sm";
+
+        var actionButtons = ''; var assignBadge = '';
+        
+        if (status === 'Darurat' || isBebasTask) { 
+            var kuota = row.Kuota_Teknisi ? parseInt(row.Kuota_Teknisi) : 1;
+            var terkumpul = isBebasTask ? 0 : assignedTo.split(', ').length;
+            var labelBursa = status === 'Darurat' ? '<span class=woi-alert aria-hidden=true></span> BURSA DARURAT (' + terkumpul + '/' + kuota + ' Org)' : 'Bebas Ambil (' + terkumpul + '/' + kuota + ' Org)';
+            assignBadge = `<span class="bursa-badge mb-2 d-inline-block">${labelBursa}</span>`; 
+            
+            if (terkumpul < kuota) {
+                actionButtons = `<button class="btn btn-danger flex-fill fw-bold text-white shadow-lg py-3" onclick="claimTugas('${row.ID_WO}')"><span class=woi-hand aria-hidden=true></span> Gabung & ambil tugas</button>`; 
+            } else {
+                actionButtons = `<button class="btn btn-secondary flex-fill fw-bold text-white py-3" disabled><span class=woi-lock aria-hidden=true></span> Kuota tim penuh</button>`; 
+            }
+        } else { 
+            var teamLabel = assignedTo.split(', ').length > 1 ? "Tim: " + assignedTo : "Tugas Anda"; 
+            assignBadge = '<span class="badge bg-primary mb-2">' + teamLabel + '</span>'; 
+            
+            if (row.Tipe_Tiket === 'PROYEK') {
+                var linkProyek = "window.open(LINK_UTAMA + '?page=lapor_proyek&id=" + row.ID_WO + "', '_top')";
+                actionButtons = '<div class="d-flex gap-2 w-100"><a href="' + mapLink + '" target="_blank" class="btn btn-outline-primary flex-fill fw-bold"><span class=woi-map aria-hidden=true></span> Rute GPS</a><button class="btn btn-success flex-fill fw-bold shadow-sm" onclick="' + linkProyek + '"><span class=woi-camera aria-hidden=true></span> Buka Laporan Proyek</button></div>';
+            } else {
+                actionButtons = '<div class="d-flex gap-2 w-100"><a href="' + mapLink + '" target="_blank" class="btn btn-outline-primary flex-fill fw-bold"><span class=woi-map aria-hidden=true></span> Rute GPS</a><button class="btn btn-success flex-fill fw-bold shadow-sm" onclick="openCloseModal(\'' + row.ID_WO + '\', \'' + encodeURIComponent(row.Jenis_Masalah || '') + '\', \'' + encodeURIComponent(row.No_ODP || '') + '\', \'' + encodeURIComponent(row.Nama_Teknisi || '') + '\')"><span class=woi-camera aria-hidden=true></span> Buat Laporan</button></div>';
+            }
+        }
+
+        var urlR = row.Foto_Rumah_Admin || ''; var urlK = row.Foto_KTP_Admin || '';
+        var btnIntip = row.ID_PSB && urlR ? '<button type="button" class="btn btn-sm btn-info w-100 mb-2" onclick="psbFotoRumahWO('+escapeUI(JSON.stringify(String(row.ID_WO)))+')">Lihat foto lokasi PSB</button>' : (urlR !== '' || urlK !== '') ? '<button class="btn btn-sm btn-info fw-bold text-dark w-100 mb-2 shadow-sm" onclick="bukaFotoAdmin(\'' + urlR + '\', \'' + urlK + '\')"><span class=woi-image aria-hidden=true></span> Lihat Foto Admin</button>' : '<button class="btn btn-sm btn-secondary fw-bold w-100 mb-2" disabled><span class=woi-close aria-hidden=true></span> Tidak Ada Foto Admin</button>';
+        var btnRiwayat = '<button class="btn btn-sm btn-outline-info fw-bold w-100 mb-2 shadow-sm" onclick="lihatRiwayat(\'' + safeNama + '\', \'' + row.ID_WO + '\')"><span class=woi-search aria-hidden=true></span> Riwayat masalah</button>';
+        var jarakTeks = ""; if (row.jarakReal !== undefined && row.jarakReal !== 999999999) { var km = (row.jarakReal / 1000).toFixed(2); jarakTeks = '<br><span class="text-danger fw-bold"><span class=woi-route aria-hidden=true></span> Berjarak: ' + km + ' Km dari Anda</span>'; }
+        
+        var tandaJudul = row.Tipe_Tiket === 'PROYEK' ? "<span class=woi-building aria-hidden=true></span> [PROYEK] " : "";
+        
+        html += '<div class="' + cardClass + '"><div class="d-flex justify-content-between mb-2"><span class="text-primary fw-bold">' + row.ID_WO + '</span><span class="status-badge ' + (status === 'Pending' ? 'bg-pending' : (status === 'Darurat' ? 'bg-danger text-white' : 'bg-baru')) + '">' + ((status === 'Pending' ? '<span class=woi-clock aria-hidden=true></span> ' : '<span class=woi-plus aria-hidden=true></span> ') + status) + '</span></div><h5 class="fw-bold mb-1 text-dark">' + tandaJudul + row.Nama_Pelanggan + '</h5>' + assignBadge + '<p class="text-muted small mb-2"><span class=woi-pin aria-hidden=true></span> ' + row.Alamat + ' ' + jarakTeks + '<br><span class=woi-signal aria-hidden=true></span> ' + (row.Paket_Layanan || '-') + ' | <span class=woi-plug aria-hidden=true></span> ODP: ' + (row.No_ODP || '') + '</p>' + btnRiwayat + '<div class="row g-2 mb-2"><div class="col-6">' + btnIntip + '</div><div class="col-6">' + waButton + '</div></div><div class="alert alert-warning p-2 small mb-2 text-dark border-warning"><strong><span class=woi-note aria-hidden=true></span> Pesan/Tugas:</strong> ' + (row.Keterangan_Admin || '-') + '</div><div class="d-flex gap-2 mt-2">' + actionButtons + '</div></div>';
+      }); container.innerHTML = html;
+    }
+    
+    function urutkanJarak() {
+      var btn = document.getElementById('btnUrutJarak');
+      var label = btn.querySelector('.neon-label');
+      var textAsli = label ? label.innerText : "GPS Terdekat";
+      
+      if (label) label.innerText = "Memuat...";
+      btn.style.pointerEvents = 'none'; 
+      btn.style.opacity = '0.6';
+
+      if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(function(pos) {
+          var latUser = pos.coords.latitude; 
+          var lonUser = pos.coords.longitude;
+          
+          globalTechData.forEach(function(row) { 
+            var kordinat = row.Koordinat_Awal || ''; 
+            if (kordinat && kordinat.includes(',')) { 
+              var parts = kordinat.split(','); 
+              var lat = parseFloat(parts[0].trim()); 
+              var lon = parseFloat(parts[1].trim()); 
+              if (!isNaN(lat) && !isNaN(lon)) { 
+                row.jarakReal = hitungJarak(latUser, lonUser, lat, lon); 
+              } else { row.jarakReal = 99999999; } 
+            } else { row.jarakReal = 99999999; } 
+          });
+          
+          globalTechData.sort(function(a, b) { return a.jarakReal - b.jarakReal; }); 
+          renderTechList(globalTechData); 
+          
+          if (label) label.innerText = "Selesai"; 
+          setTimeout(function(){ 
+            if (label) label.innerText = textAsli; 
+            btn.style.pointerEvents = 'auto'; 
+            btn.style.opacity = '1';
+          }, 3000);
+          
+        }, function(err) { 
+          Swal.fire('Gagal', 'Akses GPS gagal! Pastikan GPS HP menyala.', 'error'); 
+          if (label) label.innerText = textAsli; 
+          btn.style.pointerEvents = 'auto'; 
+          btn.style.opacity = '1';
+        }, { enableHighAccuracy: true, timeout: 10000 });
+      } else { 
+        Swal.fire('Gagal', 'Browser tidak mendukung GPS.', 'error'); 
+        if (label) label.innerText = textAsli; 
+        btn.style.pointerEvents = 'auto'; 
+        btn.style.opacity = '1';
+      }
+    }
+
+    function claimTugas(woId) { 
+      Swal.fire({ 
+        title: 'Ambil Tugas?', 
+        text: 'Dengan merebut tiket ini, Anda bertanggung jawab menyelesaikannya secepat mungkin.', 
+        icon: 'question', 
+        showCancelButton: true, 
+        confirmButtonText: 'Ya, Ambil!' 
+      }).then((res)=>{ 
+        if(res.isConfirmed) { 
+          Swal.fire({title: 'Memproses...', allowOutsideClick: false, didOpen:()=>{Swal.showLoading()}}); 
+          gdapRun
+            .withSuccessHandler(function(res){ 
+              Swal.fire('Berhasil', res, 'success'); 
+              loadTechData(); 
+            })
+            .withFailureHandler(function(err){ 
+              Swal.fire('Gagal', err.message, 'error'); 
+            })
+            .claimTicket(woId, userLogin.nama); 
+        } 
+      }); 
+    }
+</script>

@@ -1,0 +1,168 @@
+<script>
+var petaRadarAdministrator = null;
+var layerGrupTeknisi = null;
+var liveMarkers = {};
+var radarData = {};
+var radarRef = null;
+var radarTimer = null;
+var radarConnected = false;
+var radarBaseLayers = null;
+var radarBaseLayer = null;
+var radarSudahFokus = false;
+
+function inisialisasiRadarAdministrator() {
+  var radar = document.getElementById('radarView');
+  if (!radar || !radar.classList.contains('active-view')) return;
+  var catatan = radar.querySelector('.radar-footnote');
+  if (catatan) catatan.textContent = 'GPS dari APK aktif selama status absensi MASUK dan berhenti setelah absen pulang. Role Administrator tidak ditampilkan. Data lebih dari 2 menit disembunyikan.';
+  if (!petaRadarAdministrator) {
+    petaRadarAdministrator = L.map('mapRadarAdministrator', {zoomControl: false}).setView([-7.559659, 112.725372], 12);
+    L.control.zoom({position: 'bottomright'}).addTo(petaRadarAdministrator);
+    radarBaseLayers = {
+      jalan: L.tileLayer('https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {attribution: '&copy; Google Maps', maxZoom: 20}),
+      hybrid: L.tileLayer('https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', {attribution: '&copy; Google Maps', maxZoom: 20})
+    };
+    var jenis = 'jalan'; try { jenis = localStorage.getItem('gdap_radar_peta') || 'jalan'; } catch (e) {}
+    gantiPetaRadar(jenis);
+    layerGrupTeknisi = L.featureGroup().addTo(petaRadarAdministrator);
+  }
+  mulaiPantauFirebase();
+  requestAnimationFrame(function() { if (radar.classList.contains('active-view')) petaRadarAdministrator.invalidateSize(); });
+}
+
+function gantiPetaRadar(jenis) {
+  if (!petaRadarAdministrator || !radarBaseLayers) return;
+  jenis = jenis === 'hybrid' ? 'hybrid' : 'jalan';
+  var layer = radarBaseLayers[jenis];
+  if (radarBaseLayer !== layer) {
+    if (radarBaseLayer) petaRadarAdministrator.removeLayer(radarBaseLayer);
+    layer.addTo(petaRadarAdministrator); radarBaseLayer = layer;
+  }
+  ['jalan', 'hybrid'].forEach(function(mode) {
+    var btn = document.getElementById(mode === 'jalan' ? 'radarPetaJalan' : 'radarPetaHybrid');
+    if (btn) btn.setAttribute('aria-pressed', String(mode === jenis));
+  });
+  try { localStorage.setItem('gdap_radar_peta', jenis); } catch (e) {}
+}
+
+function lihatSemuaRadar() {
+  if (!petaRadarAdministrator || !layerGrupTeknisi || !Object.keys(liveMarkers).length) return;
+  petaRadarAdministrator.fitBounds(layerGrupTeknisi.getBounds(), {padding: [40, 80], maxZoom: 16});
+}
+
+function tautanRuteRadar(lat, lon) {
+  if (typeof lat !== 'number' || typeof lon !== 'number' || !Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return null;
+  var link = document.createElement('a');
+  link.className = 'radar-action radar-action-primary';
+  link.textContent = 'Menuju Lokasi';
+  link.href = 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(lat + ',' + lon) + '&travelmode=driving';
+  link.target = '_blank'; link.rel = 'noopener noreferrer';
+  link.title = 'Buka rute menuju lokasi pengguna di Google Maps';
+  return link;
+}
+
+function mulaiPantauFirebase() {
+  if (radarRef) { renderRadarPengguna(); return; }
+  if (typeof firebase === 'undefined' || !firebase.apps.length) {
+    document.getElementById('listTeknisiRadar').textContent = 'Firebase belum tersedia. Buka kembali Radar untuk mencoba lagi.'; return;
+  }
+  radarRef = firebase.database().ref('tracking_teknisi');
+  radarRef.on('value', function(snapshot) { radarData = snapshot.val() || {}; renderRadarPengguna(); }, function(error) {
+    radarRef.off(); radarRef = null;
+    radarData = {}; renderRadarPengguna();
+    document.getElementById('listTeknisiRadar').textContent = 'Gagal membaca lokasi radar: ' + error.message;
+  });
+  firebase.database().ref('.info/connected').on('value', function(snapshot) { radarConnected = snapshot.val() === true; renderRadarPengguna(); });
+  if (!radarTimer) radarTimer = setInterval(renderRadarPengguna, 15000);
+}
+
+function pilihLokasiRadar(data, sekarang) {
+  var kandidat = []; var akunMenurutNama = new Map(); var terpilih = new Map();
+  Object.keys(data || {}).forEach(function(key) {
+    var info = data[key];
+    if (!info || typeof info !== 'object' || ['NOC','ADMINISTRATOR'].includes(String(info.role || '').trim().toUpperCase())) return;
+    var lat = Number(info.lat), lon = Number(info.lon), waktu = Number(info.waktu);
+    if (info.lat == null || info.lon == null || info.lat === '' || info.lon === '' || !Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180 || !Number.isFinite(waktu) || waktu <= 0) return;
+    var usia = Math.max(0, sekarang - waktu);
+    // Hanya lokasi aktif dan segar yang ditampilkan; data lama tidak dianggap real time.
+    if (usia > 120000 || info.status_sensor !== 'AKTIF') return;
+    var nama = String(info.nama || key); var role = String(info.role || 'Pengguna');
+    var namaKey = nama.trim().replace(/\s+/g, ' ').toLowerCase() + '\u0000' + role.trim().toUpperCase();
+    var androidKey = key.match(/^android_([a-f0-9]{64})$/i);
+    var akun = typeof info.user_id === 'string' && info.user_id.trim() ? info.user_id.trim().toLowerCase() : (androidKey ? androidKey[1].toLowerCase() : null);
+    if (akun) {
+      if (!akunMenurutNama.has(namaKey)) akunMenurutNama.set(namaKey, new Set());
+      akunMenurutNama.get(namaKey).add(akun);
+    }
+    kandidat.push({key: key, info: info, lat: lat, lon: lon, waktu: waktu, usia: usia, nama: nama, role: role, namaKey: namaKey,
+      akun: akun, android: !!androidKey || String(info.sumber || '').toUpperCase() === 'ANDROID'});
+  });
+  kandidat.forEach(function(item) {
+    var akunCocok = akunMenurutNama.get(item.namaKey);
+    // Legacy browser entries have no account ID. Match them only when one known
+    // account has this name/role; distinct known accounts are never merged.
+    var akun = item.akun || (akunCocok && akunCocok.size === 1 ? akunCocok.values().next().value : null);
+    var identitas = akun ? 'akun:' + akun : 'legacy:' + item.namaKey;
+    var sebelumnya = terpilih.get(identitas);
+    if (!sebelumnya || (item.android && !sebelumnya.android) ||
+        (item.android === sebelumnya.android && item.waktu > sebelumnya.waktu)) terpilih.set(identitas, item);
+  });
+  return Array.from(terpilih.values());
+}
+
+function renderRadarPengguna() {
+  var box = document.getElementById('listTeknisiRadar'); if (!box || !layerGrupTeknisi) return;
+  box.replaceChildren();
+  var terlihat = new Set();
+  var koneksi = document.getElementById('koneksiRadar');
+  if (koneksi) { koneksi.textContent = radarConnected ? '● Terhubung' : '○ Menghubungkan…'; koneksi.style.color = radarConnected ? '#12805c' : ''; }
+  pilihLokasiRadar(radarData, Date.now()).forEach(function(itemData) {
+    var key = itemData.key, info = itemData.info, lat = itemData.lat, lon = itemData.lon;
+    // Live GPS now comes only from the API which enforces attendance on each fix.
+    if (!itemData.android || info.kerja_aktif !== true) return;
+    var waktu = itemData.waktu, usia = itemData.usia, nama = itemData.nama, role = itemData.role;
+    var sumber = itemData.android ? 'APK Android' : 'Browser';
+    terlihat.add(key);
+    var popup = document.createElement('div'); var judul = document.createElement('strong'); judul.textContent = nama;
+    popup.appendChild(judul); popup.appendChild(document.createElement('br'));
+    popup.appendChild(document.createTextNode(role + ' · ' + sumber + ' · Update: ' + new Date(waktu).toLocaleTimeString('id-ID')));
+    if (typeof info.akurasi === 'number' && Number.isFinite(info.akurasi)) { popup.appendChild(document.createElement('br')); popup.appendChild(document.createTextNode('Akurasi ±' + Math.round(info.akurasi) + ' m')); }
+    var popupRute = tautanRuteRadar(lat, lon); popupRute.className += ' radar-popup-route'; popup.appendChild(popupRute);
+    if (Object.prototype.hasOwnProperty.call(liveMarkers, key)) liveMarkers[key].setLatLng([lat, lon]).setPopupContent(popup);
+    else Object.defineProperty(liveMarkers, key, {value: L.marker([lat, lon]).bindPopup(popup).addTo(layerGrupTeknisi), configurable: true, writable: true, enumerable: true});
+    var item = document.createElement('div'); item.className = 'radar-person item-radar-tek';
+    item.dataset.nama = nama.toLowerCase();
+    var label = document.createElement('div'); label.className = 'radar-person-name'; label.textContent = nama;
+    var status = document.createElement('div'); status.className = 'radar-person-status';
+    status.textContent = role + ' · ' + sumber + ' · ' + (radarConnected ? 'Aktif · ' : 'Data terakhir · ') + Math.floor(usia / 1000) + ' detik lalu';
+    var aksi = document.createElement('div'); aksi.className = 'radar-person-actions';
+    var fokus = document.createElement('button'); fokus.type = 'button'; fokus.className = 'radar-action'; fokus.textContent = 'Lihat di Peta';
+    fokus.onclick = function() { fokusTeknisiRadar(key, lat, lon); };
+    aksi.appendChild(fokus); aksi.appendChild(tautanRuteRadar(lat, lon));
+    item.appendChild(label); item.appendChild(status); item.appendChild(aksi); box.appendChild(item);
+  });
+  Object.keys(liveMarkers).forEach(function(key) { if (!terlihat.has(key)) { layerGrupTeknisi.removeLayer(liveMarkers[key]); delete liveMarkers[key]; } });
+  if (!terlihat.size) {
+    var kosong = document.createElement('div'); kosong.className = 'radar-empty';
+    var simbol = document.createElement('div'); simbol.className = 'radar-empty-symbol'; simbol.textContent = '◎';
+    var judulKosong = document.createElement('strong'); judulKosong.textContent = 'Belum ada pengguna aktif';
+    var bantuan = document.createElement('div'); bantuan.textContent = 'Posisi muncul dari APK saat pengguna selain Administrator sudah absen masuk dan mengaktifkan GPS kerja.';
+    kosong.appendChild(simbol); kosong.appendChild(judulKosong); kosong.appendChild(bantuan); box.appendChild(kosong);
+  }
+  var jumlah = document.getElementById('jumlahRadarAktif'); if (jumlah) jumlah.textContent = terlihat.size + ' aktif';
+  var semua = document.getElementById('btnSemuaRadar'); if (semua) semua.disabled = !terlihat.size;
+  if (terlihat.size && !radarSudahFokus && petaRadarAdministrator) { lihatSemuaRadar(); radarSudahFokus = true; }
+  filterRadarTeknisi();
+}
+
+function fokusTeknisiRadar(key, lat, lon) {
+  if (!petaRadarAdministrator) return; petaRadarAdministrator.setView([lat, lon], 16);
+  if (Object.prototype.hasOwnProperty.call(liveMarkers, key)) liveMarkers[key].openPopup();
+}
+function filterRadarTeknisi() {
+  var input = document.getElementById('cariTeknisiRadar'); var cari = input ? input.value.toLowerCase() : '';
+  var cocok = 0;
+  document.querySelectorAll('#listTeknisiRadar .item-radar-tek').forEach(function(item) { var tampil = item.dataset.nama.includes(cari); item.style.display = tampil ? 'block' : 'none'; if (tampil) cocok++; });
+  var kosong = document.getElementById('radarNoSearch'); if (kosong) kosong.hidden = !cari || cocok > 0 || !Object.keys(liveMarkers).length;
+}
+</script>

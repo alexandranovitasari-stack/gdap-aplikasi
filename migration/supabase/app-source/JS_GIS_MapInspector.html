@@ -1,0 +1,115 @@
+<script>
+// GIS workspace presentation: consumes the existing snapshot; never changes asset geometry.
+(function installOpticalGisPage(){
+ var workspace=document.getElementById('gisWorkspace');
+ if(!workspace||document.getElementById('ocGisInspector'))return;
+ var layout=workspace.querySelector('.gis-layout'),detail=document.getElementById('nvDetail');
+ var mobileTools=gisSimpleButton(workspace.querySelector('.gis-map-toolbar'),'Alat peta',function(){var open=workspace.classList.toggle('oc-tools-open');mobileTools.setAttribute('aria-expanded',String(open));},'btn btn-sm btn-outline-info');mobileTools.id='ocMobileTools';mobileTools.setAttribute('aria-expanded','false');
+ var inspector=gisSimpleEl('aside',undefined,layout);inspector.id='ocGisInspector';inspector.setAttribute('aria-label','Inspektur aset jaringan');
+ gisSimpleEl('div','INSPEKTUR JARINGAN',inspector,'oc-eyebrow');
+ var empty=gisSimpleEl('div',undefined,inspector,'oc-empty');
+ gisSimpleEl('h3','Telusuri jaringan Anda',empty);
+ gisSimpleEl('p','Cari aset atau pilih titik pada peta untuk melihat port, sambungan, dan kabel yang tercatat.',empty);
+ gisSimpleEl('p','Gunakan chip layer untuk menampilkan ODP dan jalur kabel. Data berasal dari inventaris jaringan yang sama.',empty);
+ inspector.appendChild(detail);
+ function syncInspector(){var open=!detail.hidden;empty.hidden=open;inspector.classList.toggle('has-selection',open);}
+ new MutationObserver(syncInspector).observe(detail,{attributes:true,attributeFilter:['hidden']});syncInspector();
+ function value(v,suffix){return v!==null&&v!==undefined&&String(v).trim()!==''&&String(v).trim()!=='-'?String(v)+(suffix||''):'Belum tercatat';}
+ function routePoints(k){try{var p=JSON.parse(k.Jalur_Koordinat||'null');return Array.isArray(p)&&p.length>1&&p.every(function(a){return Array.isArray(a)&&a.length===2&&a.every(Number.isFinite)&&Math.abs(a[0])<=90&&Math.abs(a[1])<=180;})?p:null;}catch(e){return null;}}
+ function focusCable(k){var p=routePoints(k);if(p&&typeof petaGIS!=='undefined'&&petaGIS){petaGIS.fitBounds(L.latLngBounds(p),{padding:[28,28],maxZoom:18});}else nvSay('Kabel ini belum mempunyai lintasan tersimpan yang valid.');}
+ var pick=nvPickNode;
+ nvPickNode=function(n){
+  pick(n);if(nv.mode!=='select'||nv.busy||nv.loading||detail.hidden)return;
+  if(typeof gisSetFilters==='function')gisSetFilters(false);
+  var data=nvData(),cables=(data.kabel||[]).filter(function(k){return k.Dari_Node===n.ID_Node||k.Ke_Node===n.ID_Node;});
+  var info=gisSimpleEl('div');info.className='oc-inspect-extra';
+  var meters=gisSimpleEl('div',undefined,info,'oc-meters');
+  [[n.Kapasitas_Port,'Port fisik'],[n.Port_Terpakai,'Port terpakai'],[cables.length,'Kabel terkait']].forEach(function(a){var m=gisSimpleEl('div',undefined,meters,'oc-meter');gisSimpleEl('b',value(a[0]),m);gisSimpleEl('span',a[1],m);});
+  gisSimpleEl('p','Kondisi fisik: '+value(n.Status_Fisik),info,'small');
+  var gps=nvGps(n);gisSimpleEl('p','Koordinat: '+(gps?gps.map(function(v){return v.toFixed(6);}).join(', '):'Belum tersedia'),info,'small');
+  gisSimpleEl('p','Redaman masuk tersimpan: '+value(n.Redaman_In,' dBm')+' · Keluar: '+value(n.Redaman_Out,' dBm'),info,'small');
+  function section(title,list){gisSimpleEl('h4',title+' · '+list.length,info);if(!list.length)gisSimpleEl('div','Belum ada kabel tercatat.',info,'oc-route');
+   list.forEach(function(k){var card=gisSimpleEl('div',undefined,info,'oc-route');gisSimpleEl('strong',k.Nama_Kabel||k.ID_Kabel,card);gisSimpleEl('small',k.ID_Kabel,card);gisSimpleEl('small',k.Dari_Node+' → '+k.Ke_Node,card);gisSimpleEl('small',value(k.Kapasitas_Core,' core')+' · '+value(k.Panjang_Kabel_M,' m')+' · '+value(k.Status_Jalur),card);var btn=gisSimpleButton(card,'Fokus lintasan',function(){focusCable(k);},'mt-2');btn.disabled=!routePoints(k);});
+  }
+  section('Kabel masuk',cables.filter(function(k){return k.Ke_Node===n.ID_Node;}));
+  section('Kabel keluar',cables.filter(function(k){return k.Dari_Node===n.ID_Node;}));
+  gisSimpleEl('small','Arah mengikuti ujung kabel yang tercatat. Sumber optik/PON diperiksa melalui diagram sambungan; panel ini bukan pembacaan perangkat secara langsung.',info);
+  detail.insertBefore(info,detail.querySelector('.nv-actions'));syncInspector();
+ };
+ var tools=gisSimpleEl('div');tools.id='ocMapTools';document.getElementById('ocLayers').after(tools);
+ gisSimpleEl('span','BASEMAP',tools);
+ var baseButtons={},mapAttached=null,baseLayers=null;
+ ['Hybrid Sat','OSM','Dark GIS'].forEach(function(name){var b=gisSimpleButton(tools,name,function(){selectBase(name);});b.setAttribute('aria-pressed',String(name==='Hybrid Sat'));baseButtons[name]=b;});
+ var fit=gisSimpleButton(tools,'Tampilkan jaringan',function(){if(!petaGIS)return;var points=typeof ossGISVisiblePoints==='function'?ossGISVisiblePoints():[];if(points.length)petaGIS.fitBounds(L.latLngBounds(points),{padding:[30,30],maxZoom:17});else nvSay('Aktifkan layer aset untuk menampilkan jangkauan jaringan.');});
+ var coords=gisSimpleEl('span','Koordinat pusat peta',tools,'oc-coordinates');coords.setAttribute('aria-label','Koordinat pusat peta');
+ function selectBase(name){attachMap();if(!baseLayers)return;Object.keys(baseLayers).forEach(function(k){if(petaGIS.hasLayer(baseLayers[k]))petaGIS.removeLayer(baseLayers[k]);});baseLayers[name].addTo(petaGIS);workspace.classList.toggle('oc-dark-map',name==='Dark GIS');Object.keys(baseButtons).forEach(function(k){baseButtons[k].setAttribute('aria-pressed',String(k===name));});}
+ function attachMap(){
+  if(typeof petaGIS==='undefined'||!petaGIS||mapAttached===petaGIS||typeof ossGIS==='undefined'||!ossGIS)return;
+  mapAttached=petaGIS;
+  baseLayers={'Hybrid Sat':ossGIS.api.base,'OSM':L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap contributors'}),'Dark GIS':L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap contributors · Dark presentation'})};
+  ossGIS.api.control.addBaseLayer(baseLayers.OSM,'OSM');ossGIS.api.control.addBaseLayer(baseLayers['Dark GIS'],'Dark GIS');
+  petaGIS.on('baselayerchange',function(e){var name=e.layer===baseLayers.OSM?'OSM':e.layer===baseLayers['Dark GIS']?'Dark GIS':'Hybrid Sat';workspace.classList.toggle('oc-dark-map',name==='Dark GIS');Object.keys(baseButtons).forEach(function(k){baseButtons[k].setAttribute('aria-pressed',String(k===name));});});
+  L.control.scale({imperial:false,position:'bottomleft'}).addTo(petaGIS);
+  function updateCoords(){var c=petaGIS.getCenter();coords.textContent=c.lat.toFixed(5)+', '+c.lng.toFixed(5);}
+  petaGIS.on('moveend',updateCoords);updateCoords();
+ }
+ var firstLoad=true;window.addEventListener('gis:load-end',function(){attachMap();if(firstLoad){firstLoad=false;if(typeof gisSetFilters==='function')gisSetFilters(false);}});attachMap();
+ if(typeof gisSetFilters==='function')gisSetFilters(false);
+ var priorAttach=nvAttach;nvAttach=function(){priorAttach();attachMap();};
+ // Right click is reserved while the existing cable route editor owns the map.
+ var context=nvContext;nvContext=function(e){if(typeof modeGambarKabel!=='undefined'&&modeGambarKabel)return;return context(e);};
+})();
+</script>
+
+
+
+
+<script>
+(function connectGisModules(){
+ var previous=nvPickNode;
+ nvPickNode=function(n){previous(n);if(nv.mode!=='select'||nv.busy||nv.loading||document.getElementById('nvDetail').hidden)return;var detail=document.getElementById('nvDetail'),panel=gisSimpleEl('details',undefined,detail,'oc-gis-trace');gisSimpleEl('summary','Jejak sambungan & pengelolaan',panel);var rows=OCModel.trace(nvData(),n.ID_Node);if(!rows.length)gisSimpleEl('p','Belum ada pemetaan sambungan pada aset ini. Lengkapi di editor diagram.',panel,'small');rows.forEach(function(r){gisSimpleEl('p',r.input+' → '+r.connection+' → '+r.output,panel,'small');gisSimpleEl('p','Sumber PON tersimpan: '+r.source,panel,'small');});var actions=gisSimpleEl('div',undefined,panel,'nv-actions');function jump(module,id){if(document.getElementById('gisWorkspace').classList.contains('gis-fullscreen'))toggleFullscreenGIS();window.dispatchEvent(new CustomEvent('oc:navigate',{detail:{module:module,id:id}}));}if(['ODC','ODP'].includes(kategoriAsetGIS(n.Jenis_Node).key))gisSimpleButton(actions,'Buka modul port',function(){jump('ports',n.ID_Node);},'btn btn-outline-info');(nvData().kabel||[]).filter(function(k){return k.Ke_Node===n.ID_Node||k.Dari_Node===n.ID_Node;}).forEach(function(k){gisSimpleButton(actions,'Core '+k.ID_Kabel,function(){jump('core',k.ID_Kabel);},'btn btn-outline-info');});gisSimpleButton(actions,'Katalog & aset',function(){jump('settings',n.ID_Node);},'btn btn-outline-info');};
+})();
+</script>
+
+<style id="oc-spacious-gis-style">
+body.oc-gis-map-active .content-area{padding:10px 12px!important}
+#odcView#odcView{max-width:none!important;width:100%!important;margin:0!important}
+#odcView>.gdap-page-heading{display:none!important}
+#gisWorkspace#gisWorkspace{width:100%;max-width:none;border-radius:10px}
+#gisWorkspace#gisWorkspace .gis-layout{height:var(--oc-map-height,calc(100dvh - 100px))!important;min-height:320px!important;overflow:hidden}
+#gisWorkspace#gisWorkspace.gis-fullscreen .gis-layout{height:100%!important;min-height:0!important}
+#gisWorkspace#gisWorkspace #mapGIS{flex:1 1 0!important;min-height:160px!important;height:auto!important}
+#gisWorkspace#gisWorkspace .gis-map-column{min-height:0;min-width:0}
+#gisWorkspace#gisWorkspace .gis-map-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:7px;padding:9px 12px;position:relative;z-index:1008;flex-shrink:0}
+#gisWorkspace .gis-map-toolbar>h5{display:none!important}
+#gisWorkspace#gisWorkspace #ocCommand{flex:1 1 240px;min-width:160px;padding:0;margin:0;border:0;background:transparent;order:0}
+#gisWorkspace#gisWorkspace .oc-search{max-width:none;width:100%;flex:1}
+#gisWorkspace#gisWorkspace #nvSearch{min-height:40px;padding:8px 11px;font-size:14px}
+#gisWorkspace #nvAreaPicker{order:1;min-height:40px;max-width:230px;font-size:12px}
+#gisWorkspace#gisWorkspace #ocMobileTools{display:inline-block!important;order:2;min-height:40px}
+#gisWorkspace #ocInspectorToggle{order:3;min-height:40px}
+#gisWorkspace #gisFullscreenToggle{order:4;min-height:40px}
+#gisWorkspace#gisWorkspace #nvUndo,#gisWorkspace#gisWorkspace #nvCancel{order:5;min-height:40px}
+#gisWorkspace #ocMapOptions{flex-shrink:0;background:#101e31;border-bottom:1px solid #2c415a;padding:9px 12px;max-height:40%;overflow:auto}
+#gisWorkspace:not(.oc-tools-open) #ocMapOptions{display:none!important}
+#gisWorkspace #ocMapOptions .gis-map-actions{display:flex!important;width:100%;gap:6px;margin-bottom:7px;flex-wrap:wrap}
+#gisWorkspace #ocMapOptions #ocLayers,#gisWorkspace #ocMapOptions #ocMapTools{padding:7px 0;border:0;background:transparent}
+#gisWorkspace #ocMapOptions #ocMetrics{display:flex!important;padding:8px 0;margin:0;gap:18px}
+#gisWorkspace#gisWorkspace #ocGisInspector{width:320px;flex-basis:320px;min-width:0;max-height:100%;padding:16px}
+#gisWorkspace#gisWorkspace.oc-inspector-collapsed #ocGisInspector{display:none!important}
+#gisWorkspace #ocInspectorToggle[aria-expanded=true]{background:#0b5366;color:#9ce8ff;border-color:#1c9bbb}
+#gisWorkspace:not(.oc-editing) #nvBar{display:none!important}
+#gisWorkspace #nvBar>span:not(#nvStatus){display:none!important}
+#gisWorkspace.oc-editing #nvStatus{display:block!important;min-width:0}
+#gisWorkspace #ocMapOptions>.btn{margin:5px 0}
+@media(max-width:767px){
+ body.oc-gis-map-active .content-area{padding:4px!important}
+ #gisWorkspace#gisWorkspace .gis-map-toolbar{padding:7px;gap:5px}
+ #gisWorkspace#gisWorkspace #ocCommand{flex-basis:100%;order:0}
+ #gisWorkspace#gisWorkspace #nvSearch{font-size:16px}
+ #gisWorkspace #nvAreaPicker{flex:1;max-width:none;min-width:90px;font-size:11px}
+ #gisWorkspace #gisFullscreenToggle,#gisWorkspace #ocInspectorToggle,#gisWorkspace #ocMobileTools{padding:7px 8px;font-size:11px}
+ #gisWorkspace#gisWorkspace #ocGisInspector{width:auto;max-height:42%;flex-basis:auto}
+ #gisWorkspace #ocMapOptions{max-height:35%}
+}
+</style>

@@ -1,0 +1,73 @@
+/* Stitch c99ed27: cyber-optical visual language, existing authentication controls. */
+#loginScreen[data-login-theme="stitch"].gdap-login{--login-cyan:#62e6f3;--login-magenta:#ed43a4;--login-muted:#acc1d8;color-scheme:dark;background:radial-gradient(ellipse at 12% 75%,#07526a45,transparent 57%),radial-gradient(ellipse at 80% 8%,#6a165b32,transparent 48%),#050c1b;padding:32px clamp(24px,5vw,88px);height:100vh;height:100dvh;min-height:0;position:relative;overflow-x:hidden;overflow-y:auto;align-items:flex-start;overscroll-behavior-y:contain;scrollbar-gutter:stable}
+#loginScreen[data-login-theme="stitch"].gdap-login:before{position:absolute;inset:0;opacity:.4;background-image:radial-gradient(#60ddeb4d .7px,transparent .9px);background-size:32px 32px;mask-image:linear-gradient(100deg,#000,transparent 88%);z-index:-1}
+#loginScreen[data-login-theme="stitch"].gdap-login>.login-globe{position:absolute;inset:10% 20% 0 -12%;max-width:none;width:auto;margin:0;background:transparent!important;pointer-events:none;overflow:hidden;z-index:-1}
+#loginScreen[data-login-theme="stitch"] .login-globe:before{content:'';display:block;width:100%;height:100%;background:url('./assets/login-globe.svg') center/contain no-repeat;opacity:.5;animation:login-orbit 32s ease-in-out infinite alternate}
+#loginScreen[data-login-theme="stitch"].gdap-login>.login-shell{max-width:1320px;position:relative;z-index:1;flex-shrink:0}
+#loginScreen[data-login-theme="stitch"] .login-topbar{margin-bottom:44px;gap:20px;align-items:center}
+#loginScreen[data-login-theme="stitch"] .login-brand{gap:14px}
+#loginScreen[data-login-theme="stitch"] .login-brand img{width:54px;height:54px;filter:drop-shadow(0 0 14px #dd228d30)}
+#loginScreen[data-login-theme="stitch"] .login-brand-name{font-size:13px;letter-spacing:.7px;color:#eff8ff}
+#loginScreen[data-login-theme="stitch"] .login-brand-note{font-size:10px;letter-spacing:2.1px;color:#9fb4cf}
+#loginScreen[data-login-theme="stitch"] .login-top-label{font-size:10px;letter-spacing:1.8px;color:#8bdce7;border:1px solid #226074;border-radius:30px;padding:9px 14px;background:#09243299}
+#loginScreen[data-login-theme="stitch"] .login-main{grid-template-columns:minmax(0,1.12fr) minmax(340px,.88fr);gap:clamp(32px,5vw,76px);align-items:center}
+#loginScreen[data-login-theme="stitch"] .login-hero{padding:20px 0}
+#loginScreen[data-login-theme="stitch"] .login-eyebrow{font-size:10px;color:#9cd6e4;letter-spacing:1.7px;margin-bottom:18px}
+#loginScreen[data-login-theme="stitch"] .login-eyebrow:before{width:32px;height:2px;background:linear-gradient(90deg,#62e6f3,#ed43a4)}
+#loginScreen[data-login-theme="stitch"] .login-hero h1{font-size:clamp(40px,4.5vw,66px);font-weight:750;line-height:1.08;letter-spacing:-2px;color:#dcfaff;margin-bottom:20px;text-shadow:0 0 32px #62e6f31a}
+#loginScreen[data-login-theme="stitch"] .login-hero h1 span{background:linear-gradient(100deg,#d3faff 5%,#8fe7f4 35%,#ef55b3 92%);background-clip:text;-webkit-background-clip:text;color:transparent}
+#loginScreen[data-login-theme="stitch"] .login-hero-copy{font-size:14px;line-height:1.85;max-width:500px;color:#b0c5dd}
+#loginScreen[data-login-theme="stitch"] .login-topology{border:1px solid #28566c;background:linear-gradient(125deg,#0b2435e6,#0b152ce6);border-radius:16px;padding:16px 18px 10px;margin-top:26px;position:relative;box-shadow:inset 0 1px #75e2f31c}
+#loginScreen[data-login-theme="stitch"] .login-topology:before,#loginScreen[data-login-theme="stitch"] .login-topology:after{content:'';position:absolute;width:16px;height:16px;pointer-events:none}
+#loginScreen[data-login-theme="stitch"] .login-topology:before{top:-1px;left:-1px;border-top:2px solid #62e6f3;border-left:2px solid #62e6f3;border-radius:15px 0 0}
+#loginScreen[data-login-theme="stitch"] .login-topology:after{bottom:-1px;right:-1px;border-bottom:2px solid #ed43a4;border-right:2px solid #ed43a4;border-radius:0 0 15px}
+#loginScreen[data-login-theme="stitch"] .login-topology-title{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:9px;letter-spacing:1.2px;color:#90dfeb;font-weight:650;line-height:1.6}
+#loginScreen[data-login-theme="stitch"] .login-topology-title span:last-child{color:#dca9d5;letter-spacing:.6px}
+#loginScreen[data-login-theme="stitch"] .login-network{margin:12px 0 0;max-width:none;filter:drop-shadow(0 0 7px #2acadd25)}
+#loginScreen[data-login-theme="stitch"] .login-network path[stroke="url(#loginFiberLine)"]{stroke-width:2.8;stroke-dasharray:9 7;animation:login-flow 3s linear infinite}
+#loginScreen[data-login-theme="stitch"] .login-network rect{fill:#0d2035;stroke:#357087}
+#loginScreen[data-login-theme="stitch"] .login-network text{fill:#b4e6f0}
+#loginScreen[data-login-theme="stitch"] .login-feature-list{gap:10px 16px;font-size:11px;color:#c3d7e8;margin-top:18px}
+#loginScreen[data-login-theme="stitch"] .login-feature-list li{border:1px solid #2a435b;border-radius:8px;padding:7px 10px;background:#0b1b2baa}
+#loginScreen[data-login-theme="stitch"] .login-feature-list i{background:#62e6f3;box-shadow:0 0 8px #62e6f344}
+#loginScreen[data-login-theme="stitch"] .login-feature-list li:nth-child(2) i{background:#ed43a4}
+#loginScreen[data-login-theme="stitch"].gdap-login .login-card{background:linear-gradient(155deg,#0f2136f5,#0a1428fa)!important;color:#eff7ff;border:1px solid #31556e;border-radius:20px;padding:30px;box-shadow:0 0 0 1px #2fc5df0c,0 20px 80px #0005,0 0 36px #31a8c314;position:relative;overflow:hidden;backdrop-filter:blur(12px)}
+#loginScreen[data-login-theme="stitch"] .login-card:before{content:'';position:absolute;inset:0 20px auto;height:2px;background:linear-gradient(90deg,transparent,#62e6f3,#ed43a4,transparent)}
+#loginScreen[data-login-theme="stitch"] .login-card-eyebrow{font-size:10px;letter-spacing:1.7px;color:#ee84c4;border:1px solid #75365d;background:#4d183a4d;padding:8px 10px;border-radius:7px;display:inline-block;margin-bottom:20px}
+#loginScreen[data-login-theme="stitch"] .login-card h2{color:#f2f8ff;font-size:30px;letter-spacing:-.9px;margin-bottom:10px}
+#loginScreen[data-login-theme="stitch"] #loginSubtitle{color:#acc1d8!important;font-size:14px;line-height:1.7;margin-bottom:20px}
+#loginScreen[data-login-theme="stitch"] .login-qr-stage{background:radial-gradient(ellipse at center,#11364a66,transparent 80%),#071425;border:1px solid #2c536b;border-radius:13px;padding:22px;min-height:190px;position:relative}
+#loginScreen[data-login-theme="stitch"] .login-qr-stage:before,#loginScreen[data-login-theme="stitch"] .login-qr-stage:after{content:'';position:absolute;inset:12px;pointer-events:none;background:linear-gradient(#61e5f3,#61e5f3) top left/18px 2px no-repeat,linear-gradient(#61e5f3,#61e5f3) top left/2px 18px no-repeat,linear-gradient(#ed43a4,#ed43a4) bottom right/18px 2px no-repeat,linear-gradient(#ed43a4,#ed43a4) bottom right/2px 18px no-repeat}
+#loginScreen[data-login-theme="stitch"] .login-qr-stage:after{transform:rotate(180deg);opacity:.55}
+#loginScreen[data-login-theme="stitch"] .login-qr-placeholder{font-size:12px;line-height:1.7;color:#9db6cd;padding:4px}
+#loginScreen[data-login-theme="stitch"] .login-qr-placeholder svg{color:#62e6f3;width:56px;height:56px;filter:drop-shadow(0 0 10px #62e6f322)}
+#loginScreen[data-login-theme="stitch"] #webQrImage{background:#fff!important;color:#111;padding:12px;border-radius:8px;width:auto;max-width:100%}
+#loginScreen[data-login-theme="stitch"] #webQrImage svg{width:200px;max-width:100%}
+#loginScreen[data-login-theme="stitch"] #webQrCode{color:#b0f4fc;font-size:20px;letter-spacing:4px}
+#loginScreen[data-login-theme="stitch"] #webQrStatus{color:#acc1d8!important;font-size:13px;line-height:1.7;margin:0 0 18px}
+#loginScreen[data-login-theme="stitch"].gdap-login .login-primary,#loginScreen[data-login-theme="stitch"].gdap-login #btnLogin{background:linear-gradient(105deg,#bf126d,#dc208e)!important;border:1px solid #f764be66;border-radius:10px;min-height:50px;font-size:14px;color:#fff!important;box-shadow:0 5px 24px #d7208e24!important}
+#loginScreen[data-login-theme="stitch"] .login-primary:focus-visible,#loginScreen[data-login-theme="stitch"] #btnLogin:focus-visible{outline:2px solid #62e6f3;outline-offset:4px}
+#loginScreen[data-login-theme="stitch"] .login-confirm-note{font-size:11px;color:#a6bbd1;line-height:1.7;margin-top:15px}
+#loginScreen[data-login-theme="stitch"] .login-confirm-note svg{color:#62e6f3}
+#loginScreen[data-login-theme="stitch"] #webAdminLogin{border-top-color:#2a4058;margin-top:22px;padding-top:6px}
+#loginScreen[data-login-theme="stitch"] #webAdminLogin summary{color:#c9e8f3;font-size:13px;min-height:48px}
+#loginScreen[data-login-theme="stitch"] .login-field-label{color:#c5d6e9;font-size:13px}
+#loginScreen[data-login-theme="stitch"].gdap-login #webAdminLogin input{background:#071425!important;color:#eef7ff!important;border:1px solid #35516d!important;border-radius:10px;min-height:50px;font-size:16px}
+#loginScreen[data-login-theme="stitch"] #webAdminLogin input::placeholder{color:#8ea6c1!important}
+#loginScreen[data-login-theme="stitch"] #webAdminLogin input:focus{outline:2px solid #62e6f3;outline-offset:2px;border-color:#62e6f3!important}
+#loginScreen[data-login-theme="stitch"] .login-card-foot{color:#8fa6c1;font-size:11px;margin-top:18px}
+#loginScreen[data-login-theme="stitch"] .login-bottom{color:#94abc5;font-size:10px;margin-top:30px;line-height:1.8}
+html.gdap-android #loginScreen[data-login-theme="stitch"]>.login-globe{display:none}
+html.gdap-android #loginScreen[data-login-theme="stitch"] .login-card{backdrop-filter:none}
+@keyframes login-flow{to{stroke-dashoffset:-96}}
+@keyframes login-orbit{from{transform:rotate(-5deg) scale(1)}to{transform:rotate(4deg) scale(1.03)}}
+@media(max-width:1000px){#loginScreen[data-login-theme="stitch"].gdap-login{padding:28px 4vw}#loginScreen[data-login-theme="stitch"] .login-main{gap:32px}#loginScreen[data-login-theme="stitch"] .login-topology{padding:14px 12px 8px}#loginScreen[data-login-theme="stitch"] .login-hero h1{font-size:44px}#loginScreen[data-login-theme="stitch"] .login-card{padding:26px}}
+@media(max-width:760px){
+ #loginScreen[data-login-theme="stitch"].gdap-login{padding:24px 20px;align-items:flex-start}
+ #loginScreen[data-login-theme="stitch"] .login-topbar{margin:0 auto 24px}#loginScreen[data-login-theme="stitch"] .login-brand-name{font-size:11px}#loginScreen[data-login-theme="stitch"] .login-brand-note{font-size:9px;letter-spacing:1px}#loginScreen[data-login-theme="stitch"] .login-brand img{width:44px;height:44px}
+ #loginScreen[data-login-theme="stitch"] .login-main{grid-template-columns:minmax(0,1fr);gap:24px}#loginScreen[data-login-theme="stitch"] .login-hero{padding:0}#loginScreen[data-login-theme="stitch"] .login-hero h1{font-size:38px;letter-spacing:-1.4px}#loginScreen[data-login-theme="stitch"] .login-hero-copy{font-size:13px}
+ #loginScreen[data-login-theme="stitch"] .login-topology{display:none}#loginScreen[data-login-theme="stitch"].gdap-login .login-card{padding:24px;border-radius:18px}#loginScreen[data-login-theme="stitch"] .login-card h2{font-size:28px}#loginScreen[data-login-theme="stitch"] .login-top-label{display:none}
+ #loginScreen[data-login-theme="stitch"].gdap-login>.login-globe{inset:40px -20% auto;height:450px;opacity:.45}#loginScreen[data-login-theme="stitch"] .login-globe:before{animation:none}
+ #loginScreen[data-login-theme="stitch"] .login-bottom{font-size:10px}
+}
+@media(prefers-reduced-motion:reduce){#loginScreen[data-login-theme="stitch"] *,#loginScreen[data-login-theme="stitch"] *:before,#loginScreen[data-login-theme="stitch"] *:after{animation:none!important;transition:none!important}}

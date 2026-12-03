@@ -1,0 +1,1979 @@
+{
+  "createdAt": "2026-12-03T14:34:48.039Z",
+  "stagingProjectRef": "ynfqolxzidbjvrujkbda",
+  "files": [
+    {
+      "file": "app-source/appsscript.json",
+      "sha256": "48f8d0906eb9b5a218c7ec93d444111a319b5fb6f284289f4e3f063b169426be"
+    },
+    {
+      "file": "app-source/Backend_Admin.gs",
+      "sha256": "6d6410ef40ef7adf19ec2a48247f5de6953b10db3f06d0759bd4637a8c06cc3f"
+    },
+    {
+      "file": "app-source/Backend_Proyek.gs",
+      "sha256": "57a2c8b1affebe5985c79f9c88ad2f10cf415eb0f65d94797c19f64e2a6238e1"
+    },
+    {
+      "file": "app-source/Backend_Teknisi.gs",
+      "sha256": "436896ba0248ee06717163776f9fca7edeeb9f908b911da2aadd3aaeab682dfa"
+    },
+    {
+      "file": "app-source/Backend_Tiket.gs",
+      "sha256": "46695e11fcc11521368747e241232b539ca196d1f50bd9b48aeff0dff9fff61d"
+    },
+    {
+      "file": "app-source/BackUpFile.gs",
+      "sha256": "f7b41498fc01a009957cb1f69c2c009b5934bc072cd350c073af5f4677ee18f4"
+    },
+    {
+      "file": "app-source/Config.gs",
+      "sha256": "e22a6702145abb1d91e55971017afc90ad795e84287d21a5ad99b8a47af1dccd"
+    },
+    {
+      "file": "app-source/CSS_Global.html",
+      "sha256": "f6ada9d351ec37a7712b5033fcaf6e4762dee48d4cfae0fb765dc1ffda605070"
+    },
+    {
+      "file": "app-source/GS_Absensi.gs",
+      "sha256": "7bd5d2a105c1f776272a86fc4699618803dea27565d62980265bc1765314a5a4"
+    },
+    {
+      "file": "app-source/GS_Akun.gs",
+      "sha256": "43a6279fc0646f061c8e2327f87fb253eaa2344d63d969a4f2bec67b25a8ef14"
+    },
+    {
+      "file": "app-source/GS_Android_API.gs",
+      "sha256": "00cc523ff82cfa885e37dfee7da8936c3c2076ecda4831561ded0cbdde84c143"
+    },
+    {
+      "file": "app-source/GS_ApiPerformance.gs",
+      "sha256": "2d975cf6f6e15b4a5f99b3581fd9e62f85ff8499670e6bbfb84ee7268cb7f035"
+    },
+    {
+      "file": "app-source/GS_BackupManager.gs",
+      "sha256": "5401c6bdf695250b13cae268ad07b9fe30c7e953836c26ef012b845f9fb19449"
+    },
+    {
+      "file": "app-source/GS_CatatJaringan.gs",
+      "sha256": "e436725150561d2d6228eb1c37b0c2f0e49359e3d27e28a62abe34180d850165"
+    },
+    {
+      "file": "app-source/GS_CredentialActivation.gs",
+      "sha256": "bb6f4a2c0896ca20578cf86e8dcda02d773f33ca14888491a98496eba5ef8b73"
+    },
+    {
+      "file": "app-source/GS_Credentials.gs",
+      "sha256": "fdeeb630a5e52253610c392a5ac013346cef34c5e1c366524f374b90665e07ff"
+    },
+    {
+      "file": "app-source/GS_Dashboard.gs",
+      "sha256": "b634e08505786e9cd17cd3bf3f3f43ee53fa8758229c00a262538ff7e34500e1"
+    },
+    {
+      "file": "app-source/GS_FrontendModules.gs",
+      "sha256": "fcca8942a098d0aedd2713a004c4caec409dd93b3a47f1a092291d1d85d9fa16"
+    },
+    {
+      "file": "app-source/GS_GIS.gs",
+      "sha256": "9e380eebf80465ac0539e2ba906152288324ab7e7072a7f4c793d94247ceee0b"
+    },
+    {
+      "file": "app-source/GS_GIS_Matriks.gs",
+      "sha256": "a4ff2747c30782d49020bedbf45c2b517c6bdfd5693319e2d41bf62d333c1817"
+    },
+    {
+      "file": "app-source/GS_Maintenance.gs",
+      "sha256": "42cddc7be5826d48967857af0e0bb19f6a408a138485fdf16af629507db0e680"
+    },
+    {
+      "file": "app-source/GS_ManajemenJaringan.gs",
+      "sha256": "de07d6dbd49079232e1e7ab3776c45889f0eb38c5d2df8e08be6f7e20ab91950"
+    },
+    {
+      "file": "app-source/GS_ManajemenJaringan_Setup.gs",
+      "sha256": "76bd7c25f8edb2cf50fe29f0ce88a16c0ea14c0b50aa99bff7f7bd48581611c3"
+    },
+    {
+      "file": "app-source/GS_Pelanggan.gs",
+      "sha256": "fa1b66c263d50576af5a755ef365e7f72e3f1d349503f5b5d3403b9cd4e9fdc0"
+    },
+    {
+      "file": "app-source/GS_Settings.gs",
+      "sha256": "fde685e7fc6b2203d506cfe33f1d35009e51fc586468f9032c6dbc6427c33c3d"
+    },
+    {
+      "file": "app-source/Index.html",
+      "sha256": "f59adf7ab7b8e71cb2e51fc7843422f6719523882b73794fe274692033fc0cd1"
+    },
+    {
+      "file": "app-source/JS_Absensi.html",
+      "sha256": "693173dc806b14db85b87d20d162a9590942e94cff04ac3a543858be679936e1"
+    },
+    {
+      "file": "app-source/JS_Admin_Akun.html",
+      "sha256": "fbf5d8005cdc8e6fb210f0415bfc5920cebf1d1a258ee2e67931b5a78fc44192"
+    },
+    {
+      "file": "app-source/JS_Admin_Cetak.html",
+      "sha256": "b469d22004ffcb70494f72b007140c4b1fa3cf8d423bb866e00cd5f907a1d0c3"
+    },
+    {
+      "file": "app-source/JS_Admin_Ekstra.html",
+      "sha256": "2496c8f7f0cb8f4bad23e2c651c60bcdfc15065696c5802b69ce7552cb7ebf29"
+    },
+    {
+      "file": "app-source/JS_Admin_Peta.html",
+      "sha256": "3f34a7b3483dee532f7e7cec9f6cdd047484cdfa66c8deb5c6c6d471841342c3"
+    },
+    {
+      "file": "app-source/JS_Admin_WO.html",
+      "sha256": "4810d8fcc4c7f93c87626e8e49812317eb49d7a8601e09e304bae36ac8f99724"
+    },
+    {
+      "file": "app-source/JS_Akun.html",
+      "sha256": "bf58c80feed7d0cb20e68064f8e84a195a0e5a6cfd668629af0e77f92776ca90"
+    },
+    {
+      "file": "app-source/JS_CatatJaringan.html",
+      "sha256": "9fa247598a129761f3253288146ad8f58541d9d03ce0afc0b9ddd2ab33f2c48c"
+    },
+    {
+      "file": "app-source/JS_Dashboard.html",
+      "sha256": "e764e70e58114225a1ab23c131eb6b842709655fd906d97e43bf2f73fc1062c0"
+    },
+    {
+      "file": "app-source/JS_GIS_AssetAudit.html",
+      "sha256": "04325ad357082c90f9b36098711ec82d21b7c1856fd0b992442615ce629a8525"
+    },
+    {
+      "file": "app-source/JS_GIS_CoreDraft.html",
+      "sha256": "4b11a3195b7332864f4140789d32f983e7e52fbaaf4ac31716c9466f4e2fec83"
+    },
+    {
+      "file": "app-source/JS_GIS_CoreEditor.html",
+      "sha256": "d47fef392bc4d8cc325f382f89d13e72ea638292b4cff92fea7c20572d264dd9"
+    },
+    {
+      "file": "app-source/JS_GIS_CoreModel.html",
+      "sha256": "31896a3fa0b5fe7ddf2a5a8fe235df602bb47232e151123b043ba34a4d08a95a"
+    },
+    {
+      "file": "app-source/JS_GIS_CoreRpc.html",
+      "sha256": "ebc0befe8fb795040269f536d4731278179fbeba223b200833dd572bf739225b"
+    },
+    {
+      "file": "app-source/JS_GIS_CoreValidation.html",
+      "sha256": "9428ca3e0b5fe1c7615c753aa03741ee6496b5fd3f638a54f9d89085221e72b2"
+    },
+    {
+      "file": "app-source/JS_GIS_DataRequests.html",
+      "sha256": "e6ea2e670f7346e70b7a84002575ddf6adb8e038fae07b4fa4e73b9650f42445"
+    },
+    {
+      "file": "app-source/JS_GIS_InventoryViews.html",
+      "sha256": "1fb434853497698802f605b5b9bf6b68e58e5fa86b04652a7f8779662f536267"
+    },
+    {
+      "file": "app-source/JS_GIS_Lifecycle.html",
+      "sha256": "357b36e69db166568f99e9cefc436c2a2eb276541f5ba10f68014f63a7941553"
+    },
+    {
+      "file": "app-source/JS_GIS_ManagementViews.html",
+      "sha256": "85fa35e1dd26ac1fbe1ec18c34a77c06a83d7c23071b07afc7cf1b1a254bc1a8"
+    },
+    {
+      "file": "app-source/JS_GIS_MapInspector.html",
+      "sha256": "faace06502d2fcd0c7db30b0ebfec8c0b0e20ed207797b94f4b83f07ce7b82df"
+    },
+    {
+      "file": "app-source/JS_GIS_MapLayout.html",
+      "sha256": "7e4ed9c351afc9a8ac3b782248bcd11d44a13bfb4bac6bc33f819e1c8df4ec12"
+    },
+    {
+      "file": "app-source/JS_GIS_MapSearchLayers.html",
+      "sha256": "045c76d4812984d99fdd7f0374dadfb50fed9d0b54c896a8d724f18d9682d0d2"
+    },
+    {
+      "file": "app-source/JS_GIS_ModuleLoader.html",
+      "sha256": "bd0e1d73c4a4d2780b4d6a5e81342da7a1ca7b2a456de492ca4e560e9ae57b7f"
+    },
+    {
+      "file": "app-source/JS_GIS_NetworkReadModel.html",
+      "sha256": "a3c3d6ca3060bd236f18130c80427320ed01d1362e6d5811e56929b3c16388c1"
+    },
+    {
+      "file": "app-source/JS_LibraryLoader.html",
+      "sha256": "dc7ab8bde771afb93e3aa59ce707972184d6fd956334d2f437f065cbbd79bec9"
+    },
+    {
+      "file": "app-source/JS_ManajemenJaringan.html",
+      "sha256": "7173acf2fb61d47c6532c09984b3cac354c080bace2fa3edcf9af037d54997b2"
+    },
+    {
+      "file": "app-source/JS_ManajemenWO.html",
+      "sha256": "d20a4a537ccaf8ad8ef73028a5e5f46e043136acd67a873bb89d917439d16472"
+    },
+    {
+      "file": "app-source/JS_NetworkVisual.html",
+      "sha256": "66af9563d3bb21e40c4bf3eef1fa6e080ad54c2db57eb2f983ad4e4401c1b8c5"
+    },
+    {
+      "file": "app-source/JS_ODC.html",
+      "sha256": "9928b6718981c7f6ce252adcc678a25f0f3196274fd69b5a38f0486ef3da0cd5"
+    },
+    {
+      "file": "app-source/JS_ODC_CoreHulu.html",
+      "sha256": "14459a1523d15f6eea0d6cb2bc8e96137355046fe14b69cc0c4dd3bf9d18f295"
+    },
+    {
+      "file": "app-source/JS_ODC_Generator.html",
+      "sha256": "a19657ac911f509562c7083e412adbed6a5ea6a8132985dbc883cf019fae4080"
+    },
+    {
+      "file": "app-source/JS_ODC_Matriks.html",
+      "sha256": "eced00820a80c487fbf511044169b82b4fbcee1ae13988aa8ba2387d862e407a"
+    },
+    {
+      "file": "app-source/JS_ODC_NodeKabel.html",
+      "sha256": "bbe009600c675eb3fac753059c770294739965410d04f0c969057f131ce903ed"
+    },
+    {
+      "file": "app-source/JS_Pelanggan.html",
+      "sha256": "7e36dc0e73e38cdfa438e4b2f6636035d47ff32d0352929797e8ef7f31da6418"
+    },
+    {
+      "file": "app-source/JS_Proyek.html",
+      "sha256": "e6819a5bf89029cc957677350f8ecfd0491b194797042b8a0d8f549a8f569d1f"
+    },
+    {
+      "file": "app-source/JS_Radar.html",
+      "sha256": "c3f3acb5d1296922266cfde5cde20930dea1b02be81329785a3aa4231ae389ba"
+    },
+    {
+      "file": "app-source/JS_Settings.html",
+      "sha256": "c602d4684477d4349f85c3275c3b3249e96107a11b2a36fec1d353ab749c65cc"
+    },
+    {
+      "file": "app-source/JS_Tech_Ekstra.html",
+      "sha256": "8e93cb956d5c28728d1907f481f2ad2c88687f935b2198a3525619257842d1d6"
+    },
+    {
+      "file": "app-source/JS_Tech_Lapor.html",
+      "sha256": "d049fe25cb7d57cd2a8c171e9cf616bf20d49481b873354cfdc19499cd5da605"
+    },
+    {
+      "file": "app-source/JS_Tech_Peta.html",
+      "sha256": "52f9bc44528526819734da1f5aa5d4b4cf3e7aa9eb5b570688b14060d727a652"
+    },
+    {
+      "file": "app-source/JS_Tech_WO.html",
+      "sha256": "62b06f502e9ab92c72f206752c90cd9cd20f319d430bc287da8d548e8080947a"
+    },
+    {
+      "file": "app-source/JS_Utama.html",
+      "sha256": "cba31e0abd0abcac19d6d8b23f6ffaf16457a3b98e387265800ebcc4d1f1a7d0"
+    },
+    {
+      "file": "app-source/JS_ValidasiLembur.html",
+      "sha256": "6aee560699a4e0c0da6e6c2af8533cff57cb165bb19c82a069ecb8c5bfaed0ae"
+    },
+    {
+      "file": "app-source/Komando.html",
+      "sha256": "1a4e8fc057c0cde80115bd1484d9ab1f0745f2df22dc9c11f74e4bd229a3c88b"
+    },
+    {
+      "file": "app-source/Modal_BackupGIS.html",
+      "sha256": "886e05c86751fa394f60ab27ec9775d4f855437c6c99bd32e6c7dab64d14c335"
+    },
+    {
+      "file": "app-source/Modal_GIS.html",
+      "sha256": "efb07dc30760a1d3893858aa39a05f02a0149c4772e3cb5fe559777d6eb9ef4f"
+    },
+    {
+      "file": "app-source/Modal_Index.html",
+      "sha256": "1d5926b3163013abb2a75018da3252f4886fdf3c6d911acb6b05a259d8a22f7e"
+    },
+    {
+      "file": "app-source/Telegram.gs",
+      "sha256": "b6a28d460ce597acd59253fb67cc77461a462db2dbca423b5fb4f6eb5fad2f5a"
+    },
+    {
+      "file": "app-source/Vendor_PasswordCrypto.gs",
+      "sha256": "0481441cff5a581a96086d243ad2d989d30474951d0b4078ad5c4a87852276b0"
+    },
+    {
+      "file": "app-source/Vendor_QRCode.html",
+      "sha256": "77fdca6a1b336306110128c8e4c552996d70c9d2d906b357586f951ce44f8ba6"
+    },
+    {
+      "file": "app-source/View_Absensi.html",
+      "sha256": "496725dee22cc89af5f68218603701e55b624de24a4632eb84238a62049bacd0"
+    },
+    {
+      "file": "app-source/View_Akun.html",
+      "sha256": "21c2e22ce02c5ef126547af5cdbd6e7e565bb1e8e498ea726b395e8e1f10a36d"
+    },
+    {
+      "file": "app-source/View_BuatProyek.html",
+      "sha256": "f440f82538a83f025d7f1a34c1304d63a9b51bd0e2f2f7e0edc5d1af290931b2"
+    },
+    {
+      "file": "app-source/View_BuatTiket.html",
+      "sha256": "8d24da0129b76edba71589f8c445adbf085975edb2922d005c7bf773dc98f5aa"
+    },
+    {
+      "file": "app-source/View_CatatJaringan.html",
+      "sha256": "e29f05dda1985e3cdce2f0213bc42b7b5dae8c62fe5c23752a1b19bb792aa390"
+    },
+    {
+      "file": "app-source/View_Dashboard.html",
+      "sha256": "a259d7b99edd101993cf1bc8f185ff8f9acf2a3ec08b474bf531cc6ebbbb903b"
+    },
+    {
+      "file": "app-source/View_DeviceSettings.html",
+      "sha256": "6583105c21273a2da45cac8495501a0f318bf90544744e9c78bd0cad560f9cff"
+    },
+    {
+      "file": "app-source/View_LaporProyek.html",
+      "sha256": "ef6adb9ed2568344fb7f98e058c1a718673bd8d09ab59e5b71a7bdbcf485f766"
+    },
+    {
+      "file": "app-source/View_ManajemenJaringan.html",
+      "sha256": "ae9f961d1cb6b8707426bf916eb9809493d8bb67a3de332fd7198565df75a542"
+    },
+    {
+      "file": "app-source/View_ManajemenWO.html",
+      "sha256": "91a676c91f97436c6b845bcf258cfab6450b4c3e5c7f7f0e9b3edd76c256c925"
+    },
+    {
+      "file": "app-source/View_ODC.html",
+      "sha256": "d442a6b7a1bacc4d83ad5224c0ba48113e2294669ce9df257527bf05c6998b4c"
+    },
+    {
+      "file": "app-source/View_Pelanggan.html",
+      "sha256": "06071b5421c0875915fd351ea5199273b5587262ae14f0334395904ee71d1957"
+    },
+    {
+      "file": "app-source/View_PSB_Publik.html",
+      "sha256": "d956a7f7fbe51abfecbc0b0b2a56afa9d3241b5690d60355b1b8d02116f3dd2f"
+    },
+    {
+      "file": "app-source/View_Radar.html",
+      "sha256": "59991299c25f0316962dacc48384eb335f1cd00272315b47f9f76318f0cd831b"
+    },
+    {
+      "file": "app-source/View_Settings.html",
+      "sha256": "8fcb8f4b50c41edade264bc072a49ae845d27096ffd56bff78ecab7da9956c14"
+    },
+    {
+      "file": "app-source/View_TechnicianHome.html",
+      "sha256": "3752e3d93ab7a1a63a1df710137b1e22fdac9a77da94e24dc94c6a4ca9eb9855"
+    },
+    {
+      "file": "app-source/View_Teknisi.html",
+      "sha256": "9d6c4b8b8fad506b216877ae555b1b98e774f4626dcbf3b9eea40ae665ba4376"
+    },
+    {
+      "file": "app-source/View_ValidasiLembur.html",
+      "sha256": "06fdd7d11014b9cf5c9e3fa3352432ed2cf28f28af3f4fef2f20b743597b2728"
+    },
+    {
+      "file": "domain/file-compatibility.txt",
+      "sha256": "43dce803a1fe39f54428e29ee9e1d33274e07155f0fec42cf72f9e741e5261ab"
+    },
+    {
+      "file": "domain/gis-adapter.txt",
+      "sha256": "41d7d2ecf85e50bcf555c4c8fbaaac0dabb98ae39d692d380fd4b87fc6187a43"
+    },
+    {
+      "file": "domain/gis-manifest.json",
+      "sha256": "c8020d26297be60ec12b499452918fb030801c07aa99c6e030edfc1fa006cbe4"
+    },
+    {
+      "file": "domain/gis-prelude.txt",
+      "sha256": "6f57c4c71db040f1214f7031e604989519a8ce9ca32c3f736d0acb5ff7bb7a19"
+    },
+    {
+      "file": "domain/maintenance-schema.sql",
+      "sha256": "277ebe084d466318c2dc90baf351608d2314694c1663511211e1a8d9e47cecda"
+    },
+    {
+      "file": "domain/operational-adapter.txt",
+      "sha256": "644c6b804e18c4ae06650848307477b9b2f0ef7d837bbbf44ca400f3157a4a5b"
+    },
+    {
+      "file": "domain/operational-prelude.txt",
+      "sha256": "5ba3feb6d4d0a41a967a1e14aa7d3df3467f032171908969838ba011a4006cc8"
+    },
+    {
+      "file": "domain/operational-write-adapter.txt",
+      "sha256": "61012a8394fc7bae6ed08f146c71b8b9dc392189aeeabf2171d13b5ed150dd40"
+    },
+    {
+      "file": "domain/overtime-adapter.txt",
+      "sha256": "ef3c895ad994ee69ca92e7166df794b4c26ac5bb4a177447c61c557b6c97fb93"
+    },
+    {
+      "file": "domain/project-report-adapter.txt",
+      "sha256": "3935257add25092c5c38c129cbb1a747154ac867a26e570dd06e3cd5414d54bf"
+    },
+    {
+      "file": "domain/psb-read-adapter.txt",
+      "sha256": "a3cff624a98dce27265bf19fbb830af70d0fd8f57dec669efe1efab6c7ff56e9"
+    },
+    {
+      "file": "domain/psb-request-adapter.txt",
+      "sha256": "9ed5c5696001c6cd42245eef7c338f0905f25c7d82eea8e3be7fbb31197185b3"
+    },
+    {
+      "file": "domain/report-validation.txt",
+      "sha256": "6c69e25c7767e2773f76105f04ecfafb10e0f14ce6883b3cad4a563730e37ab3"
+    },
+    {
+      "file": "domain/retail-report-adapter.txt",
+      "sha256": "fc1ce90fd4b8f0a3a51eab081d8b30c71d2986d9cbe3c2b28e6ff5e1d2591348"
+    },
+    {
+      "file": "domain/ticket-form-adapter.txt",
+      "sha256": "3be79a70b7c40eadf84c8458597beb22a20c5ca6f571accf5a1cf4eeb89c6d0e"
+    },
+    {
+      "file": "functions/gdap-compatible/index.ts",
+      "sha256": "476b99efb5ff7ce53b5565d82fdcc89bb40b74b6b0a6226c1fe0f77aee50e7bb"
+    },
+    {
+      "file": "functions/gdap-push/index.ts",
+      "sha256": "dea561d19fdb8fe7df7c0b6b91608eb4d881d86c9113ddb667c8a5a2d159d8c6"
+    },
+    {
+      "file": "functions/gdap-rpc/index.ts",
+      "sha256": "06be3e6b46d82a6927d562ec97246aa2505fe57305b4afbb1bcab14259641c87"
+    },
+    {
+      "file": "functions/gdap-voice-rooms/handler.mjs",
+      "sha256": "249ba0f66de8c62cbe78800161acddb570df37dc434c52585371206896bc3e8d"
+    },
+    {
+      "file": "functions/gdap-voice-rooms/index.ts",
+      "sha256": "a81d5ecd95e61ce5fc375e75e2e256ed8e99ce5ed74f784d334167b0f6a1a8ca"
+    },
+    {
+      "file": "functions/_shared/backups.mjs",
+      "sha256": "e34bb6a0e16d738b3c538768c26746839a8a920a695ae1fe96634ae552d264e4"
+    },
+    {
+      "file": "functions/_shared/compatible-handler.mjs",
+      "sha256": "9952c09f0657319e0752a9fb09f507b060ce3254d20c66fbe64f91a53022ac33"
+    },
+    {
+      "file": "functions/_shared/credentials.mjs",
+      "sha256": "b511220484f5c4e5b130eec0d89ff89fdd199b54f94f07d4a493ca3ac7b6fe57"
+    },
+    {
+      "file": "functions/_shared/domain/gis.mjs",
+      "sha256": "0e5dc39d222870047793aabd03331fc234c749f4b0f10bd524566dae988b4832"
+    },
+    {
+      "file": "functions/_shared/domain/operational-reads.mjs",
+      "sha256": "2fe1915789e35459b1efa3821ce1ee2a9e9b2fa0af533abc18f7b96d75d78bde"
+    },
+    {
+      "file": "functions/_shared/domain/operational-writes.mjs",
+      "sha256": "0e3d33b5c2069783cfb51c76694528abbaad12afc718acc214b1dad9524ec762"
+    },
+    {
+      "file": "functions/_shared/files.mjs",
+      "sha256": "d9aa0a44e12f48f2989a8476c277d736cfa54e5459d6eb88738375827d588d84"
+    },
+    {
+      "file": "functions/_shared/livekit-verifier.mjs",
+      "sha256": "fd3a983462f9b031d1bcad905464cbd1e8e365eebe95026fbe222db562ee360f"
+    },
+    {
+      "file": "functions/_shared/network-handler.mjs",
+      "sha256": "4d0850094faca612458af951569b831ff75fd60c9e2b69efa683a1c6d556e730"
+    },
+    {
+      "file": "functions/_shared/push-sender.mjs",
+      "sha256": "34416b653ddeaacad8dbb6394b66f1307cfcb6c6a60a2c4a64cd076b572d7414"
+    },
+    {
+      "file": "functions/_shared/read-workbook.mjs",
+      "sha256": "32df02d75844530d9ed4de9f12f584f969762625214e03daf9b53c8f2e9a9dea"
+    },
+    {
+      "file": "functions/_shared/voice-media.mjs",
+      "sha256": "4cff0dfc0d2d479e11f66043606a323255c4650ac9e732d0b04c7a12c907097f"
+    },
+    {
+      "file": "functions/_shared/voice-push.mjs",
+      "sha256": "461758e0c453aee43fa75f0401d13c67390b8a2ce2c78db8e1e328369f635efc"
+    },
+    {
+      "file": "functions/_shared/walkie-provider.mjs",
+      "sha256": "866768e8e0759ad6ac846ef3d7fa04db7512c5ce438e92da11f160f6d154e8ee"
+    },
+    {
+      "file": "functions/_shared/wo-idempotency.mjs",
+      "sha256": "facb72b5fa3d9ad88e0631146d10a3e0c8c809a0f04b21f3eee09f0105086f27"
+    },
+    {
+      "file": "functions/_shared/work-order-query.mjs",
+      "sha256": "7d4ee89fcc02b9bbd72543b125a9717b31700cda80ca15b19ea99614a4e00ef9"
+    },
+    {
+      "file": "migrations/0001_private_migration_staging.sql",
+      "sha256": "941d74ced1a9fc62130f31be66bb2e0ad56a825f5dbec2d18259ec1ccba98835"
+    },
+    {
+      "file": "migrations/0002_network_logical.sql",
+      "sha256": "9733a4e7019b7165292354e2be05b10ccfeaf2db8b4e31fac0d899879c9e584c"
+    },
+    {
+      "file": "migrations/0003_snapshot_required_tables.sql",
+      "sha256": "14b5e275cf7a3d548b5bc07442d0cced94387260e158fc9da04b2880deada3c0"
+    },
+    {
+      "file": "migrations/0004_compatible_identity.sql",
+      "sha256": "de92ef4874208f0904e80dbf3a5e95b09d1277761ae9f83013572e4497e4be3a"
+    },
+    {
+      "file": "migrations/0005_qr_sessions.sql",
+      "sha256": "6cbee031c0d5a6ddb2e89244815c7b315006f29b6a8cc799db27dfbc22796160"
+    },
+    {
+      "file": "migrations/0006_gis_atomic_storage.sql",
+      "sha256": "ffd19edabe02697f7316e86a6a5c5a4cbce2a5ca08eaf0de6780f789b55359e6"
+    },
+    {
+      "file": "migrations/0007_private_configuration.sql",
+      "sha256": "82c7d0ee1b75bc90bba8dbc938000654004dbd7e999c3f2af92f840ee9c32dd9"
+    },
+    {
+      "file": "migrations/0008_operational_read_storage.sql",
+      "sha256": "6d63f895dc9fd6609cc6d8425caa0d7f90536896b9c4ec47e9d10e0addd4fa93"
+    },
+    {
+      "file": "migrations/0009_session_read_parity.sql",
+      "sha256": "322cdb593eb8fb9c18e2542fc5c2be2eaae124a8cfd6401f41c6503ae6a6c492"
+    },
+    {
+      "file": "migrations/0010_server_only_logical_rpc.sql",
+      "sha256": "76f501eb257a4b92cd75b7b70696020b0a772b98b5050844d3e637906e352bc4"
+    },
+    {
+      "file": "migrations/0011_operational_atomic_commits.sql",
+      "sha256": "c1cbc499b852cc8e440e0b551d06e6abcc41d94febffe08119a12c59e0b36f10"
+    },
+    {
+      "file": "migrations/0012_android_web_handoff.sql",
+      "sha256": "1f9c9ffa52c3a24b8e419064d7f5b22db3509414a58fc12bc302156a564449e4"
+    },
+    {
+      "file": "migrations/0013_attendance_bound_gps.sql",
+      "sha256": "0a4c55d64cf92aa0cb04c398e980c8f79705b3abc3195b79d878027c9fe10854"
+    },
+    {
+      "file": "migrations/0014_atomic_radar_cleanup.sql",
+      "sha256": "a6f56ac0803ffaa31b1a1fc7e24c86f432360de69393bbbd20a171813bdbb93f"
+    },
+    {
+      "file": "migrations/0015_optical_workspace.sql",
+      "sha256": "2966e6df381889b118d6cc7aadeb83a6acc318170e592f990b940fd204e4595d"
+    },
+    {
+      "file": "migrations/0016_private_operational_files.sql",
+      "sha256": "7478592b8ef59b09e38e74b1df654dbd7cc03c17e44ed779b51d7c53fe1a8bf9"
+    },
+    {
+      "file": "migrations/0017_legacy_file_import.sql",
+      "sha256": "3e74f3152d89696b01f621d41dc6cafabb25b40d7985ed8031be74614fd9ea0e"
+    },
+    {
+      "file": "migrations/0018_role_policy_administration.sql",
+      "sha256": "709129e432abf4fa962b48776fc852895a7a5466fa2fa37858c64ff070e3dafe"
+    },
+    {
+      "file": "migrations/0019_supporting_page_reads.sql",
+      "sha256": "67ef59ce46f2eb9b05adc6d8d366f9248b2db52dd0c93766d3f26da309804f28"
+    },
+    {
+      "file": "migrations/0020_psb_operational_workflow.sql",
+      "sha256": "440ec89c6b598cf096aea1b66fa48eacbdac2a916da657231c76ac0fca26a075"
+    },
+    {
+      "file": "migrations/0021_account_administration.sql",
+      "sha256": "99b1a8699037ba13a3243da5b84fb6e4f37479df7a7de9804a9e63f66088af43"
+    },
+    {
+      "file": "migrations/0022_area_administration.sql",
+      "sha256": "b7f6cde9c6799297787ee2bdf7d08bb78b178cc3bc25f61fb6233697ec2712d5"
+    },
+    {
+      "file": "migrations/0023_gis_area_revision.sql",
+      "sha256": "af110b3d88c9b5b125a146b1ff1548a1e2e03e6f4d3510a045fda38ed7e07b5f"
+    },
+    {
+      "file": "migrations/0024_guided_gis_capture.sql",
+      "sha256": "b12d3fe0f858bee68424056cb0e81f79180c17cac503a6573729d26e607fff3b"
+    },
+    {
+      "file": "migrations/0025_google_earth_review.sql",
+      "sha256": "5e6c0f9751e9daa70925afb3f7aadefcb104e79897eb2a869f5204cc47f090b1"
+    },
+    {
+      "file": "migrations/0026_account_sales_dependency.sql",
+      "sha256": "4557337ee8c009f1b016abbd057c419d1880f5c468ea203f84445d25386e08be"
+    },
+    {
+      "file": "migrations/0027_credential_security_status.sql",
+      "sha256": "4cceda731a9a8e72c228e07b1c994da5330103f1bb9aad9b02538839cd6b9d17"
+    },
+    {
+      "file": "migrations/0028_sales_public_links.sql",
+      "sha256": "f6f60726c1ac9c98486570c53a395ee1be7a6a03a36a125b8dcf275ef476b7d5"
+    },
+    {
+      "file": "migrations/0029_foreign_key_indexes.sql",
+      "sha256": "4ee27bf29fbcfdfc1e9f0f6663e0a376a64c1a612dffd3d9bc0039e31049cc03"
+    },
+    {
+      "file": "migrations/0030_held_command_notifications.sql",
+      "sha256": "78a485af714c9a46075947ae318aeeb0ad9c386dd9f4ab21cb46e709b9bd86be"
+    },
+    {
+      "file": "migrations/0031_encrypted_application_backups.sql",
+      "sha256": "ba40089797339ca0e02939952b792d4341df2eee78858bd512775a5ac6f895ac"
+    },
+    {
+      "file": "migrations/0032_cron_extensions.sql",
+      "sha256": "323610065fbf7a76923f1e46867e2249952e3dfb96218b04396d8b084a785a24"
+    },
+    {
+      "file": "migrations/0033_private_maintenance_jobs.sql",
+      "sha256": "1a9b00a89e4b8cac8d95c3f155f91872d0c9ebeea518626a9bf3afd5bf3fa238"
+    },
+    {
+      "file": "migrations/0034_backup_retention.sql",
+      "sha256": "6bbb671f5a1cc3ea69eff4f8dbabd9bfd17a649ee760b8ce182071ddecde7566"
+    },
+    {
+      "file": "migrations/0035_backup_integrity_guards.sql",
+      "sha256": "001b3f51c60c71f4030bb2a6c0e4e6bb140463a991193c3dc88710a770b30c61"
+    },
+    {
+      "file": "migrations/0036_upload_lifecycle.sql",
+      "sha256": "23e3ea707128161381ed6bdaa1a3412157959bf0ba9bf9963e1dce54be77f0d5"
+    },
+    {
+      "file": "migrations/0037_wo_idempotency.sql",
+      "sha256": "57000548550d8d86d4779c8858130f43e5e16318316013dc5737eba19fcce64d"
+    },
+    {
+      "file": "migrations/0038_work_order_sql_paging.sql",
+      "sha256": "0252084e40cd3bc83d40fdb531c57de490c55c7f30b10acb4980069ca6b439fd"
+    },
+    {
+      "file": "migrations/0039_wo_projection_alias.sql",
+      "sha256": "d9779acf681eb22e647da407cda4d1a38501a2a4d2d98af7a4ab024bd1490bae"
+    },
+    {
+      "file": "migrations/0040_wo_export_http_conflict.sql",
+      "sha256": "ee9c76614c8035350736fbe736e3470b309bb728ec4ece61653a0ee4bdfa0656"
+    },
+    {
+      "file": "migrations/0041_project_report_receipts.sql",
+      "sha256": "0961862c812a76f07e541fab506322f9d5aff1f6bb61d8fc9ed3019d18bdcb75"
+    },
+    {
+      "file": "migrations/0042_ticket_form_versions.sql",
+      "sha256": "aa5ee63f0993d0f3d60776cf9c33097b79a2ff3644479f0d2fcf8fa84df9be21"
+    },
+    {
+      "file": "migrations/0043_logical_conflict_status.sql",
+      "sha256": "97c4197232d2c1fbed791684e3332bef5ed445e14077eb93853be85e1516a36a"
+    },
+    {
+      "file": "migrations/0044_account_form_versions.sql",
+      "sha256": "c316d362dfb50928ad58bb6f39f9b68bf402c435fb371c38150e640eb1b911ca"
+    },
+    {
+      "file": "migrations/0045_radar_last_location.sql",
+      "sha256": "af3d0304b388318038ea85aa9d2a4e796d2cb26b8c3fc94046f1710b4cabc407"
+    },
+    {
+      "file": "migrations/0046_radar_until_checkout.sql",
+      "sha256": "57e8f347edea6a36cbd93e8003ef32d3a5c40e5bc60faba889db8d6ea19c6cb9"
+    },
+    {
+      "file": "migrations/0047_backup_photo_export.sql",
+      "sha256": "6bdffedddbf5fe53ed741221a7026937664ce703aca5c1754f332e0dc8b5f6d9"
+    },
+    {
+      "file": "migrations/0048_backup_snapshot_capacity.sql",
+      "sha256": "0292bc5bccbc327c52ffd6006ad47a1fd93e0f8ec9976ab57bcf725bc4c0d54a"
+    },
+    {
+      "file": "migrations/20261122135346_retail_report_receipts.sql",
+      "sha256": "9ce4a1c261292c451361b96360f7efdfb545fc35ee68ef7be2830deb6f2953c8"
+    },
+    {
+      "file": "migrations/20261123125626_work_order_start.sql",
+      "sha256": "27dad40acab4a10b1fc09bdb9f4f1a097308db03d214cca9ab0c125c9150316d"
+    },
+    {
+      "file": "migrations/20261123130305_work_order_start_projection.sql",
+      "sha256": "2321d9caa11ee78010a397db80eb53021321bafaf73ba25cd0ea90792fc7b9f4"
+    },
+    {
+      "file": "migrations/20261123132349_work_order_resume.sql",
+      "sha256": "8a403ea9699c0893ef6a4f1d8972bd38f69a08e45979e0d68c1e500916e94ab5"
+    },
+    {
+      "file": "migrations/20261123140219_work_order_timeline.sql",
+      "sha256": "40982493f32608dcc19fe68c9ebc871df29f166ef95b6bf02b0a308a21612cb0"
+    },
+    {
+      "file": "migrations/20261123141155_work_order_timeline_snapshot.sql",
+      "sha256": "c31647a90164b23b540ecb7f3a0609e09322dfd0a5de0bd9102234bf40cf702e"
+    },
+    {
+      "file": "migrations/20261123141633_work_order_timeline_lookup.sql",
+      "sha256": "e54dde433c5f87f8f17dc6d629dd2eadcb597b26c2a2b08aaa7b25341531cc2e"
+    },
+    {
+      "file": "migrations/202611240001_project_participants.sql",
+      "sha256": "269bb6fb7625752ba8ec1ce9bbd61b428d79da0dfbb284e0363206a263c277f5"
+    },
+    {
+      "file": "migrations/20261128013742_work_inbox.sql",
+      "sha256": "25d3f2633ff3cc43a13eb6b02d8dce64fb125234d4ede04c7ce950a6ea3abc59"
+    },
+    {
+      "file": "migrations/20261128014406_work_inbox_backup_config.sql",
+      "sha256": "bb75d228d48bc3c7b268a6686369ccb32d11698854b27eb231d193e311d22db5"
+    },
+    {
+      "file": "migrations/20261128022306_work_push.sql",
+      "sha256": "94f02530c683d58c401600876f8bda2d2a78bb02a40707b765b20086bfa743c3"
+    },
+    {
+      "file": "migrations/20261128024820_work_push_vault_clock.sql",
+      "sha256": "d549cb315e7c83a0f65cbde29f773f433e62f8da12954c9fbac11c82b24474e0"
+    },
+    {
+      "file": "migrations/20261128025159_work_push_targeted_visibility.sql",
+      "sha256": "e1dfb61b4f892b2a84a917eea9bb9bba905c0414192e20a5e66e01dd85637adf"
+    },
+    {
+      "file": "migrations/20261128065324_work_market_notifications.sql",
+      "sha256": "d7f35e97024c979f242ac458d13f87de7bed682e2e5ec31608a8fd8ecb1c8d56"
+    },
+    {
+      "file": "migrations/20261128072131_market_all_active_accounts.sql",
+      "sha256": "8fe7ac808ad4f1d53db59f611570d9ac0effe48cd9532e1f4c1b081da04efa22"
+    },
+    {
+      "file": "migrations/20261128073352_market_quota_event.sql",
+      "sha256": "3c18d4a159fef6cea1f4cae0e47f9ece08e484b84ae94f3b88327215a608dc8d"
+    },
+    {
+      "file": "migrations/20261128075433_work_inbox_read_through.sql",
+      "sha256": "0c7cb4d14bc3df9a91df64bcc8c9c48c9e07718a188f016bb1aa08fdba29f07f"
+    },
+    {
+      "file": "migrations/20261128080732_market_remaining_quota.sql",
+      "sha256": "43dae3075439d7bc553f7b4e39d400fa38e70433085169acf1a2c4314ece8b8b"
+    },
+    {
+      "file": "migrations/20261128083750_work_push_immediate_wake.sql",
+      "sha256": "9ac389fd0cfdeeaa8d3f83217550af4eb1ec97e6f1ff21c6c589fd9c6da440b7"
+    },
+    {
+      "file": "migrations/20261128193913_command_announcements.sql",
+      "sha256": "a1e98fa5c7e1c72fa4cf3b404d06bf2c0dda97294241a563178130457b070eda"
+    },
+    {
+      "file": "migrations/20261128195028_command_validation_guards.sql",
+      "sha256": "6804a2e0ec674e1c95c4c6abd1e1e03ef372742e03570ec953066478d7ae66d3"
+    },
+    {
+      "file": "migrations/20261128195543_command_publisher_role_scope.sql",
+      "sha256": "6a053a8566e4bfb0dad187aa5cc8bb76a4360201a079ff139cee53235de3bfb4"
+    },
+    {
+      "file": "migrations/20261128200754_voice_provider_configuration.sql",
+      "sha256": "b0a443eb30165557a87d66f2a358b242542b248aa4d26392c9c3533809c28284"
+    },
+    {
+      "file": "migrations/20261128210358_voice_provider_verification.sql",
+      "sha256": "25fd848ff178f2af7f91ec19461d505525f82b8b98421e439b003493a1a9d824"
+    },
+    {
+      "file": "migrations/20261129002842_voice_masked_secret_guard.sql",
+      "sha256": "5009e9b06fb5432dff3f825c35a156235f47a5d8a413c5e59e5703616009fda7"
+    },
+    {
+      "file": "migrations/20261129004617_voice_call_lifecycle.sql",
+      "sha256": "abc5db1220076adede07944f6612d70623a4877ee126eb5b5a9b264434209e4e"
+    },
+    {
+      "file": "migrations/20261129005737_voice_media.sql",
+      "sha256": "1bb2ae5e5ba73694b5fd1ea587204a77eaf86503ca28e278facca43c0c602cee"
+    },
+    {
+      "file": "migrations/20261129011848_voice_incoming_push.sql",
+      "sha256": "98f2b3093d6b34a9c08d3422f5b87ad6fb92056a607a9b00db4b0b23e278614a"
+    },
+    {
+      "file": "migrations/20261129013551_voice_native_audio.sql",
+      "sha256": "ab9df4198d64e997d58cd03aadeb5012ebc81067ddb274c2fb588de1488da937"
+    },
+    {
+      "file": "migrations/20261129014208_voice_pilot_scope.sql",
+      "sha256": "5774059c3f6bcd02c6bbdc7c78a1374afef992c46faac34c9d9842e3febb5f1e"
+    },
+    {
+      "file": "migrations/20261129100723_gdap_voice_rooms_v1.sql",
+      "sha256": "d966e0baf9c0f09379a3f151eef53883c9288a9a6ca54eba024698289edfc367"
+    },
+    {
+      "file": "migrations/20261129110447_voice_community_foundation.sql",
+      "sha256": "2742b55292b821d67e5619a8d0dc78aefdbab579377d27fb7791b607c38548fe"
+    },
+    {
+      "file": "migrations/20261130223345_voice_all_active_contact_directory.sql",
+      "sha256": "1eec01001177e4999d302603ff3df8f068a02dcf1c72df46a2e7bb4a1963e2b9"
+    },
+    {
+      "file": "migrations/20261202051840_voice_sql_audit_guards.sql",
+      "sha256": "1e8db30e2d7a856dfc12333a7bd517b5e5fccb441a24ead66a9dc5e2ce2c79df"
+    },
+    {
+      "file": "migrations/20261202143853_voice_direct_chairs.sql",
+      "sha256": "187b6278c0747f6b9e30a73fc100ff81a75666e0f07e53f27ff37222d8be1bf9"
+    },
+    {
+      "file": "migrations/20261202151816_voice_room_chat_video.sql",
+      "sha256": "b40a0014fb47bb76ac367383c33aae81a0a310452e9b308e6b24704f7a3962e6"
+    },
+    {
+      "file": "migrations/20261202164105_voice_room_owner_controls.sql",
+      "sha256": "21acd3190497da3b9641daf4ce6e4316e3da8670e2dc330e46fcc09a6049215e"
+    },
+    {
+      "file": "migrations/20261203090807_walkie_provider_floor_v2.sql",
+      "sha256": "2a8a577b225ede4166938ba4c7a67f708e0ed19b34b857a5594ce85cae54b697"
+    },
+    {
+      "file": "pending-migrations/20261201120000_walkie_talkie_rooms.sql",
+      "sha256": "aa489e18569dde3c4a26ec4e47535cff1221e0dc53d8a43863280426f0159877"
+    },
+    {
+      "file": "schema/site81-gdap_voice_room_cleanup_claim.sql",
+      "sha256": "5c23c9986011230969d22dce9670f20c04d6ee4cc8072e9afd4014cce5446ed0"
+    },
+    {
+      "file": "schema/site81-gdap_voice_room_cleanup_finish.sql",
+      "sha256": "a89569ce26062f932f774429aa1828f13704ff1ac3ce5b469688f9e7e799dcce"
+    },
+    {
+      "file": "schema/site81-gdap_voice_room_clock_auth.sql",
+      "sha256": "ad8a52271db256c7e3ef56626ad747cbc820a561ac573acfe8dd3c1158324cd0"
+    },
+    {
+      "file": "schema/site81-gdap_voice_room_rpc.sql",
+      "sha256": "c85b987b586ffa554d0d7cdc42b5891c9b30de416902e82aa18cdd6fd6d96578"
+    },
+    {
+      "file": "schema/site81-voice_room_call_guard.sql",
+      "sha256": "c31c67ca152e8a2d5660fd4c1c16e48789a3f1a5a62b4554b956da21cebbb00e"
+    },
+    {
+      "file": "schema/site81-voice_room_can_use.sql",
+      "sha256": "8af605e49f16171c5f7519141a418eb5959d2f1012e3da2818028e0dac14e42b"
+    },
+    {
+      "file": "schema/site81-voice_room_clock.sql",
+      "sha256": "a694f6c25dbb2ef6037cf567c3a620190d97691908561a6b05081dc87a42acd6"
+    },
+    {
+      "file": "schema/site81-voice_room_expire.sql",
+      "sha256": "ca12e0e21818e762b587a48a2bd106f33bdf2b548d4b83ee6b9a877ec732604d"
+    },
+    {
+      "file": "schema/site81-voice_room_view.sql",
+      "sha256": "b7ef1996fb93154dc7c19e112103c408ace7d9aedc68e3f3ee763af30972c746"
+    },
+    {
+      "file": "web/android-release.json",
+      "sha256": "9b8abe3c2748aba261706605802eef1981b9e53e334159ca4ada3a2fc3d7a58e"
+    },
+    {
+      "file": "web/android-shell.css",
+      "sha256": "7db4cd1dfc4da2c075bfbe92afa4a6b59588a74892e55c42f0cfeccec5457f53"
+    },
+    {
+      "file": "web/android-shell.js",
+      "sha256": "dd9c387c3bd99134a61a025cb7883a878b44601f8a2685ad9f6c6d276d13f692"
+    },
+    {
+      "file": "web/apk-update-policy.js",
+      "sha256": "a4bafa2f1da56acfc298d41aacff70365f11732cbfb3139ea303d19537da8ddb"
+    },
+    {
+      "file": "web/apk-updates.js",
+      "sha256": "806a9a366e76455848cb3663c6b18a1f7f79c69c00e76809f23f2aa839333790"
+    },
+    {
+      "file": "web/application-theme.css",
+      "sha256": "192f092e6bf01193d45f51929cbb84fa821e7e8b5c3153d8d4dadf69bd13d796"
+    },
+    {
+      "file": "web/assets/login-globe.svg",
+      "sha256": "870c04603430274904224eb5bc10fab90ef0df4b75aee93740b20008c2e9ec13"
+    },
+    {
+      "file": "web/assets/workspace-orbit.svg",
+      "sha256": "10fc5f6f14372055c4921d2c6caff44c13c35ce47b5ab848d3ca6c3a7f5199ec"
+    },
+    {
+      "file": "web/command-center.css",
+      "sha256": "b655fed5eb30c0ebd8447243ac15dbcdcfbf75e5a764a442aabe09511f0a589d"
+    },
+    {
+      "file": "web/command-center.js",
+      "sha256": "67d228c0bdd849723a1cf71a108a4986e092d42902210675ce1b7edef2d7fb82"
+    },
+    {
+      "file": "web/config.js",
+      "sha256": "a7d9d7b110268b2aadc44c94f3561e3de36cfa207943bbd4312c5e8606c3aef8"
+    },
+    {
+      "file": "web/daftar-psb.html",
+      "sha256": "e8de31ba9adc8c80bfb5d359841b4cb72e4bdb44012e0ca9782eb4a28c819383"
+    },
+    {
+      "file": "web/gas-transport.js",
+      "sha256": "cb12397fb6002424ed766f10c42df947abf2b6db9e2dd026d8062e14e1d8bff6"
+    },
+    {
+      "file": "web/gdap-call-end.wav",
+      "sha256": "0f027ca1b80a9491033184c70f03b78c21dfcd2e4dd1ad7e3b45618c58878643"
+    },
+    {
+      "file": "web/gdap-connect.wav",
+      "sha256": "8c91fae64d5a1f6d4bce7edc425e536b64bcdcb000de17f2f598ec11d61e5502"
+    },
+    {
+      "file": "web/gdap-push-sw.js",
+      "sha256": "02104709e7f7ed6e3586f12c0da51d03df49c77d2d521f51e38684f38b44cc7f"
+    },
+    {
+      "file": "web/index.html",
+      "sha256": "7d379baba53f3a8fc97d6cd98308558b61001d0c87240f6c17865bb9d8d2084e"
+    },
+    {
+      "file": "web/lapor-proyek.html",
+      "sha256": "db6c49e97459934146471f041fa83dc8b56ebda1d0b0f1b4fdbf9590f308c9b3"
+    },
+    {
+      "file": "web/login-theme.css",
+      "sha256": "e717ccb912d82a2cb9e27c384570e9960848d9497652432364fb0feb7658f000"
+    },
+    {
+      "file": "web/maintenance.js",
+      "sha256": "8222ca323de01e9400d248e13951c41426e9d1c1b36e3bb70eb8bcdfddfd7f5d"
+    },
+    {
+      "file": "web/map-location.js",
+      "sha256": "a3f1c70c133e978c14357f6cafbe3a04007b9f5bfef440ee2003d76ecc9425b4"
+    },
+    {
+      "file": "web/market-policy.js",
+      "sha256": "8453a461693fb8d0d86e4c529c1b8e9cbe67c1cc85186f1bb6f147cdbab9ac7e"
+    },
+    {
+      "file": "web/migration-overrides.js",
+      "sha256": "c65aa2e18403d84982dd98d0b3300d4645059ebb5aa258b3558cabe09e50bffa"
+    },
+    {
+      "file": "web/modules/core-editor-v1.json",
+      "sha256": "48a46de6969ef2dc986b45fa2df4702d06a990243156778d5237d4c5c3fd15f9"
+    },
+    {
+      "file": "web/modules/network-ui-v1.json",
+      "sha256": "672913589a9d373e049125250674df775523976812e440675f55390d7f6b14c9"
+    },
+    {
+      "file": "web/page-router.js",
+      "sha256": "779efd22958d1f34a38ed5660e1bc44c9810fb12824ae52e82b6e85053852f6c"
+    },
+    {
+      "file": "web/photo-refresh.js",
+      "sha256": "ff2f2b4d648f6a5e89de6ea6b6d3edb0210077669a4e357b0eae7fd838c13230"
+    },
+    {
+      "file": "web/project-report.js",
+      "sha256": "8fcad8102b517a1690df87c1a5a141042c48cfc1c410564e5b729a98f9bb641a"
+    },
+    {
+      "file": "web/psb-forms.js",
+      "sha256": "068756d4d825dd50794e9d63c7982a22b14e7dd2eea73a8c9f57136169798619"
+    },
+    {
+      "file": "web/public-theme.js",
+      "sha256": "81098732d01c23c0f368baa7c8972a1c77b5af5c1573e64f7c78dfc70c4a9bfe"
+    },
+    {
+      "file": "web/push-config.json",
+      "sha256": "7f6a8c7bfd907edecd82fc96b8b0b93e8155d03374acdfad3f0dbe1335c4fe81"
+    },
+    {
+      "file": "web/push-icon.png",
+      "sha256": "48a3322854d487582a07d33012e038c9d7b2754c11634ba06438ad12574b29c1"
+    },
+    {
+      "file": "web/report-forms.js",
+      "sha256": "d4b606715a0c8364f7cfa70833978cbe2fba12ef96d6e36bcf69084b43ec42a2"
+    },
+    {
+      "file": "web/report-photo-drafts.js",
+      "sha256": "2b792d32cd0b5be7d445baff9b990cb432bd8682db63bcf6c6adca674cd42a5d"
+    },
+    {
+      "file": "web/report-validation.js",
+      "sha256": "e9c2f454caeeef46c4e62725b6b1d9b8d20626538e9cc95ebac4ef42de4097d4"
+    },
+    {
+      "file": "web/staff-forms.js",
+      "sha256": "9a7931df559f31a74a3c069884c34d0efc195dcc81a2406fe26250476dc6f1e6"
+    },
+    {
+      "file": "web/staff-layout.css",
+      "sha256": "19eb6c4e78751bcb1349b8fc5cafd6f6c3c671a3ba131b23fcb5534434cdfcf2"
+    },
+    {
+      "file": "web/task-workflow.js",
+      "sha256": "9f083df5ecba363cb39f58e719353c82fd242cce52162eb05084551e831c4d73"
+    },
+    {
+      "file": "web/technician-home-model.js",
+      "sha256": "58605bc6e1e804cd6b2b2b688312e16515640ec92b7c51ba3724dcef980b3bed"
+    },
+    {
+      "file": "web/technician-home.css",
+      "sha256": "35be7bfcbd8221b27a46079e2245b6f7d374736e037c5c69e11d168fb423889d"
+    },
+    {
+      "file": "web/technician-home.js",
+      "sha256": "ddf206e98348779c4f7c88cc8839ad2d6e4de461fd92ec2f0eb69d50579096a0"
+    },
+    {
+      "file": "web/ticket-forms.js",
+      "sha256": "9e5be3790da1e99bad23acfa2f4c3cbde52fee658eee0e093b9853ac55d20627"
+    },
+    {
+      "file": "web/ticket-ui.js",
+      "sha256": "bd36bc277f6bccf32ebdcc1de3fec8938bb89902b97fc90eb1013537b44413d8"
+    },
+    {
+      "file": "web/vendor/livekit-client-2.25.0.js",
+      "sha256": "b8736d9570c15697ec1683fd8dd2834919fca25ea22e0f092d9916ca3535ce8b"
+    },
+    {
+      "file": "web/voice-calls.css",
+      "sha256": "d3044ce3a405aa8d4bbce04e6cef39536de23578221c73f7b0e8aa18a09ef213"
+    },
+    {
+      "file": "web/voice-calls.js",
+      "sha256": "526643338151655464e59aa345eb6aea7cbb0cc1f579aecdd8e21448c72dc1d7"
+    },
+    {
+      "file": "web/voice-rooms.css",
+      "sha256": "9b1e4bd3d9a41bccae64002686042187902d607a7c5806bb09e5aa20bdbf22b7"
+    },
+    {
+      "file": "web/voice-rooms.js",
+      "sha256": "e339b6bfc6e27c8a3286eca2fd1e5a025c0953f06c0380bf65f09778868edbf4"
+    },
+    {
+      "file": "web/voice-settings.js",
+      "sha256": "8da8aa8fcbef9b53a05d7318a8c5eb63cc54e3405998886d29cfcfca1d9a20f2"
+    },
+    {
+      "file": "web/walkie-rooms.css",
+      "sha256": "b3a23bc971170e2b2c87308aae7fbc239e6c6dcc4bbd42cb0b54ff41fa1bb734"
+    },
+    {
+      "file": "web/walkie-rooms.js",
+      "sha256": "fb367b9ee29cc58a314fc588540a8fc3ad9c532580a61a2e865272008e796cd3"
+    },
+    {
+      "file": "web/work-inbox.css",
+      "sha256": "8e78040caa9f2a584ac5a3ceeb62b8f7f8c9581fd393c53ed5a4fffeb87149d7"
+    },
+    {
+      "file": "web/work-inbox.js",
+      "sha256": "cf1df80612eeae81c97a017a4811e231f1cb221893b18de050e0e3bdc7f3307c"
+    },
+    {
+      "file": "web/work-notification-copy.js",
+      "sha256": "a9b6dd1d28a800cf53a1e0f95e194115ba583ee035b99c032061f91658a53a43"
+    },
+    {
+      "file": "web/work-order-timeline.js",
+      "sha256": "bdf7a65e763f37587687fb7d5b321d80f1e78db5439393dd29867feac774a4d5"
+    },
+    {
+      "file": "web/work-push.js",
+      "sha256": "d3b8501d0c9824d6f794324e42c2b6719672f34088ea724da42ea6caf0692377"
+    },
+    {
+      "file": "web/workspace-theme.css",
+      "sha256": "250d69f79f2f0b2ec18c9030ef38daa096b54fdad36d16d21f783740f1cd3665"
+    },
+    {
+      "file": "tests/account-database.sql",
+      "sha256": "70f906bc7842d257911345c0bea6ed645eb1db3e06acbd85a6b2a401872c56df"
+    },
+    {
+      "file": "tests/admin-wo-filters.test.mjs",
+      "sha256": "60a2200cfb163b0395909189099fc6382152fd60bf01b1cca6ab495d10208eef"
+    },
+    {
+      "file": "tests/android/AndroidRolePolicyTest.java",
+      "sha256": "14acc1363af885657bed684660de8ecf9a469b53d722e25d5a62e7ee06d6723f"
+    },
+    {
+      "file": "tests/android/QrLoginPolicyTest.java",
+      "sha256": "739835d9161677ab591c13e9b0408cd4327c47abdf5fb05059b68a1f737505a5"
+    },
+    {
+      "file": "tests/android/WebNavigationPolicyTest.java",
+      "sha256": "0b89f641fd00e6d7e616b1e4f6f02867a7d21fd44c9fe0b0728fadbfc040a85a"
+    },
+    {
+      "file": "tests/android/WorkSessionGateTest.java",
+      "sha256": "99ad1b48abc756726b5a7bba8c0b597013d941b808d607a15e441d7037b2ae15"
+    },
+    {
+      "file": "tests/android-shell.test.mjs",
+      "sha256": "70e891b4ee283af92b20710ed4061120e3c2003988c9a914d2e42392612d30ff"
+    },
+    {
+      "file": "tests/apk-updates.test.mjs",
+      "sha256": "f8d0798db3936144a804031876e81eb29fdb16770f3dc3ee7c4fe68f1cf78e24"
+    },
+    {
+      "file": "tests/area-database.sql",
+      "sha256": "b1faff9ad901f79fc105300021efbe49f3892694663452c874d71a5dae9b9078"
+    },
+    {
+      "file": "tests/attendance-maintenance-database.sql",
+      "sha256": "ca32b27e1d1a0aead1a58c67a489ee12d62dfc8bbb5c3c625388badb17647158"
+    },
+    {
+      "file": "tests/attendance-maintenance.test.mjs",
+      "sha256": "9dde7a26f671898623c16ba3da8559217ecc224a5819d546211e8d41b14d96ff"
+    },
+    {
+      "file": "tests/audit-reproductions.mjs",
+      "sha256": "31cacbede00c81b817d127f4e064663d619fe9b2e86f4cf09002711a8f38d120"
+    },
+    {
+      "file": "tests/backups-database.sql",
+      "sha256": "2845e73defc9d9d4b84568797e298f908313181118cdb99fb120fb95410603db"
+    },
+    {
+      "file": "tests/backups.test.mjs",
+      "sha256": "9dfd7e09098f20a6bf95c8a3f1c9727638a78ee6537a08d18967f1dee43f88af"
+    },
+    {
+      "file": "tests/baseline.test.mjs",
+      "sha256": "875f068671000f0cfbc1097c7c915fd1c8ce295f19e245216337657ea2387ea7"
+    },
+    {
+      "file": "tests/call-end-tone.test.mjs",
+      "sha256": "24743176fb0bc1b27251880c1cf67480e7a839a3cc4162142f921c71c2e0bf53"
+    },
+    {
+      "file": "tests/CallPushPolicyTest.java",
+      "sha256": "a8dbbfe356a0bad8f73b2c30fa0f0292e96edbfc517f784d7eba02b61879b6ba"
+    },
+    {
+      "file": "tests/cleanup-full-recovery.sql",
+      "sha256": "a5565b4bd4418fc8eb6d70182e2aab44ff17a2a407ca97fd1a5f9ed6c4c38d25"
+    },
+    {
+      "file": "tests/cleanup-photo-recovery.sql",
+      "sha256": "4085873b8129048224e4c6583a97c14449eb87d921d23295b06e8176e375262e"
+    },
+    {
+      "file": "tests/cleanup-physical-project.sql",
+      "sha256": "ebab0b08a7121b0e9a650a64d9cd15998c8b793e05921b4ceba8abf008739e80"
+    },
+    {
+      "file": "tests/cleanup-physical-retail.sql",
+      "sha256": "f955f18117187232c5a9819dcd7be74030e7dd20823e11c037928ce3623f64b1"
+    },
+    {
+      "file": "tests/cleanup-project-report.sql",
+      "sha256": "bea859a5f0fd9c9954ab375d5eb7f96321123d70f56448511bd25a7a6531a85b"
+    },
+    {
+      "file": "tests/cleanup-psb-logical.sql",
+      "sha256": "1275ca539c72f3b462079a482f06649c7fbe78f2433268c07122e32e1eb44c5b"
+    },
+    {
+      "file": "tests/cleanup-psb-retry.sql",
+      "sha256": "999a3a1be7d2b6e614441afd8f7b0816907f247258ae645b00a1c8ccda9b0b89"
+    },
+    {
+      "file": "tests/cleanup-public-http-fixture.sql",
+      "sha256": "5b8436464c5881ac189fbecd6580d96da3e30d2706debb518aa3d213ee51f622"
+    },
+    {
+      "file": "tests/cleanup-retail-retry.sql",
+      "sha256": "9d1fea0d19a2bd175099e62298c56cf65a59968341564e65c5ed9ea6233574c2"
+    },
+    {
+      "file": "tests/cleanup-role-fixtures.sql",
+      "sha256": "9876061d932ccbc4c65df37181f4900f0e3b87125ced03eca4f7437a2263b1ff"
+    },
+    {
+      "file": "tests/cleanup-staff-forms.sql",
+      "sha256": "3e8d6a9990a22dfdb6e42c160284f7d43853fce554a2e00a36a1ccc318485536"
+    },
+    {
+      "file": "tests/cleanup-ticket-forms.sql",
+      "sha256": "dfdf36c5357f50a0a9bb06db2f8b7542bdc013b4aa6f9d363d5e8327303cd83b"
+    },
+    {
+      "file": "tests/cleanup-ticket-ui.sql",
+      "sha256": "9fc58458ce02147ef6077740eeccf6617cd5323e523ff4d076e7174c8c845799"
+    },
+    {
+      "file": "tests/cleanup-wo-paging.sql",
+      "sha256": "9af50dd7234196316e5c43125ff9f186d935462edb893ce5fca5db5697c2da53"
+    },
+    {
+      "file": "tests/cleanup-wo-retry.sql",
+      "sha256": "c4b4fe6309f1bd61b552dd46cf574d6ea531b6cfc42e014bcb8cf55726d878a3"
+    },
+    {
+      "file": "tests/command-center-database.sql",
+      "sha256": "bc4656a32711ef2a32522ad6601333f28b7c69256a30b639d6a118f09bcbf0d2"
+    },
+    {
+      "file": "tests/command-center-ui.test.mjs",
+      "sha256": "e2dcde9a249f34489d02fb420328c9b895e7c948dbfadf8dd6c68010d658b36c"
+    },
+    {
+      "file": "tests/compatible-handler.test.mjs",
+      "sha256": "9019edf52e364fc587f2b3ae3a5a92f129b0e0a67e31e66a5a2d171e5be79671"
+    },
+    {
+      "file": "tests/configured-role-access.sql",
+      "sha256": "27efc0df2713a9850ae2540ae22afd5e509540ee9592588698276e870bbdc28a"
+    },
+    {
+      "file": "tests/credential-security-database.sql",
+      "sha256": "f7c84a808afc5bfc924bd165e6877c736d1606aea91905027c09839d55e222d6"
+    },
+    {
+      "file": "tests/credentials.test.mjs",
+      "sha256": "2dae3145ff52520f051c2504fcc4649f420c581c4997f286a35c0540e30f49d1"
+    },
+    {
+      "file": "tests/database-status.sql",
+      "sha256": "98228616e358efabd15870c719c91a6abf308f2e930916a308cdae894d552d5a"
+    },
+    {
+      "file": "tests/files.test.mjs",
+      "sha256": "759ce7b8657e2b84a5b7ae24fe39b128dbb8d2135dfa559460c8d6ca45369389"
+    },
+    {
+      "file": "tests/finish-physical-project-cleanup.sql",
+      "sha256": "8cfcdd2f963e9ff0eab6e8a038675b5a7ba177c222530440d22ed884ee08aada"
+    },
+    {
+      "file": "tests/finish-physical-retail-cleanup.sql",
+      "sha256": "d02d07ea05c1dabfbd5da2f797fd363f2dc55aa206b201da6d11898db25f8e94"
+    },
+    {
+      "file": "tests/finish-retail-retry-cleanup.sql",
+      "sha256": "a558b60501d3b5d36888a8097c28c234ab322887981f587879aca18b3d1d08a5"
+    },
+    {
+      "file": "tests/gis-database.sql",
+      "sha256": "29f8aceda123a78173388604b892c9068d6f3d5ee0c5cbd7b822dd6321acb49e"
+    },
+    {
+      "file": "tests/gis-domain.test.mjs",
+      "sha256": "f0fe071a7903f685f6a85344b677925e230df3bb2daae801c5ceabdb88aba435"
+    },
+    {
+      "file": "tests/gis-export.test.mjs",
+      "sha256": "81c6858bcafa8e848b202dd9ee40962e9a17ebacd61ee4359c8b61448bf76248"
+    },
+    {
+      "file": "tests/gps-database.sql",
+      "sha256": "e207fccc5346e964503b79ea564ffd81ce70b96ed37ce5bc045cf64e1ad69996"
+    },
+    {
+      "file": "tests/guided-gis-database.sql",
+      "sha256": "bec3d215043b679ef13d93c8b6a2c1b065566d407ce4bc326c52f4ab001dba33"
+    },
+    {
+      "file": "tests/handoff-database.sql",
+      "sha256": "590ba9be4a4be695a67b578aba28cc52a2b5683eb23089d111c73d38e981d593"
+    },
+    {
+      "file": "tests/identity-database.sql",
+      "sha256": "0617b3d26dbc739d3909119c5210f2e03b944eada80b251b7ba4a785e7169696"
+    },
+    {
+      "file": "tests/incoming-call-presentation.test.mjs",
+      "sha256": "ce71f58f6c210a6b2bf88ec14949d999d3650cba3d89c02c9183a5e56d9c2c0a"
+    },
+    {
+      "file": "tests/large-paging-rollback.sql",
+      "sha256": "ddd0b1f1f4b57f8c153f6a7750c31ca33ff21e0a7432448e9f4b96fc92963b42"
+    },
+    {
+      "file": "tests/legacy-file-importer.ts",
+      "sha256": "3f424c6bceb7c4473b32aef1783ebd6931c8b14cdbe665a98350f709fcdc5fdf"
+    },
+    {
+      "file": "tests/live-attendance.mjs",
+      "sha256": "90609754bf951e01daebbb3f38ae1ca2884176f260c96d6c3f94ccd15db8f572"
+    },
+    {
+      "file": "tests/live-backup-recovery.mjs",
+      "sha256": "97c2f457b69ed4f4fdd51207ff98ec6636b55fcd6bdae6fa828f73dea4084eb3"
+    },
+    {
+      "file": "tests/live-compatible.mjs",
+      "sha256": "1723500eb3b35262f01afb5ceff8ddfc63e88d03c1214dd537b10b3b627095af"
+    },
+    {
+      "file": "tests/live-concurrent-logical.mjs",
+      "sha256": "1c4ab241450e20dacd5979ea937bf36e5be02d24c12ab3f04fac4304b175c30e"
+    },
+    {
+      "file": "tests/live-edge-smoke.mjs",
+      "sha256": "8f3d9b109bd364caae4c74b60f3d97e6dd346e0ce92f310dfc77f5cb7c6b72e9"
+    },
+    {
+      "file": "tests/live-file-read.mjs",
+      "sha256": "40d39fe7e56e30b17fd0d78eb1d77dcdb6bcc8a32a5df1dc05206ff6e2e66b3c"
+    },
+    {
+      "file": "tests/live-phase-validation.mjs",
+      "sha256": "c9dca99845fc8a2e48089667868221846cc0b537c93cd712942e27c5ed84008b"
+    },
+    {
+      "file": "tests/live-photo-recovery.mjs",
+      "sha256": "81ebac5e07f5668f245f4d2cd2133370db7e0a38e1b1221d77d9e856da00b2d2"
+    },
+    {
+      "file": "tests/live-photo-reliability.mjs",
+      "sha256": "e440325dc04f98df887b20940520ba3175ead47e313ada71b078a1114c03989c"
+    },
+    {
+      "file": "tests/live-project-report.mjs",
+      "sha256": "3e3131399c2697d3f697c368c4da697a28a78f546659705b46f9c942864acc6a"
+    },
+    {
+      "file": "tests/live-psb-logical.mjs",
+      "sha256": "33d33211f3fcd3e5bf33a0992846fe10029b22322e1181fc627cc4f102f3eb1a"
+    },
+    {
+      "file": "tests/live-psb-retry.mjs",
+      "sha256": "3146f3bd100273866270ab5f992de4b033286238ef17fc746f28c51a66af5841"
+    },
+    {
+      "file": "tests/live-public-photo.mjs",
+      "sha256": "ba668c4ced7c40d1ffc0041e4c1e417c8b8b6af43fb5949d5049bee90c14cbe1"
+    },
+    {
+      "file": "tests/live-public-psb.mjs",
+      "sha256": "1c583991e57113cd7c18b84c60624532d7534597e855ffb695533d1f3d3d9c9c"
+    },
+    {
+      "file": "tests/live-retail-retry.mjs",
+      "sha256": "8ce83ddb13fe90069a6d2d1fcea59c090c705372dcc5e40b54cdd6820ae24c3d"
+    },
+    {
+      "file": "tests/live-role-access.mjs",
+      "sha256": "7213ee916bbb41f244064ee41a0cea59980dc353908c6f16b443c3069ce04d94"
+    },
+    {
+      "file": "tests/live-staff-forms.mjs",
+      "sha256": "e9d71f2eb40d6e00f99660b6c7da0bf734d476878024389af5f04b7face8bf34"
+    },
+    {
+      "file": "tests/live-ticket-forms.mjs",
+      "sha256": "2549e5b3c72f6e92836ad366ad4ad5675b3923ed8ab355353fd9c26b5e8c2dbe"
+    },
+    {
+      "file": "tests/live-wo-paging.mjs",
+      "sha256": "fcb33c5e8bec3328cf932d1612b2977d508dd0116c66879bd02ce72ceeac3a55"
+    },
+    {
+      "file": "tests/live-wo-retry.mjs",
+      "sha256": "2777e04ad01343d283552f7e33464d6e41d0ebf8b632cd5238ac1109cf9465d6"
+    },
+    {
+      "file": "tests/livekit-verifier.test.mjs",
+      "sha256": "359348318812067551814f0ed776a4bdbbfd63641d5d96dd58f30f4d9873ce83"
+    },
+    {
+      "file": "tests/logical-permission-regression.sql",
+      "sha256": "5f6598ad7492fe6b825a5990d05dc3ceb9f872838e5a539d6213813c094b1603"
+    },
+    {
+      "file": "tests/maintenance-database.sql",
+      "sha256": "9aa65d61baa4ddaf639b752c75845d42afd524bf59ace737f704c54394811619"
+    },
+    {
+      "file": "tests/maintenance-ui.test.mjs",
+      "sha256": "55f745921a385f11afa96c983df259c11cb42459442f015ea19d0b609cb65490"
+    },
+    {
+      "file": "tests/manual/seed-project-offline-hp-20261124.sql",
+      "sha256": "ac5badca255da0e728be51ca04cbd30140a36c1db74c9eef5f1d330dc963200b"
+    },
+    {
+      "file": "tests/manual/seed-project-pending-hp-20261124.sql",
+      "sha256": "e4ea438444dcf2aefa2ee8dc77f1383402f1bce088058a891e7a83b2a8ddc0a9"
+    },
+    {
+      "file": "tests/manual/seed-project-workflow-hp-20261124.sql",
+      "sha256": "fd3e843ba1f06d357df699d30a64340e44be04a0b139d568d16ec544453ef6a2"
+    },
+    {
+      "file": "tests/manual/seed-retail-photo-retry-hp-20261124.sql",
+      "sha256": "99012097440b539ba0b0cc970e18fcecd6c35f08afd245f7b21b039668def7f8"
+    },
+    {
+      "file": "tests/manual/seed-retail-team-hp-20261124.sql",
+      "sha256": "3e94f3ff8497cf02a74f01b061e5075c8243d90d6f12ea6b577f54d55f8a01b9"
+    },
+    {
+      "file": "tests/manual/seed-workflow-hp-20261124.sql",
+      "sha256": "dc53af3e0d9622e548e2d7ef20896b041ca10879306f0a66411d92f5e1d10d19"
+    },
+    {
+      "file": "tests/manual/verify-workflow-hp-20261124.sql",
+      "sha256": "8e2ae1171e0144be57704d9e07aa25048f2e1c6e2541a4236828aba89e5306a2"
+    },
+    {
+      "file": "tests/map-location.test.mjs",
+      "sha256": "6fee47ae2d6278f64839dbaed5f75b05dfd65a7554cc5b0a12e37e6ff6a3e5de"
+    },
+    {
+      "file": "tests/market-quota-ui.test.mjs",
+      "sha256": "10c97a5352fc38f585d45a95fbe324ee5a22c170647cf46d704253396d2df76a"
+    },
+    {
+      "file": "tests/mutable-workbook.test.mjs",
+      "sha256": "3c57a482503216a1a0dda102313eff5e3103f8754159debe958c4f7e3a3f4482"
+    },
+    {
+      "file": "tests/NativeVoicePolicyTest.java",
+      "sha256": "fdc10173d6e74eee5ca42c62dc77a264198d9d02ac1624386efc538ca11e54da"
+    },
+    {
+      "file": "tests/network-database.sql",
+      "sha256": "7715fce171af3e2f41836e1bef56ac7d69a43e6df58d4d6b5688a8b7e0c1499d"
+    },
+    {
+      "file": "tests/network-handler.test.mjs",
+      "sha256": "ec7dd6c2af5554dd8b8819fe0d645df7e71348b523471b668b19f762db91ca4f"
+    },
+    {
+      "file": "tests/notification-database.sql",
+      "sha256": "153ffe585ab569557c8579836876c76be4521fbe636221639412c8b80790422a"
+    },
+    {
+      "file": "tests/notification-policy.test.mjs",
+      "sha256": "89ac224e17b4eea420ec81789995e862031f2262a293e3066d56eeb32437233c"
+    },
+    {
+      "file": "tests/notification-settings.test.mjs",
+      "sha256": "b5c76452094efb8c7b3002685706c99d465dd39eccdb14fa4af1fa9b52169045"
+    },
+    {
+      "file": "tests/operational-database.sql",
+      "sha256": "6b4e71e366dabc46a44e44a7376fef56ac82f9f0d30fbdae77ec11a871b03ec7"
+    },
+    {
+      "file": "tests/operational-reads.test.mjs",
+      "sha256": "f48a3ade6ae3f03148338ce5ead0b502b125f80868db7d6428d3e20ada9a330c"
+    },
+    {
+      "file": "tests/operational-writes.test.mjs",
+      "sha256": "3fc77edaca06bbbc1486da6749773c7b3657fce25d092ba3154a10e31e462bc1"
+    },
+    {
+      "file": "tests/photo-refresh.test.mjs",
+      "sha256": "70320efb0d0a5aa87f318d6207c4677ef348c55484c1cb0b77cfba1a6dd41e64"
+    },
+    {
+      "file": "tests/prepare-role-browser.mjs",
+      "sha256": "f7cc8c9de2f95a16484ff4b4590eb896a3f7e3eb165cce276c2b6ae90b6a7626"
+    },
+    {
+      "file": "tests/prepare-ticket-ui.mjs",
+      "sha256": "07173ff829fb5648c477a8881e3fb87df8b5b73a61ce97ceaa1c0c9745e2c270"
+    },
+    {
+      "file": "tests/prepare-wo-paging-parity.mjs",
+      "sha256": "ac989e8d83a121ff16ab3a81dc51cf27fd122a9ceabd99334632e2db6f7981f9"
+    },
+    {
+      "file": "tests/project-report-ui.test.mjs",
+      "sha256": "bfe99a105f5033917a5fbb5850c995bca6970d09af8849dccc26577cb7bf1cb0"
+    },
+    {
+      "file": "tests/project-report.test.mjs",
+      "sha256": "3f988707e123008180660367a54ecc663fb381818bb16a534c98b34180be38d2"
+    },
+    {
+      "file": "tests/psb-forms-ui.test.mjs",
+      "sha256": "05e54dbbf57238d5195cdfbbb35493f79876d5a3b77798a95f8738495b54b973"
+    },
+    {
+      "file": "tests/public-psb-database.sql",
+      "sha256": "9670342c41d6cc4ca62eed665325fe8480b48efe86919f1556c4136a0c275336"
+    },
+    {
+      "file": "tests/push-sender.test.mjs",
+      "sha256": "999a26a8d100a8dfd18272d7e9b94d5861855571df9dbc20a38e58e9bc318aa4"
+    },
+    {
+      "file": "tests/push-service-worker.test.mjs",
+      "sha256": "0624b9ee80f70c07186932b096efa4882d41689a2632cc51787dd434a8717de1"
+    },
+    {
+      "file": "tests/radar-last-location.sql",
+      "sha256": "138c2ff0af8194de5151ede2c6aa3b639f869d4346737a82e91d43fc92036dbb"
+    },
+    {
+      "file": "tests/radar-last-location.test.mjs",
+      "sha256": "5285293b202f37cd145d103d953e5e81ce5adc14dee7da0f6efa5e2df567e4d9"
+    },
+    {
+      "file": "tests/read-workbook.test.mjs",
+      "sha256": "a1ae6fd5b8733bc882ed93d8b67138ba62281be2ff270065b885f1e8d756960d"
+    },
+    {
+      "file": "tests/recovery-artifacts.test.mjs",
+      "sha256": "8a9158d489d344b0c33451011caecf58eabf9ef9e2ab18e9612b4fd90e3851b8"
+    },
+    {
+      "file": "tests/recovery-schema.test.mjs",
+      "sha256": "127b7b58a77b5d30e0ab19653cf80eccf204530b8b4e1253729d5d010aa93a10"
+    },
+    {
+      "file": "tests/report-forms.test.mjs",
+      "sha256": "a189941e674aeaca2a82aebc4293f3bdf89170006408af8519df27199c28d1ca"
+    },
+    {
+      "file": "tests/report-photo-drafts.test.mjs",
+      "sha256": "ff02e092c646929fdd6d0960b8e5b7f115e7580fd713e190ddf23bf705315c07"
+    },
+    {
+      "file": "tests/retail-report.test.mjs",
+      "sha256": "9953c747e67db3756535878144410b15bddcfa5be8ea833fc604d2fde3328697"
+    },
+    {
+      "file": "tests/retail-retry-database.sql",
+      "sha256": "126e6dea024f93627923f38a651c850bffba19c84c8a49bdffc636670c029dab"
+    },
+    {
+      "file": "tests/role-policy-database.sql",
+      "sha256": "ac1d4eec83cb8429e2a9467dd66c5a8bbeded9d7951396c0c40af569828fb4c1"
+    },
+    {
+      "file": "tests/room-chat-database.sql",
+      "sha256": "db8591d7953f2d7fbe8c5f046701fe2239f21ec374f25b597a324c78829549bc"
+    },
+    {
+      "file": "tests/room-chat-video.test.mjs",
+      "sha256": "5a0d5f0cfc995b5326a634e68e5b1e03c3a6999fda1f1dbab9ceb2c34754e5d5"
+    },
+    {
+      "file": "tests/room-owner-controls-database.sql",
+      "sha256": "00bbfd74b11ff4867ef183a225cc4f84dc46e3774296fa4dda080fc311c905be"
+    },
+    {
+      "file": "tests/seed-physical-project.sql",
+      "sha256": "624a388d004d0df13a59ce7050afa03ed7a69c0084a05f8f5e9ab93cb32ef224"
+    },
+    {
+      "file": "tests/seed-physical-retail.sql",
+      "sha256": "d61cb7e567d9ee8077396824fd9bc942be622af4dea654aa24e1b095b823705a"
+    },
+    {
+      "file": "tests/session-classifier.test.mjs",
+      "sha256": "746770d07482c7d5976b1d2df0b51052a09f371988b8c524af64cb4c531ad87d"
+    },
+    {
+      "file": "tests/settings-diagnostics.test.mjs",
+      "sha256": "1736ac413dd2c2c619051c32dffd52829dcaac19d3331b2bf1534e418842b7b9"
+    },
+    {
+      "file": "tests/staff-forms-ui.test.mjs",
+      "sha256": "7be9e7b7b3fd0365f08711d4f4cdcde7322dfe5547636e5998ff6920df7f0e91"
+    },
+    {
+      "file": "tests/storage-probe.ts",
+      "sha256": "c18594b06eb1452f310b0b7b4a8116529a7fccb12a27a24ac2b9bcdbba6a6460"
+    },
+    {
+      "file": "tests/supporting-pages.test.mjs",
+      "sha256": "8c5b7a9af5321dd30ffa35fe52c48505fd197be47163a2e632eaeef2d5a6250a"
+    },
+    {
+      "file": "tests/tech-map-viewport.test.mjs",
+      "sha256": "edae25de670c82ad321881ba5983e361a1ddd8bcaa0dfd9b9c610220177afd8f"
+    },
+    {
+      "file": "tests/technician-home.test.mjs",
+      "sha256": "8a386df66222dbcb8129523da2df033c2d4ba1a4638715aec2897228c1e7c97a"
+    },
+    {
+      "file": "tests/ticket-forms-ui.test.mjs",
+      "sha256": "f14066f5d4462a6fa76869e2029a81a62b56c7b669016cfb55c936806d35539f"
+    },
+    {
+      "file": "tests/ticket-ui.test.mjs",
+      "sha256": "c1bc4b812a6894938e2a58b0f3f56e1bc6dffdeda0fa9ec88c08d938adf0b44a"
+    },
+    {
+      "file": "tests/transport.test.mjs",
+      "sha256": "bd0283acf1b77de3dca7e88a71cdac37ae752436e56c416967d03947cb6e2a98"
+    },
+    {
+      "file": "tests/upload-lifecycle-database.sql",
+      "sha256": "7e54b18bcce930e7a89d6a9c6c77664ba764d1582b8cf8b355aa22497448e2e0"
+    },
+    {
+      "file": "tests/verify-physical-project.mjs",
+      "sha256": "ab3290e8da5f0c984437b898238420c18541b216bef35c694071bddba55690d2"
+    },
+    {
+      "file": "tests/voice-call-database.sql",
+      "sha256": "e029eb92641c637f52d33f0983e2c9b1dcf23e03ab831f1d021003ac0441b3f3"
+    },
+    {
+      "file": "tests/voice-call-gateway.test.mjs",
+      "sha256": "c911a212eae1acf13d7a048a1f71d5dbe412c62f52313287ad9956e1114be036"
+    },
+    {
+      "file": "tests/voice-calls-ui.test.mjs",
+      "sha256": "7b00b339d00b523bae3edbd2abf3c0450eb3846a38263248c9c8020505f5177c"
+    },
+    {
+      "file": "tests/voice-community-database.sql",
+      "sha256": "3f3021c2a6a5db841b5b1e331b62550c31141a1211aea71b80cd0d7f45c1cdd4"
+    },
+    {
+      "file": "tests/voice-community.test.mjs",
+      "sha256": "53860558e45153b5576b28db8c045336265b21f565aab020f73628e7fa5eac0e"
+    },
+    {
+      "file": "tests/voice-configuration-database.sql",
+      "sha256": "1460d034b7aacba8b353b6d5dd5ad94cf3d2d0ebc7628130bbfdde35705de7dd"
+    },
+    {
+      "file": "tests/voice-incoming-database.sql",
+      "sha256": "665ea23f19fd4473c728ad5105fec9b6ad097a2bb47723be8ea3d74cf27fe73e"
+    },
+    {
+      "file": "tests/voice-incoming-push.test.mjs",
+      "sha256": "4296afd5eda2fa7439233343655f682405dffba083f1845b2fc6b5fc192098be"
+    },
+    {
+      "file": "tests/voice-media-database.sql",
+      "sha256": "cc5c4a4528172841338fab71cf28fcc473d026290763bd4e54cd3a236e72d713"
+    },
+    {
+      "file": "tests/voice-media.test.mjs",
+      "sha256": "8b30eeee31da4a63a4f47a72798441b4d03e916986fba83f3adb9b30cd893161"
+    },
+    {
+      "file": "tests/voice-native-database.sql",
+      "sha256": "65d0a466138390949a583d37411b9b3ce95fe24a81f6547915866f7b1ef5eb73"
+    },
+    {
+      "file": "tests/voice-settings-ui.test.mjs",
+      "sha256": "0c8193cb45822d5385eaa4e489a79e70a380b6e01d41ff0a225e7d8a07b9af4a"
+    },
+    {
+      "file": "tests/voice-verification-database.sql",
+      "sha256": "aacbb7b0f19f0af8375d61d789891e9eb9ebf9d95b7a303be49dfff94d154dab"
+    },
+    {
+      "file": "tests/walkie-floor-database.sql",
+      "sha256": "97089fe753abea36606c4dd892b919636f3c299ab68a0a06ed4026ce048c5527"
+    },
+    {
+      "file": "tests/walkie-provider.test.mjs",
+      "sha256": "8a3a9ef393a6acf815da6f1c80a4ff36aff99a86c4d1e06b24117f5588c6297d"
+    },
+    {
+      "file": "tests/walkie-rooms.test.mjs",
+      "sha256": "8063ef578fa388f9a48609e1ce99cb23473a86babb1da77fa9f0139118f40238"
+    },
+    {
+      "file": "tests/WebMicrophonePolicyTest.java",
+      "sha256": "5a425a679ea96a9e95db942445083c19c4031e2ca2e42897bb0e3eba6d9dbfd9"
+    },
+    {
+      "file": "tests/wo-idempotency-database.sql",
+      "sha256": "4d632a1b2da634ab1dd0457179264fe0c67ddf99007f5fc00cf5733d234ff6a6"
+    },
+    {
+      "file": "tests/wo-idempotency.test.mjs",
+      "sha256": "afbdcdf4a09c4e4b65039757683ce73e06c192f9d640c63d365f8a840fc7043e"
+    },
+    {
+      "file": "tests/wo-paging-handler.test.mjs",
+      "sha256": "a3be9a8a9738c1260d34ffe379be6a753f6e7fc9d35ea2887ad82e8575d7411d"
+    },
+    {
+      "file": "tests/work-inbox-database.sql",
+      "sha256": "6f86cdd63adc0e0d7a91269b72c52739246340cb1b0758cbaf4545e3224aadad"
+    },
+    {
+      "file": "tests/work-inbox-ui.test.mjs",
+      "sha256": "a0987f4cc4fe44d95f8e2ac1afd586c7e582fc327c4227ba38fcdf7458be68ae"
+    },
+    {
+      "file": "tests/work-market-all-users.sql",
+      "sha256": "de077691e0d07af1b0b5b737d395b51d8643049cb2d0491f05c5e9a8dbb94127"
+    },
+    {
+      "file": "tests/work-market-database.sql",
+      "sha256": "9479651bfe83c699ce1fe155b86e13ab51a0a7e9533dde785dc1534546754522"
+    },
+    {
+      "file": "tests/work-order-resume.sql",
+      "sha256": "88ca52d7b929361d4ee8f265b3b286ecc47bc2503005a8477228a52d5215cdaf"
+    },
+    {
+      "file": "tests/work-order-start.sql",
+      "sha256": "01c86dc0b3e6954182da08aee15fbda199bc41bc3ee6b827d5d76f3db9382c9d"
+    },
+    {
+      "file": "tests/work-order-start.test.mjs",
+      "sha256": "680a9de29bd03439bfdd4b3519d781db9870fc8262db94a88e86a8a1f7cf87df"
+    },
+    {
+      "file": "tests/work-order-timeline.sql",
+      "sha256": "fcc12a66c8d2573d015c3abb26c642c0d6e84ea4942449a060c48162201bef2f"
+    },
+    {
+      "file": "tests/work-order-timeline.test.mjs",
+      "sha256": "0d97a09ecd6fe8cb77a1716a3659f68e14f8a5ed7a7c46fc6dcfaa94abe43098"
+    },
+    {
+      "file": "tests/work-push-database.sql",
+      "sha256": "b4fdaf226f721881fbf2e4e69d73c73e3028a04e3dcf2cc9abb0ec1338e976d2"
+    },
+    {
+      "file": "tests/workflow-role-matrix.sql",
+      "sha256": "fcc07b927d24d6b185c069e4a0fff11cd0979d2c54dc047780a1bcfa7d64c26d"
+    },
+    {
+      "file": "android/app/build.gradle",
+      "sha256": "7ce782bd8c02fd85301e4c5802b2c7fdf61021b8de640df5b5ae60b18064b1bf"
+    },
+    {
+      "file": "android/app/src/main/AndroidManifest.xml",
+      "sha256": "ad8ad517e79b602b5d8eb399f05ea815c509dd2e624f30b67367ba11716da5f5"
+    },
+    {
+      "file": "android/app/src/main/assets/mobile-login.css",
+      "sha256": "fde1685303c23cb8dab4d5c48f7ce055312c1f52d569971bfc0114332dc0d2dc"
+    },
+    {
+      "file": "android/app/src/main/java/id/gdap/woabsensi/AndroidRolePolicy.java",
+      "sha256": "5c35798b2880408aec3f34959e71f00b98a99a42378bb87bee426313667fba95"
+    },
+    {
+      "file": "android/app/src/main/java/id/gdap/woabsensi/ApiClient.java",
+      "sha256": "166ecd6244af478a18958549e19f269739782fc4f948819a35858f7da63f0314"
+    },
+    {
+      "file": "android/app/src/main/java/id/gdap/woabsensi/CallActionReceiver.java",
+      "sha256": "0a417a6248d894e828891dd0a738da5db4b86f9a6c6d233486ed8999d2826054"
+    },
+    {
+      "file": "android/app/src/main/java/id/gdap/woabsensi/CallEndTone.java",
+      "sha256": "7b1a883da68139a1ad4e5b873e092dd2fe5ed844512209196c96cf3a1c292dc9"
+    },
+    {
+      "file": "android/app/src/main/java/id/gdap/woabsensi/CallPush.java",
+      "sha256": "3769a1e489f912382daee0c66c3fc0e12cea9d1c0386cfffb736fbf61a6bd446"
+    },
+    {
+      "file": "android/app/src/main/java/id/gdap/woabsensi/CallPushPolicy.java",
+      "sha256": "2e3fb10c34c2a19209b4cc98b97abc73df7c27deb8b9c779f2a6230f7791c24c"
+    },
+    {
+      "file": "android/app/src/main/java/id/gdap/woabsensi/GpsAccessGate.java",
+      "sha256": "5f30f28e1c854843a45c2a01d76508decf28b4fd499a927a19fcd665372a444d"
+    },
+    {
+      "file": "android/app/src/main/java/id/gdap/woabsensi/GpsRuntime.java",
+      "sha256": "9ff137b5ecb8cf3857881ace4c2b93f0ac555008c8f06095f1304341de052e4e"
+    },
+    {
+      "file": "android/app/src/main/java/id/gdap/woabsensi/IncomingCallActivity.java",
+      "sha256": "084920158263c2dd56982d3195ac4a20bdd6f9f6e4d6fb61c2f28ae0b502fd87"
+    },
+    {
+      "file": "android/app/src/main/java/id/gdap/woabsensi/MainActivity.java",
+      "sha256": "993ae6e21507426ce48ff4b58c87bd9d65c35c7689a535b271c1d417c83f4093"
+    },
+    {
+      "file": "android/app/src/main/java/id/gdap/woabsensi/NativeQrLogin.java",
+      "sha256": "5432540c3f579fb4d127f7aa1d9427b515db545b05b0bd0ba20567f8196ec41b"
+    },
+    {
+      "file": "android/app/src/main/java/id/gdap/woabsensi/NativeVoicePermit.java",
+      "sha256": "39cca3d16fd40919e7e14e1ea3b9ff11bf4effb1e35e5ca1e29ecc75d97ef135"
+    },
+    {
+      "file": "android/app/src/main/java/id/gdap/woabsensi/NativeVoicePolicy.java",
+      "sha256": "81b58b4fad46892e6f02c2f9b7da6a82604373539095a4cc7c1c831513ae5377"
+    },
+    {
+      "file": "android/app/src/main/java/id/gdap/woabsensi/NativeVoiceRoomPermit.java",
+      "sha256": "702ce826397e4c67ea4302f8f68c3033d148f88029d31f0c052bb24170f24d39"
+    },
+    {
+      "file": "android/app/src/main/java/id/gdap/woabsensi/NativeVoiceRoomPolicy.java",
+      "sha256": "87e9136d2267e1f725f57f31b7c3603ce4f1f467b076010bb2708607edd141ab"
+    },
+    {
+      "file": "android/app/src/main/java/id/gdap/woabsensi/QrLoginPolicy.java",
+      "sha256": "521771bddff45afd42159927088b6cf2776f665f7be650faf994026b950156b2"
+    },
+    {
+      "file": "android/app/src/main/java/id/gdap/woabsensi/RoomVideoActivity.kt",
+      "sha256": "3267941451529f1a2520e5919ce991e448e18f6bebd521c2377a48e9bc1aaa21"
+    },
+    {
+      "file": "android/app/src/main/java/id/gdap/woabsensi/SessionStore.java",
+      "sha256": "e5c55ebffd3e4e5f3cf3995df978d880684b65dac923d9cb25cc108c28a2f69c"
+    },
+    {
+      "file": "android/app/src/main/java/id/gdap/woabsensi/StartWorkFlow.java",
+      "sha256": "91416b5e4ae79ef339d3922ab71213dd6b9a841f1e143f29e22438c9c4bbfd82"
+    },
+    {
+      "file": "android/app/src/main/java/id/gdap/woabsensi/TrackingService.java",
+      "sha256": "f33c77a366c26958623d670942b632181cbe71f00443bab107a066f90166cfb4"
+    },
+    {
+      "file": "android/app/src/main/java/id/gdap/woabsensi/VoiceCallService.kt",
+      "sha256": "0b9b38e7a96af84c342d38261380763a3363a07ad7a1dc3a4582715a10c59ce8"
+    },
+    {
+      "file": "android/app/src/main/java/id/gdap/woabsensi/VoiceRoomService.kt",
+      "sha256": "735c508bd485a779d1a817af1e91065d19860c037b336c0354ea7a6006f16bf1"
+    },
+    {
+      "file": "android/app/src/main/java/id/gdap/woabsensi/WebNavigationPolicy.java",
+      "sha256": "f580ef1525771a76245c9768b134d629026eb441a999bd677c9f126bc01db83a"
+    },
+    {
+      "file": "android/app/src/main/java/id/gdap/woabsensi/WorkMessagingService.java",
+      "sha256": "2e049535bb95fd2763aef8cc267d4450353592f5c258a5c2385608e0809f78e7"
+    },
+    {
+      "file": "android/app/src/main/java/id/gdap/woabsensi/WorkPush.java",
+      "sha256": "a95a3fdc86a3f6f8011714263684471e450a6154216664eb986c674d7646f8ed"
+    },
+    {
+      "file": "android/app/src/main/java/id/gdap/woabsensi/WorkSessionGate.java",
+      "sha256": "5df624ef41f91e7e26b1aece0e7eb6446af7b5be829e3efe04592915dd0591ed"
+    },
+    {
+      "file": "android/app/src/main/java/id/gdap/woabsensi/WorkspaceTheme.java",
+      "sha256": "8b9f97427dd2dd465e3438740a079001d4c4b4e1dd49cca082411137804fe098"
+    },
+    {
+      "file": "android/app/src/main/res/drawable/ic_app.xml",
+      "sha256": "1002b14262aa2113ed1c3204c20cf544d4680f2a7b84498ef58c9c502e8b8862"
+    },
+    {
+      "file": "android/app/src/main/res/drawable/ic_launcher_foreground.xml",
+      "sha256": "599f0fe07dea0b703bb4889d42beffd281a928556a2d67596a3e1df868895eca"
+    },
+    {
+      "file": "android/app/src/main/res/drawable/ic_notification.xml",
+      "sha256": "87d7e05d02de11b16de8ef403ee0b695a3f6681040b8135992cec4c4a599d89c"
+    },
+    {
+      "file": "android/app/src/main/res/drawable-nodpi/logo_company.png",
+      "sha256": "48a3322854d487582a07d33012e038c9d7b2754c11634ba06438ad12574b29c1"
+    },
+    {
+      "file": "android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml",
+      "sha256": "58a573fd230af0532c0f386ef03949c5fd04a5fd6014f9e22a4163642d91c22e"
+    },
+    {
+      "file": "android/app/src/main/res/mipmap-anydpi-v33/ic_launcher.xml",
+      "sha256": "d6a9c9225b56729fa8c5c82c0ae404fa13e0994361dccc91d64909999b8b2d36"
+    },
+    {
+      "file": "android/app/src/main/res/raw/gdap_call_end.wav",
+      "sha256": "0f027ca1b80a9491033184c70f03b78c21dfcd2e4dd1ad7e3b45618c58878643"
+    },
+    {
+      "file": "android/app/src/main/res/raw/gdap_connect.wav",
+      "sha256": "8c91fae64d5a1f6d4bce7edc425e536b64bcdcb000de17f2f598ec11d61e5502"
+    },
+    {
+      "file": "android/app/src/main/res/values/colors.xml",
+      "sha256": "7c59017a905471aa573968db4b17e4e2b3e41d9251842e6730a93bd726dd8c1f"
+    },
+    {
+      "file": "android/app/src/main/res/values/styles.xml",
+      "sha256": "540a0cf293106e61f2ef4abc78add18a1404eb1f33174df09f8c7effefc93878"
+    },
+    {
+      "file": "android/app/src/main/res/xml/capture_paths.xml",
+      "sha256": "0bee45d8ef5722004f00e042f04295014831d4499aafd69a12d3c82cd478b895"
+    },
+    {
+      "file": "android/app/src/main/res/xml/data_extraction_rules.xml",
+      "sha256": "49d096a9eeaea8cd39f7f667a1933ec49e7fbb1e90e6ec5fe38147b7ddd86de6"
+    },
+    {
+      "file": "android/build.gradle",
+      "sha256": "fb83c8359fd328f3382a9122ec8d1d272911184fb4324a6b83b53646022a96b4"
+    },
+    {
+      "file": "android/gradle.properties",
+      "sha256": "20aeda08e7bed37d27971b67500077a599f75b25230f6a24f7c298247048a5ab"
+    },
+    {
+      "file": "android/settings.gradle",
+      "sha256": "955da26d1a610c4879d497e00f39958c84cb8ba2b1ad6ddc1057dc619cd033ea"
+    },
+    {
+      "file": "android/tests/NativeVoiceRoomPolicyTest.java",
+      "sha256": "0fd399d96f7df439a527441abde0edefb532f93263a63d79555db1b09105012b"
+    }
+  ],
+  "redactions": []
+}

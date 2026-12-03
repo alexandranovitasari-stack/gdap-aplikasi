@@ -1,0 +1,18 @@
+ const MimeType=Object.freeze({JPEG:'image/jpeg',PNG:'image/png'});
+ function fileForBytes_(bytes){
+  const key=createHash('sha256').update(Buffer.from(bytes).toString('base64')).digest('hex');
+  const file=context.files&&context.files[key];
+  if(!file)throw Object.assign(new Error('Berkas harus disimpan ke Storage sebelum transaksi.'),{code:'UPLOAD_REQUIRED'});
+  return file;
+ }
+ function blob_(bytes,mime,name){
+  const data=Array.from(bytes),blob={_gdapBlob:true,data,mime:mime||'image/jpeg',name:name||'photo.jpg',getBytes:()=>data.slice(),getContentType:()=>blob.mime,getName:()=>blob.name,setName(value){blob.name=value;return blob;},getAs:()=>blob};return blob;
+ }
+ function notificationClone_(value){
+  return JSON.parse(JSON.stringify(value,(key,item)=>item&&item._gdapBlob?{fileReference:fileForBytes_(item.data).reference,mimeType:item.mime,fileName:item.name}:item));
+ }
+ const folder_=Object.freeze({getSharingAccess:()=> 'PRIVATE',createFile(blob){
+  const reference=fileForBytes_(blob.getBytes()).reference;
+  return Object.freeze({getUrl:()=>reference,getId:()=>reference,setSharing(){return this;},setName(){return this;}});
+ }});
+ const DriveApp=Object.freeze({Access:{PRIVATE:'PRIVATE',ANYONE_WITH_LINK:'unused'},Permission:{VIEW:'unused'},getFoldersByName:()=>({hasNext:()=>true,next:()=>folder_}),createFolder:()=>folder_});

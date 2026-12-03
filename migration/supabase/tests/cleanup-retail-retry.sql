@@ -1,0 +1,21 @@
+begin;
+lock table gdap_private.business_tables,gdap_private.business_rows in share row exclusive mode;
+do $$ declare saved jsonb; actual jsonb; actor_id uuid:='f0f0f0f0-f0f0-40f0-80f0-f0f0f0f0f001'; begin
+ select value into strict saved from gdap_private.configuration where key='retail_retry_checkpoint_20261122';
+ if exists(select 1 from gdap_private.business_changes where actor=actor_id and method<>'closeTicket') then raise exception 'Unexpected fixture operation';end if;
+ if (select count(*) from gdap_private.files where owner_id=actor_id)<>2 or exists(select 1 from gdap_private.files where owner_id=actor_id and (byte_length<>643 or (saved->'filesBefore') @> jsonb_build_array(id))) then raise exception 'Unexpected fixture photos';end if;
+ delete from gdap_private.business_rows where table_name='WorkOrders' and data->>0='WO-RETRY-REPORT-20261122' and data->>2='Retail retry synthetic';
+ select coalesce(jsonb_agg(data order by ordinal),'[]'::jsonb) into actual from gdap_private.business_rows where table_name='WorkOrders';
+ if actual is distinct from saved->'saved'->'rows' then raise exception 'Original WO rows differ';end if;
+ update gdap_private.business_tables set headers=saved->'saved'->'headers',formats=saved->'saved'->'formats',revision=gen_random_uuid() where name='WorkOrders';
+ if exists(select 1 from gdap_private.integration_outbox i join gdap_private.business_changes b on b.id=i.change_id where b.actor=actor_id and i.state<>'migration_hold') then raise exception 'Unexpected delivered fixture notice';end if;
+ delete from gdap_private.integration_outbox where change_id in(select id from gdap_private.business_changes where actor=actor_id);
+ delete from gdap_private.business_changes where actor=actor_id;
+ delete from gdap_private.wo_requests where actor=actor_id;
+ delete from gdap_private.wo_upload_intents where actor=actor_id;
+ if exists(select 1 from gdap_private.files where owner_id=actor_id and gdap_private.file_referenced(id)) then raise exception 'Fixture photo still referenced';end if;
+ update gdap_private.files set created_at=now()-interval '25 hours' where owner_id=actor_id;
+ if exists(select 1 from gdap_private.files f where f.created_at<now()-interval '24 hours' and (f.cleanup_at is null or f.cleanup_at<now()-interval '5 minutes') and not gdap_private.file_referenced(f.id) and f.owner_id<>actor_id) then raise exception 'Collector would include non-fixture photos';end if;
+end $$;
+commit;
+select 'Original WO restored; exactly two disposable photos eligible for Storage API collection' as result;

@@ -1,0 +1,30 @@
+ // Keep retail report evidence in both canonical and legacy-compatible columns.
+ function closeTicket_(input){
+  if(!input||typeof input!=='object'||Array.isArray(input))throw Error('Laporan WO tidak valid.');
+  var data={};
+  [['woId',150,true],['catatan',4000,true],['snMac',200,false],['odpAktual',300,false],['portOdp',50,false],['media',100,false],['sinyal',50,false],['material',2000,false],['lokasiAktual',100,false]].forEach(function(rule){data[rule[0]]=ticketText_(input,rule[0],rule[1],rule[2]);});
+  if(!['Selesai','Pending','Batal'].includes(input.statusAkhir))throw Error('Status laporan tidak valid.');
+  data.statusAkhir=input.statusAkhir;data.lokasiAktual=ticketGps_(data.lokasiAktual);
+  reportValidateFields_(data,false);
+  if(data.statusAkhir==='Selesai'&&(!data.lokasiAktual||!data.sinyal||!Number.isFinite(Number(data.sinyal))))throw Error('GPS dan hasil redaman valid wajib diisi.');
+  if(!Array.isArray(input.fotoArray)||input.fotoArray.length<1||input.fotoArray.length>10||input.fotoArray.some(function(photo){return typeof photo!=='string'||!photo;}))throw Error('Bukti foto wajib tersedia; maksimal 10 foto.');
+  var sheet=workbook.getSheetByName('WorkOrders'),rows=sheet.getDataRange().getValues(),headers=rows[0],matches=[];
+  rows.slice(1).forEach(function(row,index){if(String(row[0])===data.woId)matches.push({row,index:index+2});});
+  if(matches.length!==1)throw Error('WO tidak ditemukan atau tidak unik.');
+  var target=matches[0],team=String(target.row[headers.indexOf('Nama_Teknisi')]||'').trim();
+  data.namaTeknisi=team||context.actor.nama;data.fotoArray=input.fotoArray.slice();
+  var participants=input.pelaksana,eligible=projectParticipantOptions_();
+  if(participants!==undefined&&(!Array.isArray(participants)||participants.length<1||participants.length>20||new Set(participants).size!==participants.length||participants.some(function(name){return typeof name!=='string'||!eligible.includes(name);})))throw Error('Pilih minimal satu pelaksana dari daftar karyawan aktif yang tersedia (maksimal 20).');
+  var references=data.fotoArray.map(function(photo,index){return saveFileToDrive_(photo,data.woId+'_Bukti_'+(index+1)+'.jpg');});
+  ['Bukti_Foto_Pekerjaan','Foto_Perangkat','Media_Jaringan'].forEach(function(name){if(headers.indexOf(name)<0)headers.push(name);});
+  if(participants!==undefined&&headers.indexOf('Tim_Pelaksana')<0)headers.push('Tim_Pelaksana');
+  sheet.getRange(1,1,1,headers.length).setValues([headers]);
+  closeTicketLegacy_(data);
+  function set(name,value){var index=headers.indexOf(name);if(index>=0)sheet.getRange(target.index,index+1).setValue(value);}
+  set('Bukti_Foto_Pekerjaan',references.join(' \n'));
+  set('Foto_Perangkat',references[0]);set('Foto_OPM',references[1]||'');set('Foto_ODP',references[2]||'');set('Foto_Rumah',references[3]||'');
+  set('Media_Jaringan',data.media);
+  if(participants!==undefined)set('Tim_Pelaksana',participants.join(', '));
+  if(data.statusAkhir==='Pending')set('Waktu_Selesai','');
+  return 'Laporan berhasil disimpan.';
+ }

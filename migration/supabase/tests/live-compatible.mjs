@@ -1,0 +1,30 @@
+import assert from 'node:assert/strict';
+import {createHash,randomBytes} from 'node:crypto';
+const endpoint='https://ynfqolxzidbjvrujkbda.supabase.co/functions/v1/gdap-compatible';
+const password=process.env.GDAP_FIXTURE_PASSWORD;if(!password)throw Error('An isolated fixture must be seeded before this test');
+const hash=s=>createHash('sha256').update(s).digest('hex');let checks=0;
+async function call(payload,token){const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(payload),signal:AbortSignal.timeout(30000)});return {status:response.status,body:await response.json()};}
+function check(value,message){assert.ok(value,message);checks++;}
+const denied=await call({method:'prosesLogin',args:['migration-http-fixture',password]});check(denied.status===401,'Staff direct web login must be denied');
+const login=await call({action:'login',username:'migration-http-fixture',password});check(login.body.ok&&/^[a-f0-9]{64}$/.test(login.body.token),'APK login');const token=login.body.token;
+const work=await call({action:'work_status',token});check(work.body.ok&&work.body.working===false&&work.body.attendanceStatus==='BELUM','Attendance-based status');
+const fix=await call({action:'location',token,lat:-7.5,lon:112.7,capturedAt:Date.now()});check(fix.body.code==='NOT_WORKING','GPS rejected outside attendance');
+const ticket=await call({action:'web_ticket',token});check(ticket.body.ok&&ticket.body.ticket,'APK web ticket');
+const web=await call({method:'masukWebDariAndroid',args:[ticket.body.ticket]});check(web.body.ok&&web.body.data.token,'Web ticket redemption');const webToken=web.body.data.token;
+const session=await call({method:'getSesiAkses',args:[]},webToken);check(session.body.ok&&session.body.data.role==='Teknisi','Original session response');
+const noAdmin=await call({method:'getUsersListFull',args:[]},webToken);check(noAdmin.status===403,'Administrative data denied');
+const replayTicket=await call({method:'masukWebDariAndroid',args:[ticket.body.ticket]});check(replayTicket.status===401,'Web ticket cannot replay');
+const verifier=randomBytes(32).toString('hex'),challenge=hash(verifier);
+const browserLogin=await call({method:'loginWebAndroid',args:['migration-http-fixture',password,challenge]});check(browserLogin.body.ok&&browserLogin.body.data.code&&!browserLogin.body.data.token,'Browser-first login keeps token hidden');const code=browserLogin.body.data.code;
+const wrongProof=await call({action:'web_claim',code,verifier:randomBytes(32).toString('hex')});check(wrongProof.status===403,'Wrong APK verifier denied');
+const claim=await call({action:'web_claim',code,verifier});check(claim.body.ok&&claim.body.token,'Original APK redeems claim');const newToken=claim.body.token;
+const replayClaim=await call({action:'web_claim',code,verifier});check(replayClaim.status===401,'APK claim cannot replay');
+const staleWeb=await call({method:'getSesiAkses',args:[]},webToken);check(staleWeb.status===401,'New APK login revokes old linked web');
+const proof=randomBytes(32).toString('hex');const qr=await call({method:'buatQrLoginWeb',args:[hash(proof),'Isolated migration test']});check(qr.body.ok,'QR creation');
+const qrData=qr.body.data;const preview=await call({action:'qr_preview',token:newToken,qr:qrData.payload});check(preview.body.ok&&preview.body.matchCode===qrData.matchCode,'APK QR preview');
+const approved=await call({action:'qr_approve',token:newToken,qr:qrData.payload,matchCode:qrData.matchCode});check(approved.body.ok&&approved.body.approved,'APK QR approval');
+const polled=await call({method:'cekQrLoginWeb',args:[qrData.id,proof]});check(polled.body.ok&&polled.body.data.session.token,'Browser QR redemption');
+const polledAgain=await call({method:'cekQrLoginWeb',args:[qrData.id,proof]});check(polledAgain.body.data.session.token===polled.body.data.session.token,'QR retry is stable');
+const logout=await call({action:'logout',token:newToken});check(logout.body.ok,'APK logout');
+const invalidated=await call({method:'getSesiAkses',args:[]},polled.body.data.session.token);check(invalidated.status===401,'APK logout revokes QR web session');
+console.log(JSON.stringify({liveCompatibilityChecks:checks,passed:true,employeeCredentialsUsed:false,realGpsSubmitted:false,productionGasModified:false}));

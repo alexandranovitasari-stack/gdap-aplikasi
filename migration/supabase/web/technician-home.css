@@ -1,0 +1,61 @@
+/* Personal work surface; all colors inherit the shared light/dark palette. */
+#technicianHome[hidden],#operationsHome[hidden]{display:none!important}
+#technicianHome{max-width:1100px;margin-inline:auto;padding-bottom:24px;min-width:0}
+#technicianHome .th-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;margin:0 0 24px}
+#technicianHome .th-heading h2{font-size:clamp(24px,3vw,34px);line-height:1.3;letter-spacing:-.7px;margin:8px 0 10px;overflow-wrap:anywhere}
+#technicianHome .th-heading p{font-size:14px;line-height:1.65;color:var(--text-muted);margin:0}
+#technicianHome .th-heading .gdap-eyebrow{color:var(--primary);font-size:11px;letter-spacing:1.2px;font-weight:700}
+#technicianHome .th-heading .btn{flex:none}
+#technicianHome .th-readiness{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+#technicianHome .th-panel{padding:24px;background:var(--bg-surface);color:var(--text-main);border:1px solid var(--border-color);border-radius:18px;min-width:0;display:flex;flex-direction:column;align-items:flex-start;box-shadow:var(--shadow)}
+#technicianHome .th-attendance{background:radial-gradient(ellipse at top right,#1bb4c013,transparent 70%),var(--bg-surface);border-top:2px solid var(--primary)}
+#technicianHome .th-panel-top{display:flex;gap:12px;align-items:center;margin-bottom:16px}
+#technicianHome .th-icon{width:36px;height:36px;min-width:36px;display:grid;place-items:center;background:var(--primary-light);color:var(--primary);border-radius:11px}
+#technicianHome .th-icon>span{width:20px;height:20px}
+#technicianHome .th-kicker{font-size:11px;font-weight:700;letter-spacing:1.1px;color:var(--text-muted)}
+#technicianHome .th-panel h3{font-size:21px;line-height:1.4;margin:0 0 9px;overflow-wrap:anywhere}
+#technicianHome .th-panel p{font-size:14px;color:var(--text-muted);line-height:1.65;margin-bottom:20px;flex:1}
+#technicianHome .th-panel .btn{min-height:44px}
+#technicianHome [data-tone=success]{color:var(--theme-success)}
+#technicianHome [data-tone=warning]{color:var(--theme-warning)}
+#technicianHome .th-location-note{font-size:12px;line-height:1.7;color:var(--text-muted);margin:12px 0 24px}
+#technicianHome .th-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:18px}
+#technicianHome .th-metrics article{display:flex;flex-direction:column;gap:8px;padding:20px;border:1px solid var(--border-color);border-radius:15px;background:var(--bg-surface);min-width:0}
+#technicianHome .th-metrics span{font-size:14px;color:var(--text-muted)}
+#technicianHome .th-metrics strong{font-size:34px;line-height:1.2;letter-spacing:-.8px;color:var(--primary);font-variant-numeric:tabular-nums}
+#technicianHome .th-metrics article:nth-child(2) strong{color:var(--theme-warning)}
+#technicianHome .th-metrics article:nth-child(3) strong{color:var(--theme-success)}
+#technicianHome .th-metrics small{font-size:12px;line-height:1.6;color:var(--text-muted)}
+#technicianHome .th-shortcuts{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:28px}
+#technicianHome .th-shortcuts .btn{display:flex;align-items:center;justify-content:center;gap:9px;min-height:46px}
+#technicianHome .th-work{padding:24px;border:1px solid var(--border-color);border-radius:18px;background:var(--bg-surface)}
+#technicianHome .th-work-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:20px}
+#technicianHome .th-work-heading h3{font-size:20px;margin:0 0 8px}
+#technicianHome .th-work-heading p,#technicianHome .th-market p{font-size:14px;color:var(--text-muted);line-height:1.65;margin:0}
+#technicianHome .th-task-list{display:grid;gap:14px}
+#technicianHome .th-task{padding:20px;border:1px solid var(--border-color);border-radius:13px;background:var(--bg-soft);min-width:0}
+#technicianHome .th-task-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:12px;overflow-wrap:anywhere}
+#technicianHome .th-task-top strong{font-size:14px;color:var(--primary)}
+#technicianHome .th-task-status{font-size:12px;line-height:1.5;background:var(--primary-light);color:var(--primary);border-radius:7px;padding:4px 8px;flex:none}
+#technicianHome .th-task h4{font-size:18px;line-height:1.5;overflow-wrap:anywhere;margin:0 0 6px}
+#technicianHome .th-task p{font-size:14px;line-height:1.65;color:var(--text-muted);overflow-wrap:anywhere;margin:0 0 8px}
+#technicianHome .th-task .th-task-team{font-size:12px;margin-bottom:16px}
+#technicianHome .th-task-actions{display:flex;gap:10px;flex-wrap:wrap}
+#technicianHome .th-task-actions .btn{min-width:140px}
+#technicianHome .th-empty{font-size:14px;line-height:1.75;color:var(--text-muted);padding:22px;border:1px dashed var(--border-color);border-radius:12px;margin:0}
+#technicianHome .th-summary,#technicianHome .th-updated{font-size:12px;color:var(--text-muted);line-height:1.7;margin:16px 0 0}
+#technicianHome .th-error{font-size:14px;line-height:1.65;padding:14px;border-radius:10px;background:var(--theme-danger-bg);color:var(--theme-danger)}
+#technicianHome .th-market{display:flex;align-items:center;justify-content:space-between;gap:20px;margin:18px 0 0;padding:20px;border:1px solid var(--border-color);border-left:3px solid var(--primary);border-radius:14px;background:var(--primary-light)}
+#technicianHome .th-market[hidden]{display:none}
+#technicianHome .th-market strong{font-size:15px;display:block;margin-bottom:5px}
+#technicianHome .th-market .btn{flex:none}
+@media(max-width:600px){
+ #technicianHome .th-heading{gap:10px;margin-bottom:18px}#technicianHome .th-heading h2{font-size:25px}#technicianHome .th-heading .gdap-eyebrow{font-size:10px;letter-spacing:.7px}
+ #technicianHome .th-heading .btn{font-size:12px;padding:9px 10px}
+ #technicianHome .th-readiness{grid-template-columns:minmax(0,1fr);gap:12px}#technicianHome .th-panel{display:grid;grid-template-columns:minmax(0,1fr) 112px;gap:6px 12px;padding:16px}
+ #technicianHome .th-panel-top{grid-column:1/-1;gap:8px;margin-bottom:6px}#technicianHome .th-icon{width:28px;height:28px;min-width:28px;border-radius:8px}#technicianHome .th-icon>span{width:17px;height:17px}#technicianHome .th-kicker{font-size:10px}
+ #technicianHome .th-panel h3{grid-column:1;grid-row:2;font-size:18px;margin:0}#technicianHome .th-panel p{grid-column:1;grid-row:3;font-size:13px;line-height:1.6;margin:0}#technicianHome .th-panel .btn{grid-column:2;grid-row:2/4;width:100%;font-size:12px;padding:8px;align-self:center}
+ #technicianHome .th-metrics{gap:8px}#technicianHome .th-metrics article{padding:14px 10px}#technicianHome .th-metrics span{font-size:13px;line-height:1.5}#technicianHome .th-metrics strong{font-size:28px}#technicianHome .th-metrics small{font-size:11px}
+ #technicianHome .th-shortcuts .btn{flex:1}#technicianHome .th-work{padding:18px}#technicianHome .th-work-heading{gap:12px}#technicianHome .th-work-heading .btn{width:100%}
+ #technicianHome .th-task{padding:16px}#technicianHome .th-task-actions .btn{flex:1;min-width:0}#technicianHome .th-market{flex-direction:column;align-items:stretch;padding:18px}
+}

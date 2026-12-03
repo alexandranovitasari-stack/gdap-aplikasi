@@ -1,0 +1,197 @@
+<script>
+// =========================================================================
+// Fungsi Helper (Pengaman SPA) untuk Mencegah Error Null
+// =========================================================================
+function setTeksAman(idElemen, teks) {
+    var elemen = document.getElementById(idElemen);
+    if (elemen) {
+        elemen.innerText = teks;
+    } else {
+        console.warn("Peringatan: Elemen cetak dengan ID '" + idElemen + "' tidak ditemukan. Melewati pengisian data.");
+    }
+}
+
+// =========================================================================
+// Fungsi Cetak PDF
+// =========================================================================
+function cetakPDFdariModal() { 
+    var ticket = globalAdminData.find(function(row) { return row.ID_WO === idTiketDipilih; }); 
+    if (!ticket) return; 
+    
+    var isProyek = ticket.ID_WO.startsWith('PRJ') || ticket.Tipe_Tiket === 'PROYEK';
+    var catatanFinal = ticket.Catatan_Tugas || ticket.Keterangan_Admin || ticket.Catatan_Laporan || ticket.Laporan_Teknisi || ticket.Solusi || 'Tidak ada catatan.';
+    var wkt = ticket.Waktu_Selesai; 
+    var waktuSelesaiBersih = (wkt && wkt.toString().length > 5 && !wkt.toString().includes("0 (0)")) ? wkt : "-";
+
+    var fotoMentah = (ticket.Bukti_Foto_Pekerjaan || "") + " " + (ticket.Foto_Perangkat || "") + " " + (ticket.Foto_OPM || "") + " " + (ticket.Foto_ODP || "");
+    var regexId = /\/d\/([a-zA-Z0-9_-]{25,35})/g; 
+    var listIds = []; var match;
+    while ((match = regexId.exec(fotoMentah)) !== null) { 
+        if(!listIds.includes(match[1])) { listIds.push(match[1]); } 
+    }
+
+    if (isProyek) {
+        // Menggunakan fungsi pengaman
+        setTeksAman('p_wo_prj', ticket.ID_WO); 
+        setTeksAman('p_nama_prj', ticket.Nama_Pelanggan || ticket.Judul_Pekerjaan || "-"); 
+        setTeksAman('p_masalah_prj', (ticket.Paket_Layanan || ticket.Kategori || '') + " / " + (ticket.Jenis_Masalah || ticket.Jenis_Pekerjaan || '-')); 
+        setTeksAman('p_tgl_prj', waktuSelesaiBersih); 
+        setTeksAman('p_tek_prj', ticket.Nama_Teknisi || ticket.Tim_Teknisi || '-'); 
+        setTeksAman('p_alamat_prj', ticket.Lokasi_Kerja || ticket.Alamat || '-'); 
+        setTeksAman('p_area_prj', ticket.Wilayah || "-"); 
+        setTeksAman('p_material_prj', 'Sesuai RAB / BoQ Proyek'); 
+        setTeksAman('p_rincian_area_prj', ticket.No_ODP || '-'); 
+        setTeksAman('p_rincian_material_prj', ticket.Material_Digunakan || ticket.Material_Terpakai || ticket.Material || '-');
+        setTeksAman('p_catatan_prj', catatanFinal); 
+        setTeksAman('p_ttd_tek_prj', "( " + (ticket.Nama_Teknisi || ticket.Tim_Teknisi || "........................") + " )");
+
+        var elemenImg = document.getElementById('img_foto1_prj');
+        var wadahFotoPRJ = elemenImg ? elemenImg.parentElement : null; 
+        
+        if(wadahFotoPRJ) {
+            var judulFotoPRJ = wadahFotoPRJ.previousElementSibling; 
+            var areaTtdPrj = document.getElementById('ttd_area_prj'); 
+            var isiCatatanPrj = document.getElementById('p_catatan_prj'); 
+            var judulCatatanPrj = isiCatatanPrj ? isiCatatanPrj.previousElementSibling : null; 
+            var pRincianArea = document.getElementById('p_rincian_area_prj'); 
+            var tabelDetailPrj = pRincianArea ? pRincianArea.closest('table') : null;
+            
+            if (areaTtdPrj && tabelDetailPrj) { 
+                tabelDetailPrj.parentNode.insertBefore(areaTtdPrj, tabelDetailPrj.nextSibling); 
+                areaTtdPrj.style.setProperty('margin-top', '20px', 'important'); 
+            }
+            if (judulFotoPRJ && wadahFotoPRJ && areaTtdPrj) { 
+                areaTtdPrj.parentNode.insertBefore(judulFotoPRJ, areaTtdPrj.nextSibling); 
+                judulFotoPRJ.parentNode.insertBefore(wadahFotoPRJ, judulFotoPRJ.nextSibling); 
+                judulFotoPRJ.style.setProperty('page-break-before', 'always', 'important'); 
+                judulFotoPRJ.style.setProperty('break-before', 'page', 'important'); 
+                judulFotoPRJ.style.setProperty('padding-top', '15px', 'important'); 
+            }
+            if (judulCatatanPrj && isiCatatanPrj && wadahFotoPRJ) { 
+                wadahFotoPRJ.parentNode.insertBefore(judulCatatanPrj, wadahFotoPRJ.nextSibling); 
+                judulCatatanPrj.parentNode.insertBefore(isiCatatanPrj, judulCatatanPrj.nextSibling); 
+                judulCatatanPrj.style.setProperty('page-break-before', 'always', 'important'); 
+                judulCatatanPrj.style.setProperty('break-before', 'page', 'important'); 
+                judulCatatanPrj.style.setProperty('padding-top', '15px', 'important'); 
+            }
+
+            if(document.getElementById('p_rincian_area_prj')) document.getElementById('p_rincian_area_prj').style.setProperty('height', '360px', 'important'); 
+            if(document.getElementById('p_rincian_material_prj')) document.getElementById('p_rincian_material_prj').style.setProperty('height', '360px', 'important'); 
+            if(isiCatatanPrj) isiCatatanPrj.style.setProperty('min-height', '850px', 'important');
+            
+            wadahFotoPRJ.style.flexWrap = 'wrap'; 
+            wadahFotoPRJ.style.justifyContent = 'center'; 
+            var fotoLama = wadahFotoPRJ.querySelectorAll('.foto-dinamis'); 
+            fotoLama.forEach(function(el) { el.remove(); });
+            
+            listIds.forEach(function(id) {
+                var img = document.createElement('img'); 
+                img.src = "https://drive.google.com/thumbnail?id=" + id + "&sz=w800"; 
+                img.className = 'foto-dinamis';
+                img.style.setProperty('height', '300px', 'important'); 
+                img.style.setProperty('width', '45%', 'important'); 
+                img.style.setProperty('border', '2px solid #dee2e6', 'important'); 
+                img.style.setProperty('border-radius', '8px', 'important'); 
+                img.style.setProperty('object-fit', 'cover', 'important'); 
+                img.style.setProperty('margin-bottom', '15px', 'important'); 
+                img.style.setProperty('margin-right', '10px', 'important'); 
+                img.style.setProperty('display', 'inline-block', 'important');
+                wadahFotoPRJ.appendChild(img); 
+            });
+        }
+    } else {
+        // Menggunakan fungsi pengaman
+        setTeksAman('p_wo_reg', ticket.ID_WO); 
+        setTeksAman('p_nama_reg', ticket.Nama_Pelanggan); 
+        setTeksAman('p_masalah_reg', (ticket.Paket_Layanan || ticket.Kategori || '') + " / " + (ticket.Jenis_Masalah || '-')); 
+        setTeksAman('p_tgl_reg', waktuSelesaiBersih); 
+        setTeksAman('p_tek_reg', ticket.Nama_Teknisi || '-'); 
+        setTeksAman('p_alamat_reg', ticket.Alamat || '-'); 
+        setTeksAman('p_sn_reg', ticket.SN_MAC_Perangkat || '-'); 
+        setTeksAman('p_odp_reg', (ticket.No_ODP || '-') + " Port " + (ticket.Port_ODP || '-')); 
+        setTeksAman('p_redaman_reg', ticket.Nilai_Redaman_Sinyal || '-'); 
+        setTeksAman('p_material_reg', ticket.Material_Digunakan || 'Tidak ada'); 
+        setTeksAman('p_catatan_reg', catatanFinal); 
+        setTeksAman('p_ttd_tek_reg', "( " + (ticket.Nama_Teknisi || "........................") + " )");
+
+        var elemenImgReg = document.getElementById('img_perangkat_reg');
+        var wadahFotoWO = elemenImgReg ? elemenImgReg.parentElement : null; 
+        
+        if(wadahFotoWO){
+            var judulFotoWO = wadahFotoWO.previousElementSibling; 
+            var areaTtdReg = document.getElementById('ttd_area_reg');
+            
+            if (areaTtdReg && judulFotoWO) { 
+                judulFotoWO.parentNode.insertBefore(areaTtdReg, judulFotoWO); 
+                areaTtdReg.style.setProperty('margin-bottom', '30px', 'important'); 
+            }
+            
+            wadahFotoWO.style.flexWrap = 'wrap'; 
+            wadahFotoWO.style.justifyContent = 'center';
+            
+            if (judulFotoWO) { 
+                judulFotoWO.style.setProperty('page-break-before', 'always', 'important'); 
+                judulFotoWO.style.setProperty('break-before', 'page', 'important'); 
+                judulFotoWO.style.setProperty('padding-top', '20px', 'important'); 
+            }
+            
+            var fotoLamaReg = wadahFotoWO.querySelectorAll('.foto-dinamis'); 
+            fotoLamaReg.forEach(function(el) { el.remove(); });
+            
+            listIds.forEach(function(id) {
+                var img = document.createElement('img'); 
+                img.src = "https://drive.google.com/thumbnail?id=" + id + "&sz=w800"; 
+                img.className = 'foto-dinamis';
+                img.style.setProperty('height', '250px', 'important'); 
+                img.style.setProperty('width', '31%', 'important'); 
+                img.style.setProperty('border', '2px solid #dee2e6', 'important'); 
+                img.style.setProperty('border-radius', '8px', 'important'); 
+                img.style.setProperty('object-fit', 'cover', 'important'); 
+                img.style.setProperty('margin-bottom', '15px', 'important'); 
+                img.style.setProperty('display', 'inline-block', 'important');
+                wadahFotoWO.appendChild(img);
+            });
+        }
+    }
+
+    // PERBAIKAN: Tutup modal utama dengan cara yang aman dari error
+    var adminModalElem = document.getElementById('adminDetailModal'); 
+    if(adminModalElem) {
+        var m = bootstrap.Modal.getInstance(adminModalElem);
+        if(m) m.hide();
+    }
+    
+    setTimeout(function() { 
+        var idTarget = isProyek ? 'printAreaPRJ' : 'printAreaWO'; 
+        var areaCetak = document.getElementById(idTarget); 
+        
+        if (!areaCetak) {
+            Swal.fire('Error Pencetakan', 'Template cetak tidak ditemukan di layar. Pastikan Modal_Index.html memiliki ID: ' + idTarget, 'error');
+            return;
+        }
+        
+        var iframe = document.createElement('iframe'); 
+        iframe.style.position = 'absolute'; 
+        iframe.style.width = '0px'; 
+        iframe.style.height = '0px'; 
+        iframe.style.border = 'none'; 
+        document.body.appendChild(iframe);
+        
+        var doc = iframe.contentWindow.document; 
+        doc.open();
+        doc.write('<html><head><title>Cetak BAST - PT GDAP</title><style>@page { size: A4 portrait; margin: 15mm; } body { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; -webkit-print-color-adjust: exact; color-adjust: exact; font-size: 14px; } table { margin-bottom: 20px !important; } #ttd_area_reg, #ttd_area_prj { display: inline-block !important; width: 100% !important; page-break-inside: avoid !important; break-inside: avoid !important; }</style></head><body>');
+        doc.write('<div style="display: block; padding: 0px; color: #333; max-width: 100%;">'); 
+        doc.write(areaCetak.innerHTML); 
+        doc.write('</div></body></html>'); 
+        doc.close();
+        
+        setTimeout(function() { 
+            iframe.contentWindow.focus(); 
+            iframe.contentWindow.print(); 
+            setTimeout(function() { 
+                document.body.removeChild(iframe); 
+            }, 2000); 
+        }, 1000);
+    }, 3500); 
+}
+</script>

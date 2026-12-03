@@ -1,0 +1,26 @@
+begin;
+select set_config('request.jwt.claim.role','service_role',true);
+insert into gdap_private.accounts(subject,username,display_name,role_name) values('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee','migration-gps-fixture','Migration GPS Fixture','Teknisi');
+insert into gdap_private.credentials(subject,password_hash) values('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee','$gdap$pbkdf2-sha256$1$600000$'||repeat('a',64)||'$'||repeat('b',64));
+insert into gdap_private.permissions(subject,module,action) values('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee','radar','lihat');
+do $$ declare attempt jsonb; result jsonb; original_time numeric:=floor(extract(epoch from now()-interval '10 minutes')*1000); k text:='android_eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'; begin
+ attempt:=public.gdap_login_begin('migration-gps-fixture','android');perform public.gdap_login_finish((attempt->>'attempt')::uuid,true,repeat('8',64));
+ insert into gdap_private.gps_positions(subject,session_hash,payload) values('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',repeat('8',64),jsonb_build_object('nama','Migration GPS Fixture','role','Teknisi','lat',-7.5,'lon',112.7,'waktu',original_time,'status_sensor','AKTIF','sumber','ANDROID','kerja_aktif',true));
+ result:=public.gdap_radar_read(repeat('8',64))->k;
+ if result is null or result->>'status_sensor'<>'AKTIF' then raise exception 'Fresh location absent';end if;
+ update gdap_private.gps_positions set received_at=now()-interval '10 minutes' where subject='eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
+ result:=public.gdap_radar_read(repeat('8',64))->k;
+ if result is null or result->>'status_sensor'<>'TIDAK_DIPERBARUI' or result->'lokasi_terakhir'<>'true'::jsonb then raise exception 'Stale location absent or marked live';end if;
+ if (result->>'waktu')::numeric<>original_time or result->>'lat'<>'-7.5' or result->>'lon'<>'112.7' then raise exception 'Last location modified';end if;
+ if has_function_privilege('anon','public.gdap_radar_read(text)','execute') or has_function_privilege('authenticated','public.gdap_radar_read(text)','execute') then raise exception 'Client privilege exposed';end if;
+ perform public.gdap_android_logout(repeat('8',64));
+ if not exists(select 1 from gdap_private.gps_positions where subject='eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee') then raise exception 'Logout erased last position';end if;
+ attempt:=public.gdap_login_begin('migration-gps-fixture','android');perform public.gdap_login_finish((attempt->>'attempt')::uuid,true,repeat('9',64));
+ result:=public.gdap_radar_read(repeat('9',64))->k;
+ if result is null or result->>'status_sensor'<>'TIDAK_DIPERBARUI' then raise exception 'Revoked source session hid last fix or marked it live';end if;
+ update gdap_private.sessions set revoked_at=null,expires_at=now()-interval '1 minute' where token_hash=repeat('8',64);
+ result:=public.gdap_radar_read(repeat('9',64))->k;
+ if result is null or result->>'status_sensor'<>'TIDAK_DIPERBARUI' then raise exception 'Expired source session hid last fix or marked it live';end if;
+end $$;
+rollback;
+select 'PASS: fresh/stale identity, timestamp, coordinates, ACL and logout; fixture rolled back' as result;

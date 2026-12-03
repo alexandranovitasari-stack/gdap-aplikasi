@@ -1,0 +1,54 @@
+    <!-- HEADER HALAMAN -->
+    <div class="gdap-page-heading"><div class="gdap-page-title"><div class="gdap-page-icon"><span class="woi-user" aria-hidden="true"></span></div><div><span class="gdap-eyebrow">GDAP / RUANG KERJA</span><h2>Tim & akun pengguna</h2><p>Kelola identitas dan peran agar setiap anggota tim memiliki ruang kerja yang tepat.</p></div></div></div>
+
+    <!-- KOTAK TAMBAH AKUN -->
+    <div class="card border-0 shadow-sm mb-3">
+        <div class="card-body p-3">
+            <p class="text-primary fw-bold mb-3 small">Buat Akun Baru</p>
+            <div class="row g-2 align-items-center mb-3">
+                <div class="col-md-3">
+                    <label class="form-label small text-muted mb-1">Username (Huruf Kecil)</label>
+                    <input type="text" id="newUser" class="form-control form-control-sm" placeholder="cth: agus_tek">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small text-muted mb-1">Password</label>
+                    <input type="password" id="newPass" class="form-control form-control-sm" placeholder="***">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small text-muted mb-1">Nama Lengkap</label>
+                    <input type="text" id="newName" class="form-control form-control-sm" placeholder="cth: Agus Santoso">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small text-muted mb-1">Akses (Role)</label>
+                    <select id="newRole" onchange="akunSalesRole('new')" class="form-select form-select-sm">
+                        <option value="Teknisi">Teknisi</option>
+                        <option value="Administrator">Administrator</option>
+                        <option value="Super Admin">Super Admin</option>
+                        <option value="Admin">Admin Operasional</option>
+                    </select>
+                </div>
+            </div>
+<div class="form-check mb-3"><input type="checkbox" class="form-check-input" id="newSalesUtama"><label class="form-check-label fw-bold" for="newSalesUtama">Aktif sebagai Sales Utama</label><small class="d-block text-muted">Profil sales dibuat atau ditautkan otomatis saat disimpan. Role utama tetap berlaku. Menonaktifkan akses sales menghentikan pendaftaran baru dari QR timnya.</small></div>            <button class="btn btn-primary btn-sm w-100 fw-bold" onclick="buatAkunAdmin()"><i class="bx bx-user-plus"></i> Simpan Akun Baru</button>
+        </div>
+    </div>
+
+    <!-- TABEL DAFTAR AKUN -->
+    <div class="card border-0 shadow-sm">
+        <div class="card-body p-0 table-responsive">
+            <table class="table table-hover align-middle mb-0" style="font-size: 0.9rem;">
+                <thead class="table-light">
+                    <tr>
+                        <th class="py-3 px-3 text-muted">Username</th>
+                        <th class="py-3 text-muted">Nama Lengkap</th>
+                        <th class="py-3 text-muted">Akses (Role)</th>
+                        <th class="py-3 text-center text-muted">Aksi</th>
+                    </tr>
+                </thead>
+                <tbody id="usersTbody">
+                    <tr>
+                        <td colspan="4" class="text-center py-4 text-muted fw-bold">Memuat data akun...</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>

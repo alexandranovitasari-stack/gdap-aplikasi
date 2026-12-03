@@ -1,0 +1,158 @@
+<script>
+// ==========================================
+// 1. MESIN PEMBUAT TIKET PROYEK (ADMIN)
+// ==========================================
+function kirimFormBuatProyek() {
+    const btn = document.getElementById('btnKirimBuatProyek');
+    btn.disabled = true; btn.innerText = "⏳ Mengirim Data Proyek...";
+
+    let timTerpilih = [];
+    document.querySelectorAll('.teknisi-cb-proyek:checked').forEach(cb => timTerpilih.push(cb.value));
+    let stringTim = timTerpilih.length > 0 ? timTerpilih.join(", ") : "Bebas";
+
+    const formData = {
+        judul: document.getElementById('judulProyek').value.trim(),
+        wilayah: document.getElementById('wilayahProyek').value.trim(),
+        lokasi: document.getElementById('lokasiProyek').value.trim(),
+        area: document.getElementById('areaProyek').value,
+        jenis: document.getElementById('jenisProyek').value,
+        tim: stringTim,
+        catatan: document.getElementById('catatanTugasProyek').value,
+        wa: document.getElementById('waProyek').value,
+        koordinat: document.getElementById('koordinatProyek').value
+    };
+
+    gdapRun.withSuccessHandler(function(res) {
+        Swal.fire('Sukses!', 'Work Order Proyek berhasil diterbitkan!', 'success');
+        document.getElementById('formProyekBaru').reset();
+        btn.disabled = false; btn.innerText = "KIRIM TIKET PROYEK SEKARANG";
+        switchView('adminView'); // Pindah otomatis ke Dashboard Admin
+    }).withFailureHandler(function(err) {
+        Swal.fire('Gagal!', err.message, 'error');
+        btn.disabled = false; btn.innerText = "KIRIM TIKET PROYEK SEKARANG";
+    }).simpanWOProyek(formData);
+}
+
+// ==========================================
+// 2. MESIN PELAPORAN PROYEK (TEKNISI)
+// ==========================================
+function bukaLaporProyekSPA(woId) {
+    switchView('laporProyekView');
+    document.getElementById('formLaporProyek').reset();
+    document.getElementById('idProyekLapor').value = woId;
+    document.getElementById('namaProyekLapor').value = "Memuat data...";
+    
+    document.getElementById('dynamicMaterialContainerProyek').innerHTML = ''; addMaterialRowProyek();
+
+    Swal.fire({title: 'Menarik data...', allowOutsideClick: false, didOpen: () => {Swal.showLoading()}});
+    
+    gdapRun.withSuccessHandler(function(data) {
+        Swal.close();
+        if(data) {
+            document.getElementById('namaProyekLapor').value = data.Nama_Pelanggan || "";
+            document.getElementById('wilayahProyekLapor').value = data.Wilayah || "";
+            document.getElementById('lokasiProyekLapor').value = data.Alamat || "";
+            document.getElementById('areaProyekLapor').value = data.No_ODP || "";
+            document.getElementById('kategoriProyekLapor').value = data.Jenis_Masalah || "";
+        }
+    }).getWorkOrderById(woId);
+}
+
+function addMaterialRowProyek() { 
+    var html = '<div class="row g-2 mb-2 material-row-proyek"><div class="col-6"><input type="text" class="form-control border-warning mat-name-proyek" placeholder="Nama Barang"></div><div class="col-4"><input type="text" class="form-control border-warning mat-qty-proyek" placeholder="Jumlah"></div><div class="col-2"><button type="button" class="btn btn-danger w-100 fw-bold" onclick="this.parentElement.parentElement.remove()">X</button></div></div>'; 
+    document.getElementById('dynamicMaterialContainerProyek').insertAdjacentHTML('beforeend', html); 
+}
+
+function getGPSLocationProyek() {
+    var input = document.getElementById('lokasiAktualProyek'); input.value = "Mencari GPS...";
+    if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(pos => input.value = pos.coords.latitude.toFixed(6) + ', ' + pos.coords.longitude.toFixed(6), 
+        err => { input.value = ""; Swal.fire('Error', 'Izinkan GPS HP Anda!', 'error'); }, { enableHighAccuracy: true });
+    }
+}
+
+let mapProyekObj = null; let markerProyek = null;
+function bukaMapManualProyek() {
+    new bootstrap.Modal(document.getElementById('modalPetaManualProyek')).show();
+    setTimeout(() => {
+        if (!mapProyekObj) {
+            mapProyekObj = L.map('mapPickerProyek').setView([-7.5599, 112.7252], 16);
+            L.tileLayer('https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', { maxZoom: 20 }).addTo(mapProyekObj);
+            mapProyekObj.on('click', e => {
+                if (markerProyek) markerProyek.setLatLng(e.latlng); else markerProyek = L.marker(e.latlng).addTo(mapProyekObj);
+                document.getElementById('koordinatPilihanProyek').value = e.latlng.lat.toFixed(6) + ", " + e.latlng.lng.toFixed(6);
+            });
+        }
+        if (navigator.geolocation) {
+            navigator.geolocation.getCurrentPosition(pos => {
+                mapProyekObj.setView([pos.coords.latitude, pos.coords.longitude], 18); 
+                if (!markerProyek) markerProyek = L.marker([pos.coords.latitude, pos.coords.longitude]).addTo(mapProyekObj);
+                else markerProyek.setLatLng([pos.coords.latitude, pos.coords.longitude]);
+                document.getElementById('koordinatPilihanProyek').value = pos.coords.latitude.toFixed(6) + ", " + pos.coords.longitude.toFixed(6);
+            }, null, { enableHighAccuracy: true });
+        }
+        mapProyekObj.invalidateSize(); 
+    }, 500);
+}
+
+function simpanTitikManualProyek() {
+    var nilai = document.getElementById('koordinatPilihanProyek').value;
+    if (!nilai) return Swal.fire('Peringatan', 'Pilih titik dulu!', 'warning');
+    document.getElementById('lokasiAktualProyek').value = nilai;
+    bootstrap.Modal.getInstance(document.getElementById('modalPetaManualProyek')).hide();
+}
+
+async function kirimLaporanProyek() {
+    const btn = document.getElementById('btnKirimLaporProyek');
+    const idInput = document.getElementById('idProyekLapor').value.trim();
+    const files = document.getElementById('buktiFotoProyek').files;
+    let tim = []; document.querySelectorAll('.pelaksana-cb:checked').forEach(cb => tim.push(cb.value));
+
+    if(!idInput || tim.length === 0 || files.length === 0) return Swal.fire('Peringatan!', 'Tim Pelaksana dan Foto Bukti wajib diisi.', 'warning');
+    if(document.getElementById('lokasiAktualProyek').value.trim() === "") return Swal.fire('Peringatan!', 'Lokasi GPS Wajib diisi!', 'warning');
+
+    btn.disabled = true; btn.innerText = "⏳ Mengunggah Laporan...";
+    Swal.fire({ title: 'Memproses...', html: 'Mengunggah foto...', allowOutsideClick: false, didOpen: () => { Swal.showLoading(); } });
+
+    let materialList = ""; 
+    document.querySelectorAll('.material-row-proyek').forEach(row => { 
+        let n = row.querySelector('.mat-name-proyek').value.trim(), q = row.querySelector('.mat-qty-proyek').value.trim(); 
+        if(n) materialList += n + " (" + (q||"1") + ") | "; 
+    });
+
+    let fotoArray = [];
+    for (let i = 0; i < files.length; i++) {
+        fotoArray.push({ namaFile: files[i].name, mimeType: files[i].type, dataBase64: await toBase64Proyek(files[i]) });
+    }
+
+    const formData = {
+        idProyek: idInput, judul: document.getElementById('namaProyekLapor').value, jenis: document.getElementById('kategoriProyekLapor').value,
+        wilayah: document.getElementById('wilayahProyekLapor').value, lokasi: document.getElementById('lokasiProyekLapor').value,
+        area: document.getElementById('areaProyekLapor').value, namaTeknisi: tim.join(', '), statusAkhir: document.getElementById('statusAkhirLaporProyek').value,
+        lokasiAktual: document.getElementById('lokasiAktualProyek').value, catatan: document.getElementById('catatanHasilProyek').value, material: materialList, kumpulanFoto: fotoArray
+    };
+
+    gdapRun.withSuccessHandler(function(res) {
+        if(res === "Sukses") { Swal.fire('Selesai!', 'Laporan berhasil dikirim!', 'success'); switchView('techView'); } 
+        else { Swal.fire('Gagal!', res, 'error'); }
+        btn.disabled = false; btn.innerText = "KIRIM FILE & LAPORAN";
+    }).withFailureHandler(function(err) {
+        Swal.fire('Gagal!', err.message, 'error'); btn.disabled = false; btn.innerText = "KIRIM FILE & LAPORAN";
+    }).updateLaporanProyek(formData); 
+}
+
+function toBase64Proyek(file) {
+    return new Promise(res => {
+        const reader = new FileReader(); reader.readAsDataURL(file);
+        reader.onload = e => {
+            const img = new Image(); img.src = e.target.result;
+            img.onload = () => {
+                const cvs = document.createElement('canvas'); let w = img.width, h = img.height;
+                if (w > 800) { h = Math.round((h * 800) / w); w = 800; }
+                cvs.width = w; cvs.height = h; cvs.getContext('2d').drawImage(img, 0, 0, w, h);
+                res(cvs.toDataURL('image/jpeg', 0.6).split(',')[1]); 
+            }
+        };
+    });
+}
+</script>

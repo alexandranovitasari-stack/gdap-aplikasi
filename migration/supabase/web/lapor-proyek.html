@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html data-gdap-theme="stitch" lang="id">
+<head>
+<script src="./config.js"></script>
+<script src="./gas-transport.js"></script>
+  <base target="_top">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lapor Proyek</title>
+  
+  <!-- CSS & JS (Wajib agar Modal dan Peta Hidup) -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  
+  <style>
+    body { background-color: #f1f4f8; font-family: 'Inter', sans-serif; padding-top: 15px; }
+    .wadah-form { background-color: #ffffff; border-radius: 12px; padding: 25px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); max-width: 800px; margin: 0 auto 30px auto; border-top: 5px solid #198754; }
+    .form-label { font-weight: bold; color: #198754; }
+  </style>
+<style>.woi-eye{--wo-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M2%2012s3.5-7%2010-7%2010%207%2010%207-3.5%207-10%207S2%2012%202%2012z%20M15%2012a3%203%200%201%201-6%200%203%203%200%200%201%206%200%22%2F%3E%3C%2Fsvg%3E")}
+.woi-edit{--wo-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22m16%203%205%205-12%2012H4v-5L16%203z%20M13%206l5%205%22%2F%3E%3C%2Fsvg%3E")}
+.woi-trash{--wo-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M3%206h18%20M9%206V3h6v3%20M5%206l1%2015h12l1-15%20M10%2010v7%20M14%2010v7%22%2F%3E%3C%2Fsvg%3E")}
+.woi-calendar{--wo-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M4%205h16v16H4z%20M8%202v6%20M16%202v6%20M4%2010h16%22%2F%3E%3C%2Fsvg%3E")}
+.woi-pin{--wo-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M20%2010c0%206-8%2012-8%2012S4%2016%204%2010a8%208%200%201%201%2016%200z%20M15%2010a3%203%200%201%201-6%200%203%203%200%200%201%206%200%22%2F%3E%3C%2Fsvg%3E")}
+.woi-note{--wo-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M5%203h14v18H5z%20M8%208h8%20M8%2012h8%20M8%2016h5%22%2F%3E%3C%2Fsvg%3E")}
+.woi-check{--wo-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M20%206%209%2017l-5-5%22%2F%3E%3C%2Fsvg%3E")}
+.woi-clock{--wo-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M22%2012a10%2010%200%201%201-20%200%2010%2010%200%200%201%2020%200%20M12%206v6l4%202%22%2F%3E%3C%2Fsvg%3E")}
+.woi-alert{--wo-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22m12%203%2010%2018H2L12%203z%20M12%209v5%20M12%2017v1%22%2F%3E%3C%2Fsvg%3E")}
+.woi-plus{--wo-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M12%205v14%20M5%2012h14%22%2F%3E%3C%2Fsvg%3E")}
+.woi-user{--wo-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M16%207a4%204%200%201%201-8%200%204%204%200%200%201%208%200%20M4%2021v-2a8%208%200%200%201%2016%200v2%22%2F%3E%3C%2Fsvg%3E")}
+.woi-send{--wo-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22m22%202-7%2020-4-9-9-4L22%202z%20M11%2013%2022%202%22%2F%3E%3C%2Fsvg%3E")}
+.woi-building{--wo-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M4%2022V4h10v18%20M14%2010h6v12%20M8%208h2%20M8%2012h2%20M8%2016h2%22%2F%3E%3C%2Fsvg%3E")}
+.woi-chat{--wo-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M21%2011a9%209%200%200%201-9%209H3l2-5a9%209%200%201%201%2016-4z%20M8%2010h8%20M8%2014h5%22%2F%3E%3C%2Fsvg%3E")}
+.woi-hand{--wo-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M8%2012V5a2%202%200%200%201%204%200v6-8a2%202%200%200%201%204%200v8-6a2%202%200%200%201%204%200v10c0%204-2%207-6%207h-2c-2%200-3-1-4-3l-5-6a2%202%200%200%201%203-3l2%202z%22%2F%3E%3C%2Fsvg%3E")}
+.woi-lock{--wo-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M5%2010h14v12H5z%20M8%2010V6a4%204%200%200%201%208%200v4%22%2F%3E%3C%2Fsvg%3E")}
+.woi-map{--wo-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22m3%205%206-2%206%202%206-2v16l-6%202-6-2-6%202V5z%20M9%203v16%20M15%205v16%22%2F%3E%3C%2Fsvg%3E")}
+.woi-camera{--wo-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M3%206h4l2-3h6l2%203h4v15H3z%20M16%2013a4%204%200%201%201-8%200%204%204%200%200%201%208%200%22%2F%3E%3C%2Fsvg%3E")}
+.woi-image{--wo-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M3%203h18v18H3z%20m0%2014%205-5%204%204%204-6%205%207%20M9%207h.01%22%2F%3E%3C%2Fsvg%3E")}
+.woi-close{--wo-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22m6%206%2012%2012%20M6%2018%2018%206%22%2F%3E%3C%2Fsvg%3E")}
+.woi-search{--wo-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M20%2020l-5-5%20M17%2010a7%207%200%201%201-14%200%207%207%200%200%201%2014%200%22%2F%3E%3C%2Fsvg%3E")}
+.woi-route{--wo-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M5%203v12a4%204%200%200%200%204%204h10%20M15%2015l4%204-4%204%20M2%203h6%22%2F%3E%3C%2Fsvg%3E")}
+.woi-signal{--wo-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M4%2020v-4%20M9%2020v-8%20M14%2020V8%20M19%2020V4%22%2F%3E%3C%2Fsvg%3E")}
+.woi-plug{--wo-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M8%202v6%20M16%202v6%20M5%208h14%20M7%208v5a5%205%200%200%200%2010%200V8%20M12%2018v4%22%2F%3E%3C%2Fsvg%3E")}
+.woi-tool{--wo-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22m14%207%203%203%204-4a7%207%200%200%201-9%209l-7%207-3-3%207-7a7%207%200%200%201%209-9l-4%204z%22%2F%3E%3C%2Fsvg%3E")}
+.woi-history{--wo-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M3%2011a9%209%200%201%201%202%207%20M3%204v7h7%20M12%207v5l3%202%22%2F%3E%3C%2Fsvg%3E")}
+.woi-back{--wo-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22m12%204-8%208%208%208%20M4%2012h17%22%2F%3E%3C%2Fsvg%3E")}
+.woi-info{--wo-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M22%2012a10%2010%200%201%201-20%200%2010%2010%200%200%201%2020%200%20M12%2011v6%20M12%207h.01%22%2F%3E%3C%2Fsvg%3E")}
+.woi-expand{--wo-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M8%203H3v5%20M16%203h5v5%20M3%2016v5h5%20M21%2016v5h-5%22%2F%3E%3C%2Fsvg%3E")}
+.woi-hide{--wo-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22m3%203%2018%2018%20M10%205h2c6%200%2010%207%2010%207s-1%203-4%205%20M6%206c-3%202-4%206-4%206s4%207%2010%207h3%22%2F%3E%3C%2Fsvg%3E")}
+.woi-globe{--wo-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M22%2012a10%2010%200%201%201-20%200%2010%2010%200%200%201%2020%200%20M2%2012h20%20M12%202c5%205%205%2015%200%2020-5-5-5-15%200-20%22%2F%3E%3C%2Fsvg%3E")}
+.woi-mountain{--wo-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22m2%2021%207-16%205%2010%203-6%205%2012H2z%22%2F%3E%3C%2Fsvg%3E")}
+.woi-coffee{--wo-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M4%203h12v12a6%206%200%200%201-12%200V3z%20M16%205h2a3%203%200%200%201%200%206h-2%20M2%2022h18%22%2F%3E%3C%2Fsvg%3E")}
+[class^="woi-"]{display:inline-block;width:1.15em;height:1.15em;vertical-align:-.18em;background:currentColor;-webkit-mask:var(--wo-icon) center/contain no-repeat;mask:var(--wo-icon) center/contain no-repeat;flex-shrink:0}
+body{margin:0;background:#f3f6fb;color:#17243b;font-family:Inter,system-ui,sans-serif;font-size:14px;line-height:1.6;padding:32px 0}.container{max-width:1000px}.wadah-form{max-width:none;border:1px solid #dce4ef!important;border-radius:16px;padding:28px;box-shadow:0 8px 32px #17243b08!important}.wadah-form>.card-header{background:#fff!important;color:#17243b!important;text-align:left!important;border:0;border-bottom:1px solid #e2e8f0;border-radius:0!important;padding:0 0 22px!important;margin-bottom:24px!important}.card-header h5{font-size:22px;letter-spacing:-.4px}.form-label{color:#334155;font-size:13px;font-weight:600;margin-bottom:7px}.form-control,.form-select{border:1px solid #dce4ef!important;border-radius:9px;padding:11px 12px;min-height:46px;background:#f8fafc;font-size:14px;color:#17243b}.form-control:focus,.form-select:focus{border-color:#2563eb!important;box-shadow:0 0 0 3px #2563eb18}.form-check-input{border-color:#94a3b8!important}.form-check-input:checked{background-color:#2563eb}.form-check{padding-top:7px;padding-bottom:7px}.form-check-label{font-size:13px}.btn{border-radius:9px;padding:11px 16px;font-size:13px;font-weight:600;box-shadow:none!important}.btn-success{background:#12805c;border-color:#12805c}.btn-primary{background:#2563eb;border-color:#2563eb}#formLaporProyek{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:24px}#formLaporProyek>.alert,#formLaporProyek>.mb-3:nth-of-type(n+7),#formLaporProyek>.mb-4,#btnKirim{grid-column:1/-1}#formLaporProyek>.alert{background:#edf4ff!important;border:1px solid #dce8ff!important;color:#385778!important;padding:12px!important;text-align:left!important;border-radius:9px}#formLaporProyek .border-success,#formLaporProyek .border-warning{border-color:#dce4ef!important}#formLaporProyek .border.rounded{background:#f8fafc!important;border-radius:10px!important;padding:18px!important}.text-warning{color:#805b08!important}#btnKirim{margin-top:8px;min-height:50px}#dynamicMaterialContainer .btn-danger{background:#fff;border-color:#e5c8cd;color:#bb3548}#formLaporProyek>.mb-3:nth-of-type(1){grid-column:1/-1}#idProyek{font-family:ui-monospace,monospace;text-align:left!important}.modal-content{border-radius:14px;overflow:hidden}*:focus-visible{outline:3px solid #93b9ff;outline-offset:3px}@media(max-width:640px){body{padding:16px 0}.container{padding:0 16px}.wadah-form{padding:20px}#formLaporProyek{display:block}.card-header h5{font-size:19px}.form-control,.form-select{font-size:16px}.row .col-4{width:50%}.material-row .col-6{width:50%}.material-row .col-4{width:30%}.material-row .col-2{width:20%}}
+</style>
+<script>
+var gdapRun=(function(){function runner(ok,fail){return new Proxy({}, {get:function(_,name){
+ if(name==='withSuccessHandler')return function(fn){return runner(fn,fail);};
+ if(name==='withFailureHandler')return function(fn){return runner(ok,fn);};
+ return function(){var args=Array.prototype.slice.call(arguments);var r=google.script.run.withSuccessHandler(ok||function(){}).withFailureHandler(fail||function(e){if(window.Swal)Swal.fire('Gagal',e.message,'error');});
+ if(['prosesLogin','loginWebAndroid','masukWebDariAndroid'].indexOf(name)>=0)return r[name].apply(r,args);
+ return r.panggilDenganAkses(localStorage.getItem('gdap_web_token')||'',name,args);};
+ }});}return runner();})();
+var aksesSaya={}, sesiAksesSiap=false;
+var aksesRute={"dashboardView":"dashboard","techView":"tugas","radarView":"radar","odcView":"jaringan","adminView":"tiket","buatTiketView":"tiket","buatProyekView":"proyek","pelangganView":"pelanggan","absensiView":"absensi","lemburView":"lembur","komandoView":"komando","userView":"akun","settingsView":"pengaturan"};
+function bolehMenu(view){var m=aksesRute[view];var p=aksesSaya[m];return sesiAksesSiap&&!!(p&&p.lihat)&&(view!=='settingsView'||userLogin.role==='Administrator')&&(view!=='buatTiketView'||p.tambah)&&(view!=='buatProyekView'||p.tambah);}
+function terapkanMenuAkses(){document.querySelectorAll('[onclick]').forEach(function(el){var hit=(el.getAttribute('onclick')||'').match(/navigasiAman\('([^']+)'/);if(hit){var allowed=bolehMenu(hit[1]);el.classList.toggle('d-none',!allowed);el.hidden=!allowed;}});}
+function perbaruiSesiAkses(done){google.script.run.withSuccessHandler(function(res){userLogin.nama=res.nama;userLogin.role=res.role;userLogin.username=res.username;aksesSaya=res.permissions;sesiAksesSiap=true;localStorage.setItem('gdap_nama',res.nama);localStorage.setItem('gdap_role',res.role);terapkanMenuAkses();if(done)done();}).withFailureHandler(function(e){localStorage.removeItem('gdap_web_token');localStorage.removeItem('gdap_nama');localStorage.removeItem('gdap_role');sesiAksesSiap=false;var app=document.getElementById('mainApp');if(app)app.style.display='none';var login=document.getElementById('loginScreen');if(login)login.style.display='flex';if(window.Swal)Swal.fire('Login kembali',e.message,'info');}).getSesiAkses(localStorage.getItem('gdap_web_token')||'');}
+</script>
+<style id="gdap-report-premium">:root{--report-ink:#202b45;--report-muted:#63718b}body{background:radial-gradient(ellipse at 90% 0,#e5e1f570,transparent 50%),#f3f4fa;color:var(--report-ink)}.wadah-form{border-radius:23px!important;box-shadow:0 12px 44px #2939630a!important;border-top:3px solid #c02687!important;padding:30px}.wadah-form>.card-header:before{content:'GDAP / PEKERJAAN LAPANGAN';display:block;font-size:9px;letter-spacing:1.8px;color:#63718b;margin-bottom:10px;font-weight:700}.card-header h5{font-size:24px;letter-spacing:-.7px}.form-control,.form-select{border-radius:11px;background:#f7f8fc;border-color:#e3e7f1!important}.form-control:focus,.form-select:focus{border-color:#8b93e4!important;box-shadow:0 0 0 4px #505bd714}.btn{border-radius:11px;min-height:44px}.btn-primary{background:#505bd7;border-color:#505bd7}.form-label{color:#202b45;font-size:12px;font-weight:600}.modal-content{border-radius:21px}.form-control[type=file]::file-selector-button{border:0;background:#eef0ff;color:#505bd7;border-radius:7px;padding:7px 10px}@media(max-width:640px){.wadah-form{padding:21px}.card-header h5{font-size:21px}}</style><link rel="stylesheet" href="./application-theme.css">
+</head>
+<body class="gdap-public"><script src="./public-theme.js"></script>
+  <div class="container mb-5">
+    
+    <button class="btn btn-outline-secondary mb-3 w-100 fw-bold shadow-sm" onclick="window.open('./index.html', '_top')">
+      <span class=woi-back aria-hidden=true></span> Kembali ke Daftar Tugas
+    </button>
+
+    <div class="wadah-form card shadow border-success">
+      <div class="card-header bg-success text-white text-center p-3 mb-3" style="border-radius: 8px 8px 0 0;">
+        <h5 class="mb-0 fw-bold"><span class=woi-camera aria-hidden=true></span> Laporan Penyelesaian Proyek</h5>
+      </div>
+      
+      <form id="formLaporProyek">
+        <div class="mb-3">
+          <label class="form-label">ID Proyek</label>
+          <input type="text" class="form-control bg-light fw-bold text-center text-primary" id="idProyek" readonly required placeholder="Memuat ID proyek…">
+        </div>
+
+        <div class="alert alert-info p-2 small mb-3 border-info text-dark text-center">
+          <i><span class=woi-info aria-hidden=true></span> Identitas dan tim mengikuti penugasan tersimpan. Laporkan hasil, material dan lokasi aktual di bawah.</i>
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label">Nama Proyek / Target</label>
+          <input type="text" class="form-control border-success" id="namaProyek">
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Kategori Proyek</label>
+          <input type="text" class="form-control border-success" id="kategoriProyek">
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Wilayah</label>
+          <input type="text" class="form-control border-success" id="wilayahProyek">
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Lokasi / Jalur</label>
+          <input type="text" class="form-control border-success" id="lokasiProyek">
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Area / Target</label>
+          <textarea class="form-control border-success" id="areaProyek" rows="2"></textarea>
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label">Tim Pelaksana (*Wajib)</label>
+          <div class="border border-success rounded p-2 bg-light">
+             <div id="projectAssignedTeam" aria-live="polite"></div>
+          </div>
+        </div>
+        
+        <div class="mb-3">
+          <label class="form-label">Status Akhir Pekerjaan (*Wajib)</label>
+          <select class="form-select border-success" id="statusAkhir" required>
+            <option value="Selesai">Selesai</option>
+            <option value="Pending">Pending (Tertunda)</option>
+          </select>
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label">Lokasi Aktual (GPS) (*Wajib)</label>
+          <div class="input-group">
+            <button class="btn btn-success fw-bold px-2" type="button" onclick="getGPSLocation()" title="Lacak Otomatis"><span class=woi-pin aria-hidden=true></span> Auto</button>
+            <button class="btn btn-primary fw-bold px-2" type="button" onclick="bukaMapManual()" title="Pilih dari Peta"><span class=woi-map aria-hidden=true></span> Map</button>
+            <input type="text" class="form-control border-success" id="lokasiAktual" placeholder="-7.xxxx, 112.xxxx" required>
+          </div>
+        </div>
+        
+        <div class="mb-3">
+          <label class="form-label">Catatan Hasil Pekerjaan</label>
+          <textarea class="form-control" id="catatanHasil" rows="3" placeholder="Jelaskan apa saja yang sudah diselesaikan..."></textarea>
+        </div>
+
+        <div class="mb-3 border border-warning rounded p-3" style="background-color: #fffdf5;">
+          <label class="form-label text-warning d-block mb-2"><span class=woi-tool aria-hidden=true></span> Material yang Digunakan</label>
+          <div id="dynamicMaterialContainer"></div>
+          <button type="button" class="btn btn-sm btn-outline-warning fw-bold w-100 mt-2" onclick="addMaterialRow()">+ Tambah Material</button>
+        </div>
+        
+        <div class="mb-4 p-3 border rounded bg-light">
+          <label class="form-label text-dark mb-1"><span class=woi-camera aria-hidden=true></span> Upload Bukti Foto (Min 1, Max 10)</label>
+          <input type="file" class="form-control border-success" id="buktiFoto" accept="image/*" multiple required>
+        </div>
+
+        <button type="button" class="btn btn-success w-100 fw-bold py-3 shadow-sm" onclick="kirimLaporan()" id="btnKirim">
+          Kirim file & laporan
+        </button>
+        
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL PETA MANUAL -->
+  <div class="modal fade" id="modalPetaManual" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-lg modal-fullscreen-md-down">
+      <div class="modal-content border-primary h-100">
+        <div class="modal-header bg-primary text-white">
+          <h5 class="modal-title fw-bold"><span class=woi-map aria-hidden=true></span> Tentukan Titik Lokasi</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body p-0 d-flex flex-column">
+          <div id="mapPicker" style="height: 65vh; min-height: 400px; width: 100%;"></div>
+          <div class="p-3 bg-light text-center">
+            <input type="text" id="koordinatPilihan" class="form-control text-center fw-bold text-primary mb-3" readonly placeholder="Belum ada titik dipilih">
+            <button class="btn btn-primary w-100 fw-bold shadow-sm py-2" onclick="simpanTitikManual()"><span class=woi-check aria-hidden=true></span> GUNAKAN KOORDINAT INI</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- KUMPULAN MESIN JAVASCRIPT -->
+  <script src="./photo-refresh.js"></script>
+<script src="./report-validation.js"></script>
+<script src="./report-photo-drafts.js?v=2b792d32cd0b5be7"></script>
+<script src="./project-report.js?v=8fcad8102b517a16"></script>
+</body>
+</html>

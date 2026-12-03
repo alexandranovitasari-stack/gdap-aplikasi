@@ -1,0 +1,18 @@
+ // Bind a registration request ID to its original body, including photo bytes.
+ var sourcePsbSaveRequest_=simpanPendaftaranPSB_;
+ function psbRequestFingerprint_(data){
+  var fields=['nama','whatsapp','alamat','area','jenis','paket','salesId','email','patokan','gps','jadwal','odp','catatan','tempat','pic','jabatan','billing','sla','fotoKTP','fotoRumah'];
+  return createHash('sha256').update(JSON.stringify(fields.map(function(key){return [key,data[key]==null?'':String(data[key])];}))).digest('hex');
+ }
+ simpanPendaftaranPSB_=function(data,user,publicToken){
+  data=data||{};if(data.id)return sourcePsbSaveRequest_(data,user,publicToken);
+  var request=psbText_(data.requestId,100),fingerprint=psbRequestFingerprint_(data),sheet=psbSheet_(),columns=psbSchema_(sheet,false),rows=sheet.getDataRange().getDisplayValues(),requestColumn=columns.headers.indexOf('Request ID'),fingerprintColumn=columns.headers.indexOf('Fingerprint Permintaan');
+  if(request)for(var i=1;i<rows.length;i++)if(String(rows[i][requestColumn])===request){
+   var record=psbRecord_(rows[i],columns,i+1);if(publicToken){var grant=psbPublicGrant_(publicToken);if(grant.sales.id!==data.salesId||record.salesId!==data.salesId)throw Error('Permintaan tidak sesuai sales.');}else psbAssertRecord_(record,user);
+   if(fingerprintColumn<0||rows[i][fingerprintColumn]!==fingerprint)throw Object.assign(Error('ID pengiriman sudah tersimpan dengan isi berbeda. Periksa daftar PSB sebelum mengirim atau mengubah pendaftaran.'),{code:'CONFLICT'});
+   return {id:record.id,message:'Pendaftaran sudah tersimpan.'};
+  }
+  var result=sourcePsbSaveRequest_(data,user,publicToken),found=psbFind_(result.id),col=found.c.headers.indexOf('Fingerprint Permintaan');
+  if(col<0){col=found.c.headers.length;found.sheet.getRange(1,col+1).setValue('Fingerprint Permintaan');}
+  found.sheet.getRange(found.number,col+1).setValue(fingerprint);return result;
+ };

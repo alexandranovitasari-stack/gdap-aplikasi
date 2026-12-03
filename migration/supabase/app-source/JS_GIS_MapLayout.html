@@ -1,0 +1,99 @@
+<script>
+// Layout only. All existing markers, cable geometry, edit handlers and permissions remain in place.
+(function expandGisWorkspace(){
+ var workspace=document.getElementById('gisWorkspace'),view=document.getElementById('odcView');
+ if(!workspace||document.getElementById('ocInspectorToggle'))return;
+ var layoutScope=gisResourceScope();
+ layoutScope.listen(window,'pagehide',function(e){if(!e.persisted)layoutScope.dispose();});
+ var column=workspace.querySelector('.gis-map-column'),toolbar=workspace.querySelector('.gis-map-toolbar'),bar=document.getElementById('nvBar'),detail=document.getElementById('nvDetail');
+ var options=document.createElement('section');options.id='ocMapOptions';options.setAttribute('aria-label','Alat dan layer peta');
+ bar.after(options);
+ var actions=toolbar.querySelector('.gis-map-actions'),picker=document.getElementById('nvAreaPicker'),command=document.getElementById('ocCommand'),toolsButton=document.getElementById('ocMobileTools');
+ toolbar.appendChild(command);toolbar.appendChild(picker);toolbar.appendChild(toolsButton);
+ toolsButton.textContent='Alat & layer';toolsButton.setAttribute('aria-controls','ocMapOptions');
+ options.appendChild(actions);options.appendChild(document.getElementById('ocLayers'));options.appendChild(document.getElementById('ocMapTools'));options.appendChild(document.getElementById('ocMetrics'));
+ var areaAdd=Array.from(bar.querySelectorAll('button')).find(function(b){return b.textContent.trim()==='+ Area';});if(areaAdd)options.appendChild(areaAdd);
+ toolbar.appendChild(document.getElementById('gisFullscreenToggle'));toolbar.appendChild(document.getElementById('nvUndo'));toolbar.appendChild(document.getElementById('nvCancel'));
+ var inspectorToggle=gisSimpleButton(toolbar,'Detail aset',function(){setInspector(workspace.classList.contains('oc-inspector-collapsed'));},'btn btn-sm btn-outline-info');inspectorToggle.id='ocInspectorToggle';inspectorToggle.setAttribute('aria-controls','ocGisInspector');
+ workspace.classList.remove('oc-tools-open');toolsButton.setAttribute('aria-expanded','false');
+ var lastSize='';function invalidate(){if(typeof petaGIS==='undefined'||!petaGIS)return;var map=document.getElementById('mapGIS'),size=map.clientWidth+'x'+map.clientHeight;if(size===lastSize)return;lastSize=size;petaGIS.invalidateSize({pan:false});}
+ function setInspector(open){inspectorToggle.disabled=detail.hidden;workspace.classList.toggle('oc-inspector-collapsed',!open);inspectorToggle.setAttribute('aria-expanded',String(open));layoutScope.frame('invalidate',invalidate);}
+ setInspector(!detail.hidden);
+ var pick=nvPickNode;nvPickNode=function(n){var result=pick.apply(this,arguments);if(nv.mode==='select'&&!nv.busy&&!nv.loading&&!detail.hidden)setInspector(true);return result;};
+ layoutScope.observe(new MutationObserver(function(){if(detail.hidden)setInspector(false);}),detail,{attributes:true,attributeFilter:['hidden']});
+ var lastHeight='';
+ var wasActive=false;
+ function measure(){var active=view.classList.contains('active-view');if(document.body.classList.contains('oc-gis-map-active')!==active)document.body.classList.toggle('oc-gis-map-active',active);var area=view.closest('.content-area');if(active&&!wasActive&&area)area.scrollTop=0;wasActive=active;if(!active)return;if(workspace.classList.contains('gis-fullscreen')){invalidate();return;}
+  var bounds=area?area.getBoundingClientRect():null,style=area?getComputedStyle(area):null,top=bounds?bounds.top+(parseFloat(style.paddingTop)||0):workspace.getBoundingClientRect().top,bottom=document.documentElement.clientHeight-8,footer=document.querySelector('.bottom-nav');if(bounds)bottom=Math.min(bottom,bounds.bottom-(parseFloat(style.paddingBottom)||0));if(footer&&getComputedStyle(footer).display!=='none'){var rect=footer.getBoundingClientRect();if(rect.height>0&&rect.top>top)bottom=Math.min(bottom,rect.top-8);}var shellStyle=getComputedStyle(workspace),borders=(parseFloat(shellStyle.borderTopWidth)||0)+(parseFloat(shellStyle.borderBottomWidth)||0),height=Math.max(320,Math.floor(bottom-top-borders-2));
+  var value=height+'px';if(value!==lastHeight){lastHeight=value;workspace.style.setProperty('--oc-map-height',value);}invalidate();
+ }
+ function schedule(){layoutScope.frame('measure',measure);}
+ layoutScope.observe(new MutationObserver(schedule),view,{attributes:true,attributeFilter:['class']});
+ layoutScope.observe(new MutationObserver(schedule),workspace,{attributes:true,attributeFilter:['class']});
+ var cancel=document.getElementById('nvCancel');function editing(){workspace.classList.toggle('oc-editing',!cancel.hidden);schedule();}
+ layoutScope.observe(new MutationObserver(editing),cancel,{attributes:true,attributeFilter:['hidden']});
+ if(typeof ResizeObserver!=='undefined')layoutScope.observe(new ResizeObserver(schedule),column);
+ layoutScope.listen(window,'resize',schedule);layoutScope.listen(window,'orientationchange',schedule);layoutScope.listen(window,'gis:load-end',schedule);
+ editing();schedule();
+})();
+</script>
+
+<style id="oc-unified-layers-style">
+#gisWorkspace#gisWorkspace #gisFilters,#gisWorkspace#gisWorkspace #gisFilterToggle,#gisWorkspace#gisWorkspace .leaflet-control-layers{display:none!important}
+#ocMapOptions .oc-layer-extras{margin:8px 0;border:1px solid #304b64;border-radius:9px;padding:0 12px;color:#c6dcee}
+#ocMapOptions .oc-layer-extras>summary{padding:11px 0;font-size:12px;font-weight:600;cursor:pointer;min-height:42px}
+#ocMapOptions .oc-extra-grid{display:grid;grid-template-columns:repeat(3,minmax(180px,1fr));gap:6px 14px;padding-bottom:10px}
+#ocMapOptions .oc-extra-grid .gis-asset-filter{min-height:44px;margin:0;padding:9px 10px 9px 45px;border:1px solid #2f4860;border-radius:7px;background:#16283d}
+#ocMapOptions .oc-extra-grid .form-check-label{display:flex;align-items:center;gap:8px;font-size:12px;color:#d7e8f8;cursor:pointer;min-height:24px}
+#ocMapOptions .oc-extra-grid .gis-asset-count{margin-left:auto;background:#263e57;color:#a7d4ed;padding:1px 6px;border-radius:4px;font-size:11px}
+#ocMapOptions .oc-layer-bulk{display:flex;gap:7px;flex-wrap:wrap;padding:4px 0 8px}
+#ocMapOptions .oc-layer-bulk button{border:1px solid #36536c;border-radius:7px;min-height:36px;padding:6px 10px;color:#bbd8ec;background:#1a3046;font-size:11px}
+@media(max-width:1000px){#ocMapOptions .oc-extra-grid{grid-template-columns:repeat(2,minmax(170px,1fr))}}
+@media(max-width:767px){#ocMapOptions .oc-extra-grid{grid-template-columns:1fr}#ocMapOptions .oc-layer-extras{padding:0 9px}}
+</style>
+<script>
+// Reuse the original filter inputs and handlers; only one visible layer workspace.
+(function unifyGisLayers(){
+ var workspace=document.getElementById('gisWorkspace'),options=document.getElementById('ocMapOptions');if(!workspace||!options||document.getElementById('ocExtraLayers'))return;
+ if(typeof siapkanFilterAsetGIS==='function')siapkanFilterAsetGIS();
+ var extras=document.createElement('details');extras.id='ocExtraLayers';extras.className='oc-layer-extras';
+ var title=document.createElement('summary');title.textContent='Layer lainnya';extras.appendChild(title);
+ var grid=document.createElement('div');grid.className='oc-extra-grid';extras.appendChild(grid);
+ var primary=['filterDc','filterOlt','filterOdc','filterOdp','filterClosure','filterOnt','filterCpe'];
+ (typeof gisAssetTypes!=='undefined'?gisAssetTypes:[]).forEach(function(type){if(primary.indexOf(type.filter)>=0)return;var input=document.getElementById(type.filter),row=input&&input.closest('.gis-asset-filter');if(row)grid.appendChild(row);});
+ document.getElementById('ocLayers').after(extras);
+ var bulk=document.createElement('div');bulk.className='oc-layer-bulk';bulk.setAttribute('aria-label','Pengaturan semua layer');
+ function button(text,on){var b=document.createElement('button');b.type='button';b.textContent=text;b.addEventListener('click',function(){pilihSemuaAsetGIS(on);});bulk.appendChild(b);}
+ button('Tampilkan semua layer',true);button('Sembunyikan semua layer',false);extras.after(bulk);
+ var panel=document.getElementById('gisFilters');if(panel){panel.hidden=true;panel.setAttribute('aria-hidden','true');}
+ var oldSet=gisSetFilters;gisSetFilters=function(){return oldSet.call(this,false);};gisSetFilters(false);
+ var legacy=document.getElementById('gisFilterToggle');if(legacy)legacy.hidden=true;
+ toggleFilterGIS=function(){workspace.classList.add('oc-tools-open');extras.open=true;var toggle=document.getElementById('ocMobileTools');if(toggle)toggle.setAttribute('aria-expanded','true');if(typeof gisResizeMap==='function')gisResizeMap();};
+})();
+</script>
+
+<style id="oc-layer-card-alignment">
+#gisWorkspace #ocMapOptions .oc-extra-grid{gap:8px 12px;grid-template-columns:repeat(3,minmax(0,1fr))}
+#gisWorkspace #ocMapOptions .oc-extra-grid>.gis-asset-filter{display:grid;grid-template-columns:minmax(0,1fr) 36px;align-items:center;gap:12px;min-height:50px;padding:10px 12px;margin:0;position:relative;box-sizing:border-box}
+#gisWorkspace #ocMapOptions .oc-extra-grid>.gis-asset-filter>.form-check-input{grid-column:2;grid-row:1;position:static!important;float:none!important;margin:0!important;transform:none!important;width:36px!important;height:20px!important;justify-self:end;align-self:center;cursor:pointer}
+#gisWorkspace #ocMapOptions .oc-extra-grid>.gis-asset-filter>.form-check-label{grid-column:1;grid-row:1;display:grid;grid-template-columns:18px minmax(0,1fr) auto;gap:9px;align-items:center;min-width:0;min-height:28px;margin:0;line-height:1.5;font-size:12px}
+#gisWorkspace #ocMapOptions .oc-extra-grid .form-check-label>span:nth-child(2){min-width:0;overflow-wrap:anywhere}
+#gisWorkspace #ocMapOptions .oc-extra-grid .form-check-label>span:first-child{display:flex;align-items:center;justify-content:center;width:18px}
+#gisWorkspace #ocMapOptions .oc-extra-grid .gis-asset-count{margin:0;min-width:24px;padding:2px 6px;text-align:center;box-sizing:border-box;justify-self:end;line-height:1.4}
+#gisWorkspace #ocMapOptions .oc-extra-grid>.gis-asset-filter:has(input:checked){background:#12374a;border-color:#247f98}
+#gisWorkspace #ocMapOptions .oc-extra-grid>.gis-asset-filter:focus-within{outline:2px solid #66d8ef;outline-offset:1px}
+@media(max-width:1000px){#gisWorkspace #ocMapOptions .oc-extra-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:767px){#gisWorkspace #ocMapOptions .oc-extra-grid{grid-template-columns:1fr}#gisWorkspace #ocMapOptions .oc-extra-grid>.gis-asset-filter{min-height:52px}}
+</style>
+
+<style id="oc-sidebar-readable-style">
+#ocModuleNav{gap:5px;padding:6px 12px 16px;box-sizing:border-box}
+#ocModuleNav button{display:grid!important;grid-template-columns:24px minmax(0,1fr);align-items:center;column-gap:12px;width:100%;height:60px;min-height:60px;padding:10px 13px;text-align:left!important;box-sizing:border-box;border-radius:10px}
+#ocModuleNav button>.six-nav-icon{display:flex;align-items:center;justify-content:center;width:24px;min-width:0;height:24px;padding:0;margin:0;color:#8baac4}
+#ocModuleNav button>.six-nav-icon svg{display:block;width:21px;height:21px;flex:none}
+#ocModuleNav button>span:last-child{display:block;min-width:0;width:auto;padding:0;margin:0;text-align:left!important;justify-self:stretch;font-size:13px;font-weight:500;line-height:1.4;letter-spacing:0;white-space:normal;overflow-wrap:normal;word-break:normal}
+#ocModuleNav button[aria-current=page]>.six-nav-icon{color:#4ed7ef}
+#ocModuleNav button[aria-current=page]>span:last-child{font-weight:600;color:#b4edff}
+#ocModuleNav button:focus-visible{outline:2px solid #67d8f1;outline-offset:2px}
+</style>
+

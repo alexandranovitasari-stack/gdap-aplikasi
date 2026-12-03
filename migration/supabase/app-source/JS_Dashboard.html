@@ -1,0 +1,104 @@
+<script>
+var dashboardLoading=false,dashboardTrendChart=null,dashboardChartRequest=0;
+function escapeUI(v){return String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function loadDataDashboard(){
+ if(dashboardLoading||!userLogin||!userLogin.nama)return;
+ var welcome=document.getElementById('gdapWelcomeName'),date=document.getElementById('gdapWelcomeDate');
+ if(welcome){var hour=Number(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Jakarta',hour:'2-digit',hourCycle:'h23'}).format(new Date()));welcome.textContent=(hour<11?'Selamat pagi':hour<15?'Selamat siang':hour<18?'Selamat sore':'Selamat malam')+', '+userLogin.nama+'.';}
+ if(date)date.textContent=new Intl.DateTimeFormat('id-ID',{timeZone:'Asia/Jakarta',weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(new Date())+' · GDAP';
+ dashboardLoading=true;const btn=document.getElementById('dashboardRefresh');if(btn)btn.disabled=true;
+ const error=document.getElementById('dashboardError');error.hidden=true;
+ document.getElementById('dashboardStatus').textContent='Memperbarui data operasional…';
+ gdapRun.withSuccessHandler(function(d){
+  dashboardLoading=false;window.dashboardSlaHours=d.slaJam;if(btn)btn.disabled=false;
+  const map={'val-wo-baru':'woBaru','val-wo-proses':'woProses','val-wo-pending':'woPending','val-wo-selesai':'woSelesai','val-lembur-pending':'lemburPending','val-wo-sla':'woSla','val-proyek-aktif':'proyekAktif','val-pelanggan':'pelangganTotal'};
+  Object.keys(map).forEach(id=>{document.getElementById(id).textContent=d[map[id]]==null?'—':Number(d[map[id]]).toLocaleString('id-ID');});
+  document.getElementById('val-absen-hadir').textContent=(d.karyawanHadir==null?'—':d.karyawanHadir)+' / '+(d.karyawanTotal==null?'—':d.karyawanTotal);
+  var teamButton=document.getElementById('btnKehadiranTim');if(teamButton){teamButton.disabled=!bolehLihatKehadiranTim();teamButton.title=teamButton.disabled?'Memerlukan izin melihat Jadwal & Aturan Absensi':'';}
+  document.getElementById('dashSlaLabel').textContent='Tiket ritel melewati '+d.slaJam+' jam';
+  document.getElementById('dashAsset').textContent=(d.odcTotal==null?'—':d.odcTotal)+' ODC · '+(d.odpTotal==null?'—':d.odpTotal)+' ODP';
+  document.getElementById('dashCable').textContent=d.kabelMeter==null?'Data panjang kabel belum tersedia':Math.round(d.kabelMeter).toLocaleString('id-ID')+' meter kabel tercatat';
+  document.getElementById('dashEmergency').textContent=d.woDarurat+' tiket darurat';
+  document.getElementById('dashActive').textContent=d.woAktif+' tiket aktif';
+  const badge=document.getElementById('badgeTiketAktif');if(badge){badge.textContent=d.woAktif;badge.hidden=!d.woAktif;}
+  document.getElementById('dashboardRecent').innerHTML=d.recent.length?d.recent.map(t=>'<tr><td><strong>'+escapeUI(t.id)+'</strong><br><small class="text-muted">'+(t.proyek?'Proyek':'Ritel')+'</small></td><td>'+escapeUI(t.nama)+'</td><td><span class="badge '+(/PENDING|DARURAT/.test(t.status)?'bg-danger':'bg-primary')+'">'+escapeUI(t.status)+'</span></td><td>'+escapeUI(t.teknisi)+'</td></tr>').join(''):'<tr><td colspan="4" class="text-center text-muted py-4">Tidak ada tiket aktif.</td></tr>';
+  document.getElementById('dashboardStatus').textContent='Diperbarui '+new Date(d.updatedAt).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'})+' WIB'+(d.performance?' · server '+d.performance.serverMs.toLocaleString('id-ID')+' ms':'');
+  if(d.warnings&&d.warnings.length){error.textContent=d.warnings.join(' ');error.hidden=false;}
+  var chartRequest=++dashboardChartRequest,chartOwner=localStorage.getItem('gdap_web_token')||'';
+  gdapLoadLibrary('chart').then(function(){if(chartRequest!==dashboardChartRequest||chartOwner!==(localStorage.getItem('gdap_web_token')||''))return;
+   if(dashboardTrendChart)dashboardTrendChart.destroy();
+   const muted=getComputedStyle(document.body).getPropertyValue('--text-muted').trim();
+   dashboardTrendChart=new Chart(document.getElementById('dashboardTrend'),{type:'bar',data:{labels:d.trend.map(t=>t.date.slice(8)+'/'+t.date.slice(5,7)),datasets:[{label:'Tiket dibuat',data:d.trend.map(t=>t.created),backgroundColor:'#48c6dc',borderRadius:7},{label:'Tiket selesai',data:d.trend.map(t=>t.completed),backgroundColor:'#e66cae',borderRadius:7}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:muted,usePointStyle:true,boxWidth:8}}},scales:{x:{ticks:{color:muted},grid:{display:false}},y:{beginAtZero:true,ticks:{precision:0,color:muted},grid:{color:'#94a3b81f'}}}}});
+  }).catch(function(){if(chartRequest!==dashboardChartRequest||chartOwner!==(localStorage.getItem('gdap_web_token')||''))return;error.textContent='Grafik belum termuat. Periksa koneksi lalu tekan Muat ulang.';error.hidden=false;});
+ }).withFailureHandler(function(err){dashboardLoading=false;if(btn)btn.disabled=false;error.textContent='Data dashboard gagal dimuat: '+err.message+'. Tekan Muat ulang untuk mencoba kembali.';error.hidden=false;document.getElementById('dashboardStatus').textContent='Pembaruan gagal. Angka sebelumnya belum diperbarui.';document.querySelectorAll('#dashboardView .card-value').forEach(el=>{if(el.textContent==='Memuat…')el.textContent='—';});}).getDashboardData();
+}
+</script>
+
+<script>
+var dataKehadiranTim=null,requestKehadiranTim=0;
+function tanggalKiniKehadiranTim(){return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());}
+function bolehLihatKehadiranTim(){return typeof aksesSaya!=='undefined'&&aksesSaya.jadwal&&aksesSaya.jadwal.lihat;}
+function bukaKehadiranTim(){
+ if(!bolehLihatKehadiranTim()){Swal.fire('Akses terbatas','Tabel seluruh karyawan memerlukan izin melihat Jadwal & Aturan Absensi.','info');return;}
+ var el=document.getElementById('kehadiranTimModal');bootstrap.Modal.getOrCreateInstance(el).show();
+ if(!document.getElementById('teamAttWeek').value)document.getElementById('teamAttWeek').value=tanggalKiniKehadiranTim();
+ muatKehadiranTim();
+}
+function geserMingguKehadiranTim(n){if(editKehadiranTim)return;var input=document.getElementById('teamAttWeek'),d=new Date((input.value||tanggalKiniKehadiranTim())+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);input.value=d.toISOString().slice(0,10);muatKehadiranTim();}
+function mingguIniKehadiranTim(){if(editKehadiranTim)return;document.getElementById('teamAttWeek').value=tanggalKiniKehadiranTim();muatKehadiranTim();}
+function muatKehadiranTim(){
+ if(editKehadiranTim)return;
+ var request=++requestKehadiranTim,input=document.getElementById('teamAttWeek'),status=document.getElementById('teamAttStatus'),error=document.getElementById('teamAttError');
+ if(!input.value)input.value=tanggalKiniKehadiranTim();dataKehadiranTim=null;error.hidden=true;status.textContent='Memuat jadwal dan absensi seluruh karyawan…';document.getElementById('teamAttHead').replaceChildren();document.getElementById('teamAttBody').replaceChildren();
+ document.getElementById('teamAttRefresh').disabled=true;
+ gdapRun.withSuccessHandler(function(data){if(request!==requestKehadiranTim)return;dataKehadiranTim=data;input.value=data.week;document.getElementById('teamAttRefresh').disabled=false;
+  [['teamAttTeam','team']].forEach(function(pair){var select=document.getElementById(pair[0]),old=select.value;while(select.options.length>1)select.remove(1);Array.from(new Set(data.users.map(function(u){return u[pair[1]];}))).sort().forEach(function(v){var option=document.createElement('option');option.value=v;option.textContent=v;select.appendChild(option);});if(Array.from(select.options).some(function(o){return o.value===old;}))select.value=old;});
+  error.textContent=(data.warnings||[]).join(' ');error.hidden=!(data.warnings||[]).length;renderKehadiranTim();
+ }).withFailureHandler(function(e){if(request!==requestKehadiranTim)return;document.getElementById('teamAttRefresh').disabled=false;error.textContent='Data belum dapat dimuat: '+e.message;error.hidden=false;status.textContent='Pembaruan gagal. Tekan Muat ulang untuk mencoba kembali.';}).getJadwalKehadiranKaryawan(input.value);
+}
+function renderKehadiranTim(){
+ var d=dataKehadiranTim;if(!d)return;var q=document.getElementById('teamAttSearch').value.trim().toLowerCase(),team=document.getElementById('teamAttTeam').value;
+ var users=d.users.filter(function(u){return (!q||u.nama.toLowerCase().includes(q))&&(!team||u.team===team);});
+ function node(tag,text,cls){var el=document.createElement(tag);if(text!==undefined)el.textContent=text;if(cls)el.className=cls;return el;}
+ function shortDate(value){return value.slice(8,10)+'/'+value.slice(5,7)+'/'+value.slice(0,4);}
+ var head=document.getElementById('teamAttHead'),body=document.getElementById('teamAttBody'),tr=node('tr');head.replaceChildren();body.replaceChildren();var first=node('th','Karyawan');first.scope='col';tr.appendChild(first);
+ var labels=['Senin','Selasa','Rabu','Kamis','Jumat','Sabtu','Minggu'];d.days.forEach(function(date,i){var th=node('th',labels[i],date===d.today?'team-att-today':'');th.scope='col';th.appendChild(node('div',shortDate(date)+(date===d.today?' · Hari ini':''),'team-att-date'));tr.appendChild(th);});var total=node('th','Hadir');total.scope='col';tr.appendChild(total);head.appendChild(tr);
+ users.forEach(function(u){var row=node('tr'),name=node('th');name.scope='row';name.append(node('div',u.nama,'team-att-person'),node('div',u.team,'team-att-person-meta'));row.appendChild(name);var count=0;
+  u.days.forEach(function(day){var td=node('td',undefined,day.date===d.today?'team-att-today':'');var schedule=node('span',day.kerja?'Masuk '+day.jadwalMasuk+'–'+day.jadwalPulang:'Jadwal libur','team-att-schedule');schedule.title=day.sumber;td.appendChild(schedule);
+   var cls=day.status==='Hadir'?'team-att-hadir':day.status==='Pulang'?'team-att-pulang':['Izin','Izin telat','Sakit','Cuti'].includes(day.status)?'team-att-izin':['Tidak ada absen','Periksa identitas','Periksa catatan'].includes(day.status)?'team-att-missing':'team-att-neutral';
+   td.appendChild(node('span',day.status,'team-att-badge '+cls));if(day.masuk||day.pulang)td.appendChild(node('div','Masuk '+(day.masuk||'—')+' · Pulang '+(day.pulang||'—'),'team-att-times'));if(day.hadir)count++;row.appendChild(td);
+  });row.appendChild(node('td',count+' hari'));if(bolehEditKehadiranTim()){var button=node('button','Atur jadwal','btn btn-sm btn-outline-primary mt-2');button.type='button';button.disabled=!!editKehadiranTim;button.setAttribute('aria-label','Atur jadwal '+u.nama);button.addEventListener('click',function(){aturKehadiranTim(u.username);});name.appendChild(button);}body.appendChild(row);
+ });
+ if(!users.length){var empty=node('tr'),td=node('td',d.users.length?'Tidak ada karyawan yang cocok dengan pencarian.':'Belum ada akun karyawan.');td.colSpan=9;td.className='text-center py-4 text-muted';empty.appendChild(td);body.appendChild(empty);}
+ document.getElementById('teamAttStatus').textContent=shortDate(d.week)+' – '+shortDate(d.end)+' · '+users.length+' dari '+d.users.length+' karyawan · Diperbarui '+new Date(d.updatedAt).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'})+' WIB';
+}
+
+var editKehadiranTim=null;
+function bolehEditKehadiranTim(){return !!(bolehLihatKehadiranTim()&&aksesSaya.jadwal.edit);}
+function kunciNavigasiKehadiranTim(locked){document.querySelectorAll('#teamAttWeek,.team-att-week-nav button').forEach(function(el){el.disabled=locked;});}
+function aturKehadiranTim(username){
+ if(!bolehEditKehadiranTim()||editKehadiranTim||!dataKehadiranTim)return;
+ var u=dataKehadiranTim.users.find(function(x){return x.username===username;});if(!u)return;
+ var state={username:username,scope:dataKehadiranTim.week,loading:true,saving:false};editKehadiranTim=state;
+ var panel=document.getElementById('teamAttEditor');panel.hidden=false;document.getElementById('teamAttEditorTitle').textContent='Atur jadwal · '+u.nama;
+ document.getElementById('teamAttEditorHint').textContent=dataKehadiranTim.week+' sampai '+dataKehadiranTim.end+' · WIB';document.getElementById('teamAttEditDays').replaceChildren();document.getElementById('teamAttEditError').hidden=true;document.getElementById('teamAttEditStatus').textContent='Memuat jadwal…';document.getElementById('teamAttSave').disabled=true;kunciNavigasiKehadiranTim(true);renderKehadiranTim();panel.scrollIntoView({block:'nearest'});
+ gdapRun.withSuccessHandler(function(data){
+  if(editKehadiranTim!==state)return;
+  state.loading=false;state.version=data.version;state.days=JSON.parse(JSON.stringify(data.days));
+  var labels=['Senin','Selasa','Rabu','Kamis','Jumat','Sabtu','Minggu'],container=document.getElementById('teamAttEditDays');
+  u.days.forEach(function(day,i){var box=document.createElement('div'),label=document.createElement('label'),date=document.createElement('small'),select=document.createElement('select'),hint=document.createElement('span');label.htmlFor='teamAttDay'+i;label.textContent=labels[i];date.textContent=day.date.slice(8,10)+'/'+day.date.slice(5,7);select.id=label.htmlFor;select.className='form-select';[['umum','Ikuti pola'],['kerja','Masuk'],['libur','Libur']].forEach(function(pair){var option=document.createElement('option');option.value=pair[0];option.textContent=pair[1];select.appendChild(option);});select.value=data.days[i+1].status;select.addEventListener('change',function(){state.days[i+1]={status:select.value};});hint.className='team-att-schedule';hint.textContent='Saat ini: '+(day.kerja?'Masuk '+day.jadwalMasuk+'–'+day.jadwalPulang:'Libur');box.append(label,date,select,hint);container.appendChild(box);});
+  document.getElementById('teamAttEditStatus').textContent='';document.getElementById('teamAttSave').disabled=false;
+ }).withFailureHandler(function(e){if(editKehadiranTim!==state)return;state.loading=false;document.getElementById('teamAttEditStatus').textContent='';var err=document.getElementById('teamAttEditError');err.textContent='Jadwal belum dapat dimuat: '+e.message;err.hidden=false;}).getJadwalMingguanKaryawan(username,state.scope);
+}
+function batalEditKehadiranTim(){if(editKehadiranTim&&editKehadiranTim.saving)return;editKehadiranTim=null;document.getElementById('teamAttEditor').hidden=true;kunciNavigasiKehadiranTim(false);renderKehadiranTim();}
+function simpanEditKehadiranTim(){
+ var state=editKehadiranTim;if(!bolehEditKehadiranTim()||!state||state.loading||state.saving||!state.days)return;
+ state.saving=true;document.getElementById('teamAttSave').disabled=true;document.getElementById('teamAttCancel').disabled=true;document.querySelectorAll('#teamAttEditDays select').forEach(function(el){el.disabled=true;});document.getElementById('teamAttEditError').hidden=true;document.getElementById('teamAttEditStatus').textContent='Menyimpan…';
+ var payload={username:state.username,scope:state.scope,version:state.version,days:state.days};
+ gdapRun.withSuccessHandler(function(){if(editKehadiranTim!==state)return;state.saving=false;document.getElementById('teamAttCancel').disabled=false;batalEditKehadiranTim();muatKehadiranTim();Swal.fire({icon:'success',title:'Jadwal tersimpan',text:'Jadwal minggu terpilih diperbarui. Catatan absensi aktual tetap tersimpan.',timer:2200,showConfirmButton:false});
+ }).withFailureHandler(function(e){if(editKehadiranTim!==state)return;state.saving=false;document.getElementById('teamAttSave').disabled=false;document.getElementById('teamAttCancel').disabled=false;document.querySelectorAll('#teamAttEditDays select').forEach(function(el){el.disabled=false;});document.getElementById('teamAttEditStatus').textContent='Belum tersimpan';var err=document.getElementById('teamAttEditError');err.textContent=e.message+' Pilih Batal lalu buka Atur jadwal kembali untuk mengambil versi terbaru.';err.hidden=false;}).simpanJadwalMingguanKaryawan(payload);
+}
+document.getElementById('kehadiranTimModal').addEventListener('hide.bs.modal',function(e){if(editKehadiranTim&&editKehadiranTim.saving)e.preventDefault();});
+document.getElementById('kehadiranTimModal').addEventListener('hidden.bs.modal',function(){batalEditKehadiranTim();});
+
+</script>

@@ -1,0 +1,67 @@
+begin;
+select set_config('request.jwt.claim.role','service_role',true);
+update gdap_private.configuration set value=value-'pilotSubjects' where key='voice_calls';
+select set_config('gdap.voice_wake','isolated-rollback-test',true);
+insert into gdap_private.accounts(subject,username,display_name,role_name) values
+ ('eaea0000-0000-4000-8000-000000000001','incoming-test-a','Incoming A','Teknisi'),
+ ('eaea0000-0000-4000-8000-000000000002','incoming-test-b','Incoming B','Administrator'),
+ ('eaea0000-0000-4000-8000-000000000003','incoming-test-c','Incoming C','Teknisi');
+insert into gdap_private.credentials(subject,password_hash) select subject,'$gdap$pbkdf2-sha256$1$600000$'||repeat('a',64)||'$'||repeat('b',64) from gdap_private.accounts where username like 'incoming-test-%';
+update gdap_private.push_devices set enabled=false where subject not in('eaea0000-0000-4000-8000-000000000001','eaea0000-0000-4000-8000-000000000002','eaea0000-0000-4000-8000-000000000003');
+create function pg_temp.check_incoming(v boolean,label text) returns void language plpgsql as $$begin if v is distinct from true then raise exception 'Check failed: %',label;end if;end $$;
+create function pg_temp.reject_incoming(stmt text,expected text) returns void language plpgsql as $$declare code text;begin begin execute stmt;exception when others then get stacked diagnostics code=returned_sqlstate;end;if code is distinct from expected then raise exception 'Expected %, got %',expected,code;end if;end $$;
+create temp table incoming_checks(checks int) on commit drop;
+do $test$
+declare a constant text:=repeat('5',64);b constant text:=repeat('6',64);c constant text:=repeat('7',64);b2 constant text:=repeat('8',64);bw constant text:=repeat('9',64);attempt jsonb;r jsonb;id_value uuid;request_value uuid;checks int:=0;job jsonb;lease_value uuid;
+begin
+ attempt:=public.gdap_login_begin('incoming-test-a','android');perform public.gdap_login_finish((attempt->>'attempt')::uuid,true,a);
+ attempt:=public.gdap_login_begin('incoming-test-b','android');perform public.gdap_login_finish((attempt->>'attempt')::uuid,true,b);
+ attempt:=public.gdap_login_begin('incoming-test-c','android');perform public.gdap_login_finish((attempt->>'attempt')::uuid,true,c);
+ attempt:=public.gdap_login_begin('incoming-test-b','android');perform public.gdap_login_finish((attempt->>'attempt')::uuid,true,b2);
+ attempt:=public.gdap_login_begin('incoming-test-b','android');perform public.gdap_login_finish((attempt->>'attempt')::uuid,true,bw);
+ update gdap_private.sessions set revoked_at=null where token_hash in(a,b,c,b2,bw);update gdap_private.sessions set channel='web' where token_hash=bw;
+ perform public.gdap_push_register(b,'abab0000-0000-4000-8000-000000000001','android','synthetic-incoming-device-11111');
+ perform public.gdap_push_register(b2,'abab0000-0000-4000-8000-000000000002','android','synthetic-incoming-device-22222');
+ perform public.gdap_push_register(bw,'abab0000-0000-4000-8000-000000000003','web','synthetic-incoming-device-web33');
+ perform public.gdap_push_register(c,'abab0000-0000-4000-8000-000000000004','android','synthetic-incoming-device-other');
+ perform public.gdap_push_register(b,'abab0000-0000-4000-8000-000000000005','android','synthetic-incoming-device-old55');
+ perform pg_temp.reject_incoming(format('select public.gdap_voice_device(%L,%L,true)',c,'abab0000-0000-4000-8000-000000000001'),'22023');checks:=checks+1;
+ perform pg_temp.reject_incoming(format('select public.gdap_voice_device(%L,%L,true)',bw,'abab0000-0000-4000-8000-000000000003'),'42501');checks:=checks+1;
+ perform public.gdap_voice_device(b,'abab0000-0000-4000-8000-000000000001',true);perform public.gdap_voice_device(b2,'abab0000-0000-4000-8000-000000000002',true);perform public.gdap_voice_device(c,'abab0000-0000-4000-8000-000000000004',true);
+ update gdap_private.configuration set value=value||'{"signallingEnabled":true,"mediaEnabled":true,"incomingPushEnabled":false}' where key='voice_calls';update gdap_private.configuration set value=value||'{"verified":true}' where key='voice_provider';
+ r:=public.gdap_voice_call(a,'start',jsonb_build_object('target','eaea0000-0000-4000-8000-000000000002','requestId',gen_random_uuid()));id_value:=(r->>'id')::uuid;
+ perform pg_temp.check_incoming((select count(*)=0 from gdap_private.voice_deliveries where call_id=id_value),'push disabled gate');checks:=checks+1;perform public.gdap_voice_call(a,'end',jsonb_build_object('id',id_value));
+ update gdap_private.configuration set value=value||'{"incomingPushEnabled":true}' where key='voice_calls';request_value:=gen_random_uuid();
+ r:=public.gdap_voice_call(a,'start',jsonb_build_object('target','eaea0000-0000-4000-8000-000000000002','requestId',request_value));id_value:=(r->>'id')::uuid;
+ perform pg_temp.check_incoming((select count(*)=2 from gdap_private.voice_deliveries where call_id=id_value and kind='ring'),'callee capable native devices only');checks:=checks+1;
+ perform pg_temp.check_incoming(not exists(select 1 from gdap_private.voice_deliveries q join gdap_private.push_devices d on d.id=q.device_id where q.call_id=id_value and (d.subject<>'eaea0000-0000-4000-8000-000000000002' or d.platform<>'android' or not d.voice_capable)),'no unrelated/old/web devices');checks:=checks+1;
+ perform public.gdap_voice_call(a,'start',jsonb_build_object('target','eaea0000-0000-4000-8000-000000000002','requestId',request_value));perform pg_temp.check_incoming((select count(*)=2 from gdap_private.voice_deliveries where call_id=id_value),'start retry creates no duplicate push');checks:=checks+1;
+ r:=public.gdap_voice_push_claim();perform pg_temp.check_incoming(jsonb_array_length(r)=2,'claim two rings');checks:=checks+1;job:=r->0;
+ perform pg_temp.check_incoming(job->>'sessionTag' in(encode(extensions.digest(b,'sha256'),'hex'),encode(extensions.digest(b2,'sha256'),'hex')) and not(job ? 'caller') and not(job ? 'credentials') and not(job ? 'session_hash'),'safe session-bound job');checks:=checks+1;
+ perform pg_temp.check_incoming((job->>'expiresAt')::bigint<=extract(epoch from clock_timestamp()+interval '45 seconds')*1000,'ring deadline');checks:=checks+1;
+ perform pg_temp.check_incoming(not public.gdap_voice_push_finish((job->>'id')::uuid,gen_random_uuid(),'sent'),'wrong lease cannot acknowledge');checks:=checks+1;
+ perform public.gdap_voice_push_finish((job->>'id')::uuid,(job->>'lease')::uuid,'retry');perform pg_temp.check_incoming((select state='pending' and ready_at>clock_timestamp() from gdap_private.voice_deliveries where id=(job->>'id')::uuid),'retry remains pending');checks:=checks+1;
+ perform public.gdap_voice_push_finish((r->1->>'id')::uuid,(r->1->>'lease')::uuid,'sent');
+ perform pg_temp.check_incoming(jsonb_array_length(public.gdap_voice_push_claim())=0,'live lease and retry delay prevent duplicate send');checks:=checks+1;
+ perform public.gdap_voice_call(b,'accept',jsonb_build_object('id',id_value));
+ perform pg_temp.check_incoming((select count(*)=2 from gdap_private.voice_deliveries where call_id=id_value and kind='clear'),'accept queues clear for ringing devices');checks:=checks+1;
+ r:=public.gdap_voice_push_claim();perform pg_temp.check_incoming(jsonb_array_length(r)=2 and not exists(select 1 from jsonb_array_elements(r) j where j->>'kind'<>'clear'),'no ring after accept');checks:=checks+1;
+ for job in select value from jsonb_array_elements(r) loop perform public.gdap_voice_push_finish((job->>'id')::uuid,(job->>'lease')::uuid,'sent');end loop;
+ perform public.gdap_voice_call(b,'end',jsonb_build_object('id',id_value));perform pg_temp.check_incoming((select count(*)=2 from gdap_private.voice_deliveries where call_id=id_value and kind='clear'),'end does not duplicate clear');checks:=checks+1;
+ r:=public.gdap_voice_call(a,'start',jsonb_build_object('target','eaea0000-0000-4000-8000-000000000002','requestId',gen_random_uuid()));id_value:=(r->>'id')::uuid;
+ perform public.gdap_push_register(c,'abab0000-0000-4000-8000-000000000001','android','synthetic-incoming-device-switched');
+ perform pg_temp.check_incoming((select not voice_capable from gdap_private.push_devices where installation='abab0000-0000-4000-8000-000000000001'),'account/device rotation resets capability');checks:=checks+1;
+ r:=public.gdap_voice_push_claim();perform pg_temp.check_incoming(jsonb_array_length(r)=1 and r->0->>'sessionTag'=encode(extensions.digest(b2,'sha256'),'hex'),'switched device cannot receive old-account call');checks:=checks+1;
+ update gdap_private.sessions set revoked_at=clock_timestamp() where token_hash=b2;
+ perform public.gdap_voice_push_claim();perform pg_temp.check_incoming(not exists(select 1 from gdap_private.voice_deliveries where call_id=id_value and state in('pending','leased')),'revoked device drops outstanding deliveries');checks:=checks+1;
+ perform public.gdap_voice_call(a,'end',jsonb_build_object('id',id_value));
+ update gdap_private.sessions set revoked_at=null where token_hash=b2;
+ r:=public.gdap_voice_call(a,'start',jsonb_build_object('target','eaea0000-0000-4000-8000-000000000002','requestId',gen_random_uuid()));id_value:=(r->>'id')::uuid;
+ update gdap_private.voice_calls set ring_until=clock_timestamp()-interval '1 second' where id=id_value;update gdap_private.voice_deliveries set expires_at=clock_timestamp()-interval '1 second' where call_id=id_value;
+ r:=public.gdap_voice_push_claim();perform pg_temp.check_incoming(not exists(select 1 from jsonb_array_elements(r) j where j->>'callId'=id_value::text and j->>'kind'='ring'),'expired ring never sent');checks:=checks+1;
+ perform pg_temp.check_incoming(not has_function_privilege('anon','public.gdap_voice_push_claim()','execute') and not has_function_privilege('authenticated','public.gdap_voice_device(text,uuid,boolean)','execute'),'RPC server-only');checks:=checks+1;
+ perform pg_temp.check_incoming((select relrowsecurity from pg_class where oid='gdap_private.voice_deliveries'::regclass) and not has_table_privilege('anon','gdap_private.voice_deliveries','select'),'queue private RLS');checks:=checks+1;
+ insert into incoming_checks values(checks);
+end $test$;
+select checks,'Incoming queue targeting, expiry, leases, account rotation and clear tests passed; rolled back' as result from incoming_checks;
+rollback;

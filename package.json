@@ -1,0 +1,12 @@
+{
+  "name": "gdap-team-development",
+  "private": true,
+  "scripts": {
+    "build": "node dev/build.mjs",
+    "start": "node dev/preview.mjs",
+    "test": "node dev/test.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

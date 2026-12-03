@@ -1,0 +1,15 @@
+{
+  "folders": [
+    {
+      "name": "GDAP - Pengembangan tim",
+      "path": "."
+    }
+  ],
+  "settings": {
+    "files.exclude": {
+      "**/site/dist": true,
+      "**/.gradle": true,
+      "**/android/app/build": true
+    }
+  }
+}

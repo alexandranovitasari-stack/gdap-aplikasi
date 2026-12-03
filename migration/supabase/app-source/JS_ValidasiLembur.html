@@ -1,0 +1,121 @@
+<script>
+// =========================================================================
+// MESIN VALIDASI LEMBUR (CLEAN VERSION)
+// =========================================================================
+
+function muatDataLembur() {
+  const tbody = document.getElementById('tabelDataLembur');
+  if(!tbody) return;
+  
+  tbody.innerHTML = `<tr><td colspan="6" class="text-center py-5 text-muted"><div class="spinner-border text-primary mb-3"></div><br>Menarik data lembur dari database...</td></tr>`;
+  
+  gdapRun
+    .withSuccessHandler(function(data) {
+      if (!data || data.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="text-center py-5"><div class="fs-1 mb-2">☕</div><h6 class="fw-bold text-dark">Tidak Ada Pengajuan Lembur</h6><p class="text-muted small">Semua data lembur sudah tervalidasi atau kosong.</p></td></tr>`;
+        return;
+      }
+      
+      let html = '';
+      data.forEach(function(item) {
+        let btnFoto = item.foto && item.foto !== "-" 
+            ? `<a href="${item.foto}" target="_blank" class="btn btn-sm btn-outline-info fw-bold shadow-sm" style="border-radius:8px;"><i class='bx bx-image-alt'></i> Cek Foto</a>` 
+            : `<span class="badge bg-secondary">Tanpa Foto</span>`;
+
+        html += `
+          <tr style="border-bottom: 1px solid #f1f5f9;">
+            <td class="px-4 fw-bold text-dark">${item.tanggal}</td>
+            <td><span class="badge bg-primary text-white p-2" style="border-radius: 8px;">${item.nama}</span></td>
+            <td>
+               <div class="small mb-1">Masuk: <span class="fw-bold text-success">${item.jamMasuk}</span></div>
+               <div class="small">Pulang: <span class="fw-bold text-danger">${item.jamPulang}</span></div>
+            </td>
+            <td>
+               <div class="fw-bold text-dark mb-1"><i class='bx bx-purchase-tag-alt text-primary'></i> ${item.idWO || 'Tanpa WO'}</div>
+               <div class="small text-muted" style="white-space: pre-wrap; max-width: 250px;">${item.catatan || '-'}</div>
+            </td>
+            <td class="text-center">${btnFoto}</td>
+            <td class="text-center">
+               <div class="d-flex justify-content-center gap-2">
+                 <button class="btn btn-sm btn-success fw-bold shadow-sm" style="border-radius:8px;" onclick="eksekusiLembur(${item.rowIdx}, 'ACC', '${item.nama}')"><i class='bx bx-check'></i> ACC</button>
+                 <button class="btn btn-sm btn-danger fw-bold shadow-sm" style="border-radius:8px;" onclick="eksekusiLembur(${item.rowIdx}, 'TOLAK', '${item.nama}')"><i class='bx bx-x'></i> TOLAK</button>
+               </div>
+            </td>
+          </tr>
+        `;
+      });
+      tbody.innerHTML = html;
+    })
+    .withFailureHandler(function(err) {
+      tbody.innerHTML = `<tr><td colspan="6" class="text-center py-4 text-danger fw-bold">⚠️ Gagal memuat data: ${err.message}</td></tr>`;
+    })
+    .getPendingLembur();
+}
+
+function legacyEksekusiLembur_(rowIdx, aksi, namaKaryawan) {
+  const aksiText = aksi === 'ACC' ? 'MENYETUJUI' : 'MENOLAK';
+  const warna = aksi === 'ACC' ? '#198754' : '#dc3545';
+  
+  Swal.fire({
+    title: `Yakin ${aksiText} Lembur?`,
+    html: `Anda akan mengeksekusi pengajuan lembur atas nama <b class="text-primary">${namaKaryawan}</b>.`,
+    icon: 'question',
+    showCancelButton: true,
+    confirmButtonColor: warna,
+    cancelButtonColor: '#6c757d',
+    confirmButtonText: `Ya, ${aksi}!`,
+    cancelButtonText: 'Batal',
+    reverseButtons: true
+  }).then((result) => {
+    if (result.isConfirmed) {
+      Swal.fire({ title: 'Memproses Validasi...', text: 'Mengamankan keputusan ke database.', allowOutsideClick: false, didOpen: () => { Swal.showLoading(); }});
+      
+      gdapRun
+        .withSuccessHandler(function(res) {
+          Swal.fire('Berhasil!', res, 'success');
+          muatDataLembur(); 
+        })
+        .withFailureHandler(function(err) {
+          Swal.fire('Gagal!', err.message, 'error');
+        })
+        .prosesValidasiLembur(rowIdx, aksi);
+    }
+  });
+}
+
+function eksekusiLembur(rowIdx, aksi, namaKaryawan) {
+  const aksiText = aksi === 'ACC' ? 'MENYETUJUI' : 'MENOLAK';
+  const warna = aksi === 'ACC' ? '#198754' : '#dc3545';
+  
+  Swal.fire({
+    title: `Yakin ${aksiText} Lembur?`,
+    html: `Anda akan mengeksekusi pengajuan lembur atas nama <b class="text-primary">${namaKaryawan}</b>.`,
+    icon: 'question',
+    showCancelButton: true,
+    confirmButtonColor: warna,
+    cancelButtonColor: '#6c757d',
+    confirmButtonText: `Ya, ${aksi}!`,
+    cancelButtonText: 'Batal',
+    reverseButtons: true
+  }).then((result) => {
+    if (result.isConfirmed) {
+      
+      Swal.fire({ title: 'Memproses Validasi...', text: 'Mengamankan keputusan ke database.', allowOutsideClick: false, didOpen: () => { Swal.showLoading(); }});
+      
+      gdapRun
+        .withSuccessHandler(function(res) {
+          Swal.fire('Berhasil!', res, 'success');
+          muatDataLembur(); // Langsung perbarui tabel setelah ACC/TOLAK
+        })
+        .withFailureHandler(function(err) {
+          Swal.fire('Gagal!', err.message, 'error');
+        })
+        .prosesValidasiLembur(rowIdx, aksi);
+    }
+  });
+}
+// ==========================================
+// PEMICU OTOMATIS SAAT HALAMAN DIBUKA
+// ==========================================
+
+</script>

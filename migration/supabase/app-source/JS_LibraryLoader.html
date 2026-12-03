@@ -1,0 +1,25 @@
+<script>
+// Pinned, allowlisted optional dependencies. All callers share one in-flight load.
+var gdapLoadLibrary=(function(){
+ var pending=Object.create(null),loaded=Object.create(null);
+ var assets={
+  chart:{src:'https://cdn.jsdelivr.net/npm/chart.js@4.6.1/dist/chart.umd.min.js',ready:function(){return typeof window.Chart==='function';}},
+  barcode:{src:'https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js',ready:function(){return typeof window.Html5Qrcode==='function';}},
+  jquery:{src:'https://code.jquery.com/jquery-3.7.1.min.js',ready:function(){return !!window.jQuery;}},
+  dataTable:{src:'https://cdn.datatables.net/2.2.2/js/dataTables.min.js',deps:['jquery'],ready:function(){return typeof window.DataTable==='function';}},
+  tables:{src:'https://cdn.datatables.net/2.2.2/js/dataTables.bootstrap5.min.js',deps:['dataTable'],ready:function(){return !!loaded.tables;}}
+ };
+ function load(name){
+  var asset=assets[name];if(!asset)return Promise.reject(new Error('Pustaka tidak dikenal.'));
+  if(asset.ready())return Promise.resolve();if(pending[name])return pending[name];
+  pending[name]=Promise.all((asset.deps||[]).map(load)).then(function(){return new Promise(function(resolve,reject){
+   var script=document.createElement('script'),settled=false,timer;script.async=true;script.src=asset.src;script.dataset.gdapLibrary=name;
+   function finish(error){if(settled)return;settled=true;clearTimeout(timer);script.onload=script.onerror=null;if(error){script.remove();reject(error);}else{loaded[name]=true;resolve();}}
+   script.onload=function(){if(name!=='tables'&&!asset.ready()){finish(new Error('Pustaka belum siap. Coba muat ulang.'));return;}finish();};
+   script.onerror=function(){finish(new Error('Pemuatan gagal. Periksa koneksi lalu coba lagi.'));};
+   timer=setTimeout(function(){finish(new Error('Pemuatan terlalu lama. Coba lagi.'));},20000);document.head.appendChild(script);
+  });}).catch(function(error){delete pending[name];throw error;});return pending[name];
+ }
+ return load;
+})();
+</script>

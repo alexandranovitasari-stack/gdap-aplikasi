@@ -1,0 +1,32 @@
+begin;
+select set_config('request.jwt.claim.role','service_role',true);
+insert into gdap_private.accounts(subject,username,display_name,role_name) values('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','migration-ops-fixture','Migration Ops Fixture','Administrator');
+insert into gdap_private.credentials(subject,password_hash) values('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','$gdap$pbkdf2-sha256$1$600000$'||repeat('a',64)||'$'||repeat('b',64));
+insert into gdap_private.permissions(subject,module,action) select 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',module,action from unnest(array['dashboard','tugas','tiket','proyek','absensi','lembur','jadwal','pengaturan','akun','pelanggan']) module cross join unnest(array['lihat','tambah','edit','hapus']) action;
+do $$
+declare attempt jsonb; context jsonb; expected jsonb; changes jsonb; result jsonb; fresh jsonb; rejected boolean; checks integer:=0;
+begin
+ attempt:=public.gdap_login_begin('migration-ops-fixture','web');perform public.gdap_login_finish((attempt->>'attempt')::uuid,true,repeat('6',64));
+ context:=public.gdap_operational_write_context(repeat('6',64),'updateTicket');
+ if context->'actor'->>'username'<>'migration-ops-fixture' then raise exception 'Wrong actor';end if;checks:=checks+1;
+ if exists(select 1 from jsonb_array_elements(context->'tables'->'Users'->'rows') row where row->>1<>'') then raise exception 'Credential leaked into operational context';end if;checks:=checks+1;
+ select jsonb_object_agg(key,value->'revision') into expected from jsonb_each(context->'tables') where value->>'revision' is not null;
+ changes:=jsonb_build_object('WorkOrders',context->'tables'->'WorkOrders');
+ result:=public.gdap_operational_commit(repeat('6',64),'updateTicket',expected,changes,'[{"url":"https://api.telegram.org/botTEST_ONLY/sendMessage","options":{}}]'::jsonb);
+ if result->>'changeId' is null then raise exception 'Change evidence missing';end if;checks:=checks+1;
+ if not exists(select 1 from gdap_private.integration_outbox where change_id=(result->>'changeId')::uuid and state='migration_hold') then raise exception 'Notification not held';end if;checks:=checks+1;
+ fresh:=public.gdap_operational_write_context(repeat('6',64),'updateTicket');
+ if fresh->'tables'->'WorkOrders'->'rows' is distinct from context->'tables'->'WorkOrders'->'rows' then raise exception 'Candidate values changed';end if;checks:=checks+1;
+ rejected:=false;begin perform public.gdap_operational_commit(repeat('6',64),'updateTicket',expected,changes);exception when serialization_failure then rejected:=true;end;
+ if not rejected then raise exception 'Stale revision accepted';end if;checks:=checks+1;
+ rejected:=false;begin perform public.gdap_operational_commit(repeat('6',64),'updateTicket','{}'::jsonb,jsonb_build_object('Users',context->'tables'->'Users'));exception when insufficient_privilege then rejected:=true;end;
+ if not rejected then raise exception 'Unauthorized table accepted';end if;checks:=checks+1;
+ select jsonb_object_agg(key,value->'revision') into expected from jsonb_each(fresh->'tables') where value->>'revision' is not null;
+ delete from gdap_private.permissions where subject='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb' and module='tiket' and action='edit';
+ rejected:=false;begin perform public.gdap_operational_commit(repeat('6',64),'updateTicket',expected,changes);exception when insufficient_privilege then rejected:=true;end;
+ if not rejected then raise exception 'Current access was not rechecked';end if;checks:=checks+1;
+ raise notice 'Operational database checks passed: %',checks;
+end;
+$$;
+rollback;
+select 'PASS: 8 operational database checks; all fixtures rolled back' as result;

@@ -1,0 +1,248 @@
+<script>
+// Logical-network UI; uses GDAP-authenticated public endpoints directly.
+var mjUI = { setupBusy: false, bound: false, epoch: 0, owner: '', kinds: {
+  IPAM: { rows: [], table: null, loading: false, saving: false, error: '', seq: 0, edit: null, modal: null },
+  VLAN: { rows: [], table: null, loading: false, saving: false, error: '', seq: 0, edit: null, modal: null }
+}};
+function mjEl(id) { return document.getElementById(id); }
+function mjCan(action) { return typeof bolehMenu === 'function' && bolehMenu('networkManagementView') && !!(aksesSaya.jaringan && aksesSaya.jaringan[action]); }
+function mjEscape(value) { return String(value == null ? '' : value).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
+function mjNotify(message, error) {
+  if (typeof Swal !== 'undefined') Swal.fire({toast:true,position:'top-end',icon:error?'error':'success',title:message,showConfirmButton:false,timer:error?6000:3000});
+}
+function mjRpc(method, data, success, failure) {
+  var token=localStorage.getItem('gdap_web_token');
+  if(!token){failure(new Error('Sesi belum tersedia. Silakan login kembali.'));return;}
+  var runner=google.script.run.withSuccessHandler(success).withFailureHandler(failure);
+  if(method==='getIPAM'||method==='getVLAN')runner[method](token);else runner[method](data,token);
+}
+function mjColumns(kind) {
+  var fields=kind==='IPAM'?['id','blokIP','ipAddress','status','pelanggan','tujuan']:['vlanId','namaLayanan','lokasiOLT','keterangan'];
+  var columns=fields.map(function(field){return {data:field,defaultContent:'',render:function(value,type){
+    if(type!=='display')return field==='ipAddress'&&(type==='sort'||type==='type')?mjIPSort(value):value;
+    if(field==='status')return '<span class="badge '+(value==='Terpakai'?'bg-success':'bg-secondary')+'">'+mjEscape(value)+'</span>';
+    return mjEscape(value);
+  }};});
+  columns.push({data:null,orderable:false,searchable:false,render:function(data,type){
+    if(type!=='display')return '';
+    var busy=mjUI.kinds[kind].loading||mjUI.kinds[kind].saving||!!mjUI.kinds[kind].error,html='';
+    if(mjCan('edit'))html+='<button type="button" class="btn btn-sm btn-outline-primary me-1" data-mj-action="edit"'+(busy?' disabled':'')+'>Edit</button>';
+    if(mjCan('hapus'))html+='<button type="button" class="btn btn-sm btn-outline-danger" data-mj-action="delete"'+(busy?' disabled':'')+'>Hapus</button>';
+    return html||'<span class="text-muted">Lihat saja</span>';
+  }});return columns;
+}
+function mjIPSort(value){var p=String(value||'').split('.');return p.length===4?p.reduce(function(n,v){return n*256+Number(v);},0):0;}
+function mjTable(kind) {
+  var s=mjUI.kinds[kind];if(s.table)return s.table;
+  if(typeof DataTable==='undefined')throw new Error('DataTables belum termuat. Periksa koneksi CDN lalu muat ulang halaman.');
+  s.table=new DataTable('#mj'+kind+'Table',{
+    data:[],columns:mjColumns(kind),pageLength:10,lengthMenu:[10,25,50,100],autoWidth:false,scrollX:true,
+    order:[[kind==='IPAM'?2:0,'asc']],language:{emptyTable:'Belum ada data.',zeroRecords:'Tidak ada data yang cocok.',search:'Cari:',lengthMenu:'Tampilkan _MENU_ data',info:'Menampilkan _START_–_END_ dari _TOTAL_ data',infoEmpty:'Menampilkan 0 data',infoFiltered:'(dari _MAX_ data)',paginate:{first:'Awal',last:'Akhir',next:'Berikutnya',previous:'Sebelumnya'}},
+    layout:{topStart:'pageLength',topEnd:'search',bottomStart:'info',bottomEnd:'paging'}
+  });return s.table;
+}
+function mjState(kind) {
+  var s=mjUI.kinds[kind],err=mjEl('mj'+kind+'Error');err.hidden=!s.error;err.textContent=s.error;
+  mjEl('mj'+kind+'State').textContent=s.loading?'Memuat '+kind+'…':s.error?'Data terbaru belum tersedia. Periksa pesan di atas, lalu Muat ulang.':s.rows.length+' data '+kind+' tersimpan.';
+  document.querySelectorAll('[data-mj-add="'+kind+'"]').forEach(function(b){b.hidden=!mjCan('tambah');b.disabled=s.loading||s.saving||!!s.error;});
+  document.querySelectorAll('[data-mj-reload="'+kind+'"]').forEach(function(b){b.disabled=s.loading||s.saving;});
+  document.querySelectorAll('[data-mj-setup="'+kind+'"]').forEach(function(b){b.hidden=!/Buat tab (IPAM|VLAN)/.test(s.error)||!mjCan('tambah');b.disabled=mjUI.setupBusy;});
+  if(s.table)s.table.rows().invalidate('data').draw(false);
+}
+function mjLoad(kind,dependencyReady) {
+  var s=mjUI.kinds[kind];if(s.loading||s.saving||!mjCan('lihat'))return;
+  if(!dependencyReady){
+    s.loading=true;s.error='';mjState(kind);var ownerBefore=mjUI.owner,epochBefore=mjUI.epoch;
+    gdapLoadLibrary('tables').then(function(){if(ownerBefore!==mjUI.owner||epochBefore!==mjUI.epoch||ownerBefore!==(localStorage.getItem('gdap_web_token')||''))return;s.loading=false;mjLoad(kind,true);}).catch(function(e){if(ownerBefore!==mjUI.owner||epochBefore!==mjUI.epoch)return;s.loading=false;s.error=e.message;mjState(kind);});return;
+  }
+  s.loading=true;s.error='';var seq=++s.seq,epoch=mjUI.epoch,owner=mjUI.owner;
+  try{mjTable(kind);}catch(e){s.loading=false;s.error=e.message;mjState(kind);return;}
+  mjState(kind);
+  var current=function(){return seq===s.seq&&epoch===mjUI.epoch&&owner===localStorage.getItem('gdap_web_token')&&mjCan('lihat');};
+  mjRpc('get'+kind,null,function(rows){
+    if(!current())return;s.loading=false;
+    if(!Array.isArray(rows)){s.error='Format respons '+kind+' tidak valid.';mjState(kind);return;}
+    s.rows=rows;s.table.clear().rows.add(rows).draw(false);mjState(kind);mjAdjust();
+  },function(e){if(!current())return;s.loading=false;s.error=e.message||String(e);s.rows=[];s.table.clear().draw();mjState(kind);});
+}
+function mjResetSession() {
+  mjUI.setupBusy=false;mjUI.epoch++;Object.keys(mjUI.kinds).forEach(function(kind){var s=mjUI.kinds[kind];s.seq++;s.loading=false;s.saving=false;s.error='';s.rows=[];s.edit=null;if(s.modal)s.modal.hide();if(s.table)s.table.clear().draw();});
+}
+function mjAdjust(){requestAnimationFrame(function(){Object.keys(mjUI.kinds).forEach(function(kind){var table=mjUI.kinds[kind].table,panel=mjEl('mgPanel'+(kind==='IPAM'?'Ipam':'Vlan'));if(table&&!panel.hidden)table.columns.adjust();});});}
+function mjOnTab(tab) {
+  var logical=tab==='ipam'||tab==='vlan'||tab==='topology';
+  var status=mjEl('mgStatus');if(status)status.hidden=logical;
+  var add=mjEl('mgAdd');if(add)add.hidden=logical||!gisInventoryAllowed('add');
+  var reload=mjEl('mgReload');if(reload)reload.hidden=logical;
+  if(tab==='topology')renderTopologiLogikal();
+  else if(logical){var kind=tab.toUpperCase(),state=mjUI.kinds[kind];if(!state.table&&!state.loading&&!state.error)mjLoad(kind);mjState(kind);mjAdjust();}
+}
+function mjDeviceOptions() {
+  var list=mjEl('mjDeviceOptions');list.replaceChildren();
+  if(typeof dataMasterGIS==='undefined')return;
+  (dataMasterGIS.nodes||[]).filter(function(n){return /OLT|ROUTER|DATA CENTER|POP/.test(String(n.Jenis_Node));}).forEach(function(n){var o=document.createElement('option');o.value=n.ID_Node;o.label=n.Nama_Lokasi||n.ID_Node;list.appendChild(o);});
+}
+function initManajemenJaringan() {
+  if(document.getElementById("mgBackup"))document.getElementById("mgBackup").hidden=typeof bkmAllowed!=="function"||!bkmAllowed();
+  mjBind();var owner=localStorage.getItem('gdap_web_token')||'';
+  if(owner!==mjUI.owner){mjResetSession();mjUI.owner=owner;}
+  if(!mjCan('lihat'))return;
+  gisManagementInit();mjDeviceOptions();
+}
+function mjSetSaving(kind,saving){
+  var s=mjUI.kinds[kind];s.saving=saving;
+  mjEl('mj'+kind+'Form').querySelectorAll('button,input,select,textarea').forEach(function(el){el.disabled=saving;});
+  mjEl('mj'+kind+'SaveState').textContent=saving?'Menyimpan…':'';
+  if(!saving&&kind==='IPAM')mjIPStatus();mjState(kind);
+}
+function mjIPStatus(){var used=mjEl('mjIPAMstatus').value==='Terpakai',customer=mjEl('mjIPAMpelanggan');customer.disabled=!used;if(!used)customer.value='';mjEl('mjIPAMtujuan').required=used;}
+function mjOpen(kind,row) {
+  var s=mjUI.kinds[kind];if(s.saving||s.loading||s.error||!mjCan(row?'edit':'tambah'))return;
+  s.edit=row?Object.assign({},row):null;var form=mjEl('mj'+kind+'Form');form.reset();
+  mjEl('mj'+kind+'FormError').hidden=true;mjEl('mj'+kind+'Title').textContent=(row?'Edit ':'Tambah ')+kind;
+  var fields=kind==='IPAM'?['id','blokIP','ipAddress','status','pelanggan','tujuan']:['vlanId','namaLayanan','lokasiOLT','keterangan'];
+  fields.forEach(function(field){mjEl('mj'+kind+field).value=row&&row[field]!=null?row[field]:field==='status'?'Kosong':'';});
+  if(kind==='VLAN')mjEl('mjVLANvlanId').readOnly=!!row;
+  mjSetSaving(kind,false);mjDeviceOptions();s.modal=bootstrap.Modal.getOrCreateInstance(mjEl('mj'+kind+'Modal'));s.modal.show();
+}
+function mjPayload(kind){
+  var s=mjUI.kinds[kind],data={},fields=kind==='IPAM'?['blokIP','ipAddress','status','pelanggan','tujuan']:['vlanId','namaLayanan','lokasiOLT','keterangan'];
+  fields.forEach(function(field){data[field]=mjEl('mj'+kind+field).value.trim();});
+  if(s.edit){if(kind==='IPAM')data.id=s.edit.id;data.version=s.edit.version;}
+  return data;
+}
+function mjSubmit(kind,event){
+  event.preventDefault();var s=mjUI.kinds[kind],form=mjEl('mj'+kind+'Form');
+  if(s.saving||!mjCan(s.edit?'edit':'tambah')||!form.reportValidity())return;
+  var data=mjPayload(kind),epoch=mjUI.epoch,owner=mjUI.owner,action=s.edit?'update':'add';
+  mjEl('mj'+kind+'FormError').hidden=true;mjSetSaving(kind,true);
+  mjRpc(action+kind,data,function(record){
+    if(epoch!==mjUI.epoch||owner!==localStorage.getItem('gdap_web_token')){return;}
+    mjSetSaving(kind,false);s.modal.hide();mjNotify(kind+' berhasil disimpan.');mjLoad(kind);
+  },function(e){
+    if(epoch!==mjUI.epoch||owner!==localStorage.getItem('gdap_web_token')){return;}
+    mjSetSaving(kind,false);var box=mjEl('mj'+kind+'FormError');box.textContent=e.message||String(e);box.hidden=false;box.scrollIntoView({block:'nearest'});
+  });
+}
+function mjDelete(kind,row){
+  var s=mjUI.kinds[kind];if(!mjCan('hapus')||s.loading||s.saving||s.error)return;
+  var epoch=mjUI.epoch,owner=mjUI.owner;
+  Swal.fire({icon:'warning',title:'Hapus '+kind+'?',text:kind==='IPAM'?row.ipAddress+' akan dihapus dari inventaris.':('VLAN '+row.vlanId+' akan dihapus dari inventaris.'),showCancelButton:true,confirmButtonText:'Hapus',cancelButtonText:'Batal',confirmButtonColor:'#dc3545'}).then(function(result){
+    if(!result.isConfirmed||epoch!==mjUI.epoch||owner!==localStorage.getItem('gdap_web_token')||!mjCan('hapus')||s.loading||s.saving)return;
+    var data=kind==='IPAM'?{id:row.id,version:row.version}:{vlanId:row.vlanId,version:row.version};s.saving=true;mjState(kind);
+    mjRpc('delete'+kind,data,function(){if(epoch!==mjUI.epoch||owner!==localStorage.getItem('gdap_web_token')){return;}s.saving=false;mjNotify(kind+' berhasil dihapus.');mjLoad(kind);},function(e){if(epoch!==mjUI.epoch||owner!==localStorage.getItem('gdap_web_token')){return;}s.saving=false;mjState(kind);mjNotify(e.message||String(e),true);});
+  });
+}
+
+function mjInitializeDatabase(){
+ if(mjUI.setupBusy||!mjCan('tambah'))return;
+ var epoch=mjUI.epoch,owner=mjUI.owner;mjUI.setupBusy=true;
+ Object.keys(mjUI.kinds).forEach(function(kind){var s=mjUI.kinds[kind];s.seq++;s.loading=false;s.saving=true;mjState(kind);});
+ function current(){return epoch===mjUI.epoch&&owner===localStorage.getItem('gdap_web_token');}
+ mjRpc('setupManajemenJaringan',{},function(){if(!current())return;mjUI.setupBusy=false;Object.keys(mjUI.kinds).forEach(function(kind){mjUI.kinds[kind].saving=false;mjUI.kinds[kind].error='';mjLoad(kind);});mjNotify('Tabel IPAM dan VLAN siap digunakan.');},function(e){if(!current())return;mjUI.setupBusy=false;Object.keys(mjUI.kinds).forEach(function(kind){var s=mjUI.kinds[kind];s.saving=false;s.error=e.message||String(e);mjState(kind);});});
+}
+
+function mjBind(){
+  if(mjUI.bound)return;mjUI.bound=true;
+  Object.keys(mjUI.kinds).forEach(function(kind){
+    var form=mjEl('mj'+kind+'Form'),modal=mjEl('mj'+kind+'Modal');
+    form.addEventListener('submit',function(e){mjSubmit(kind,e);});
+    modal.addEventListener('hide.bs.modal',function(e){if(mjUI.kinds[kind].saving)e.preventDefault();});
+    modal.addEventListener('hidden.bs.modal',function(){mjUI.kinds[kind].edit=null;mjEl('mgTab'+(kind==='IPAM'?'Ipam':'Vlan')).focus();});
+    modal.addEventListener('shown.bs.modal',function(){var input=form.querySelector('input:not([readonly]):not([disabled])');if(input)input.focus();});
+    mjEl('mj'+kind+'Table').addEventListener('click',function(e){var button=e.target.closest('button[data-mj-action]');if(!button||button.disabled)return;var row=mjUI.kinds[kind].table.row(button.closest('tr')).data();if(row){if(button.dataset.mjAction==='edit')mjOpen(kind,row);else mjDelete(kind,row);}});
+  });
+  document.querySelectorAll('[data-mj-setup]').forEach(function(b){b.addEventListener('click',mjInitializeDatabase);});
+  mjEl('mjIPAMstatus').addEventListener('change',mjIPStatus);
+  document.querySelectorAll('[data-mj-add]').forEach(function(b){b.addEventListener('click',function(){mjOpen(b.dataset.mjAdd);});});
+  document.querySelectorAll('[data-mj-reload]').forEach(function(b){b.addEventListener('click',function(){mjLoad(b.dataset.mjReload);});});
+  window.addEventListener('gis:load-end',mjDeviceOptions);
+}
+// Demo only: no RPC calls and no changes to IPAM, VLAN, or physical connections.
+var mjTopology = { network: null, loading: null, direction: 'UD', nodes: null };
+function mjTopologyMessage(message, failed) {
+  var status=mjEl('mjTopologyStatus'),retry=mjEl('mjTopologyRetry');
+  if(status)status.textContent=message;
+  if(retry)retry.hidden=!failed;
+}
+function mjTopologyLibrary() {
+  if(window.vis && typeof window.vis.Network==='function')return Promise.resolve(window.vis);
+  if(mjTopology.loading)return mjTopology.loading;
+  mjTopology.loading=new Promise(function(resolve,reject){
+    var script=document.createElement('script'),timer;
+    script.src='https://unpkg.com/vis-network@10.1.5/standalone/umd/vis-network.min.js';
+    script.async=true;
+    function finish(error){
+      clearTimeout(timer);script.onload=script.onerror=null;
+      if(error){script.remove();reject(error);}else resolve(window.vis);
+    }
+    script.onload=function(){finish(window.vis && typeof window.vis.Network==='function'?null:new Error('Library diagram tidak tersedia.'));};
+    script.onerror=function(){finish(new Error('Gagal memuat Vis Network. Periksa koneksi internet lalu coba lagi.'));};
+    timer=setTimeout(function(){finish(new Error('Waktu pemuatan diagram habis. Silakan coba lagi.'));},20000);
+    document.head.appendChild(script);
+  }).catch(function(error){mjTopology.loading=null;throw error;});
+  return mjTopology.loading;
+}
+function mjTopologyVisible() {
+  var panel=mjEl('mgPanelTopology'),container=mjEl('networkTopology');
+  return mjCan('lihat') && panel && !panel.hidden && container && container.clientWidth>0;
+}
+function renderTopologiLogikal() {
+  if(!mjTopologyVisible())return Promise.resolve();
+  if(mjTopology.network){mjTopology.network.redraw();return Promise.resolve(mjTopology.network);}
+  mjTopologyMessage('Memuat diagram simulasi…',false);
+  return mjTopologyLibrary().then(function(vis){
+    // A user may switch tabs while the CDN is loading. Never initialize a hidden canvas.
+    if(!mjTopologyVisible())return;
+    if(mjTopology.network){mjTopology.network.redraw();return mjTopology.network;}
+    var nodes=new vis.DataSet([
+      {id:'internet',label:'Cloud/Internet',level:0,shape:'ellipse',color:{background:'#e0f2fe',border:'#0284c7'}},
+      {id:'core',label:'Core Router\n(MikroTik)',level:1,shape:'box',color:{background:'#ede9fe',border:'#7c3aed'}},
+      {id:'olt',label:'OLT Jabon',level:2,shape:'database',color:{background:'#d1fae5',border:'#059669'}},
+      {id:'switch',label:'Switch Distribusi',level:2,shape:'box',color:{background:'#d1fae5',border:'#059669'}},
+      {id:'vlan10',label:'VLAN 10\n(PPPoE)',level:3,shape:'box',color:{background:'#fef3c7',border:'#d97706'}},
+      {id:'vlan20',label:'VLAN 20\n(Hotspot)',level:3,shape:'box',color:{background:'#fef3c7',border:'#d97706'}},
+      {id:'ip',label:'IP 192.168.10.x',level:3,shape:'box',color:{background:'#fef3c7',border:'#d97706'}}
+    ]);
+    var edges=new vis.DataSet([
+      {from:'internet',to:'core'},{from:'core',to:'olt'},{from:'core',to:'switch'},
+      {from:'olt',to:'vlan10'},{from:'olt',to:'vlan20'},{from:'switch',to:'ip'}
+    ]);
+    mjTopology.nodes=nodes;
+    mjTopology.network=new vis.Network(mjEl('networkTopology'),{nodes:nodes,edges:edges},{
+      autoResize:true,
+      layout:{hierarchical:{enabled:true,direction:mjTopology.direction,sortMethod:'directed',levelSeparation:140,nodeSpacing:210,treeSpacing:240}},
+      physics:{enabled:false},
+      nodes:{font:{face:'Arial',size:16,color:'#172033'},margin:16,borderWidth:2,shadow:false},
+      edges:{arrows:{to:{enabled:true,scaleFactor:0.8}},color:{color:'#64748b',highlight:'#5b55db'},width:2,smooth:{enabled:true,type:'cubicBezier',forceDirection:mjTopology.direction==='UD'?'vertical':'horizontal',roundness:0.4}},
+      interaction:{dragNodes:true,dragView:true,zoomView:true,hover:true,keyboard:{enabled:true,bindToWindow:false}}
+    });
+    mjTopologyMessage('Simulasi • 7 node, 6 hubungan. Garis menunjukkan hubungan logikal contoh, bukan status koneksi online.',false);
+    mjTopologyUnlock();mjTopologyFit();return mjTopology.network;
+  }).catch(function(error){mjTopologyMessage(error.message||'Diagram belum dapat ditampilkan.',true);});
+}
+function mjTopologyFit() {
+  if(mjTopology.network && mjTopologyVisible())mjTopology.network.fit({animation:false});
+}
+// Retain automatic positions, then release both axes for free dragging.
+function mjTopologyUnlock() {
+  var network=mjTopology.network;
+  if(!network || !mjTopology.nodes)return;
+  var positions=network.getPositions();
+  network.setOptions({layout:{hierarchical:{enabled:false}},physics:{enabled:false}});
+  mjTopology.nodes.update(Object.keys(positions).map(function(id){
+    return {id:id,x:positions[id].x,y:positions[id].y,fixed:{x:false,y:false}};
+  }));
+}
+function mjTopologyArrange() {
+  if(!mjTopology.network || !mjTopologyVisible())return;
+  mjTopology.network.setOptions({layout:{hierarchical:{enabled:true,direction:mjTopology.direction}},physics:{enabled:false},edges:{smooth:{forceDirection:mjTopology.direction==='UD'?'vertical':'horizontal'}}});
+  mjTopologyUnlock();mjTopologyFit();
+}
+function mjTopologyDirection(direction) {
+  if(direction!=='UD' && direction!=='LR')return;
+  mjTopology.direction=direction;
+  mjTopologyArrange();
+}
+</script>
+

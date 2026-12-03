@@ -1,0 +1,23 @@
+import fs from 'node:fs/promises';import assert from 'node:assert/strict';import {randomBytes,webcrypto} from 'node:crypto';import {encodePassword} from '../functions/_shared/credentials.mjs';
+const directory=new URL('../exports/wo-paging-20261122/',import.meta.url),subject='abababab-abab-4aba-8aba-abababab1122',username='migration-paging-fixture';
+if(process.argv[2]==='prepare'){
+ await fs.mkdir(directory,{recursive:false});const password=randomBytes(24).toString('hex'),hash=await encodePassword(password,webcrypto);await fs.writeFile(new URL('identity.json',directory),JSON.stringify({password}),{mode:0o600});
+ await fs.writeFile(new URL('seed.sql',directory),`begin;insert into gdap_private.accounts(subject,username,display_name,role_name) values('${subject}','${username}','Paging Fixture','Administrator');insert into gdap_private.credentials(subject,password_hash) values('${subject}','${hash}');insert into gdap_private.permissions(subject,module,action) select '${subject}',module,'lihat' from unnest(array['dashboard','tiket']) module;commit;select 'Read-only paging fixture ready' as result;`);console.log('Private paging fixture prepared.');
+}else{
+ const {password}=JSON.parse(await fs.readFile(new URL('identity.json',directory),'utf8')),endpoint='https://ynfqolxzidbjvrujkbda.supabase.co/functions/v1/gdap-compatible';let token,checks=0;const check=(x,label)=>{assert.ok(x,label);checks++;};
+ async function call(body,auth=token){const started=performance.now(),response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json',...(auth?{Authorization:'Bearer '+auth}:{})},body:JSON.stringify(body),signal:AbortSignal.timeout(60000)}),text=await response.text();return {status:response.status,ms:Math.round(performance.now()-started),bytes:Buffer.byteLength(text),...JSON.parse(text)};}
+ try{
+  const login=await call({method:'prosesLogin',args:[username,password]});check(login.ok,'Fixture login');token=login.data.token;
+  if(process.argv[2]==='handoff'){const native=await call({action:'login',username,password}),ticket=await call({action:'web_ticket',token:native.token});await fs.writeFile(new URL('browser.json',directory),JSON.stringify({url:'https://gdap-team-development.invalid/#gdap_android='+ticket.ticket}));console.log('Private paging browser handoff prepared.');}
+  else{
+   check((await call({method:'getWorkOrderPage',args:[{}]},null)).status===401,'Anonymous access denied');
+   check((await call({method:'getWorkOrderPage',args:[{pageSize:11}]})).status===400,'Invalid page size denied');
+   const q={tab:'Selesai',pageSize:10,metadata:false},first=await call({method:'getWorkOrderPage',args:[q]}),second=await call({method:'getWorkOrderPage',args:[{...q,page:2}]});check(first.ok&&second.ok,'Pages load');check(first.data.rows.length===10&&first.data.performance.sqlPaging===true,'SQL returns requested row count');check(!first.data.mapRows&&!first.data.kinerja,'Metadata can be omitted');check(first.data.rows.every(a=>!second.data.rows.some(b=>a.ID_WO===b.ID_WO)),'Pages do not overlap');
+   const detail=await call({method:'getWorkOrderDetail',args:[first.data.rows[0].ID_WO]});check(detail.ok&&detail.data.ID_WO===first.data.rows[0].ID_WO,'Indexed detail load');
+   const filtered=await call({method:'getWorkOrderPage',args:[{...q,search:first.data.rows[0].ID_WO,metadata:true}]});check(filtered.ok&&filtered.data.total===1&&filtered.data.mapRows.length===1&&Array.isArray(filtered.data.technicians),'Search and metadata retained');
+   const exp=await call({method:'getWorkOrderPage',args:[{...q,mode:'export'}]});check(exp.ok&&/^[a-f0-9]{64}$/.test(exp.data.revision),'Export revision');check((await call({method:'getWorkOrderPage',args:[{...q,mode:'export',revision:exp.data.revision,page:2}]})).ok,'Consistent export next page');const stale=await call({method:'getWorkOrderPage',args:[{...q,mode:'export',revision:'0'.repeat(64)}]});check(stale.status===409,'Stale export rejected: '+stale.status+'/'+stale.error?.code);
+   const batch=await Promise.all(Array.from({length:8},(_,i)=>call({method:'getWorkOrderPage',args:[{...q,page:i%5+1}]})));check(batch.every(r=>r.ok&&r.data.rows.length===10&&r.data.performance.sqlPaging===true),'Eight concurrent read requests');const times=batch.map(r=>r.ms).sort((a,b)=>a-b);
+   const result={checks,passed:true,concurrentReads:8,p50Ms:times[3],maxMs:times.at(-1),sqlServerMs:batch.map(r=>r.data.performance.serverMs),pageBytes:first.bytes,rowsPerPage:10,totalFiltered:first.data.total,operationalWrites:0,representativeMassLoadTest:false};await fs.writeFile(new URL('results.json',directory),JSON.stringify(result,null,2));console.log(JSON.stringify(result));
+  }
+ }finally{if(token)await call({method:'logoutSesiWeb',args:[]}).catch(()=>{});}
+}

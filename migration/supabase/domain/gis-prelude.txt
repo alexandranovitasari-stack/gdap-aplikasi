@@ -1,0 +1,20 @@
+  const ID_SPREADSHEET_GIS='supabase-private-domain';
+  const clone=value=>JSON.parse(JSON.stringify(value));
+  let pending=null;
+  const properties=clone(context.sequences||{});
+  const localLock=Object.freeze({waitLock(){},tryLock(){return true;},releaseLock(){}});
+  // These adapters only support in-memory domain planning. They do not acquire
+  // database locks. Atomic storage and revision checks happen in PostgreSQL.
+  const LockService=Object.freeze({getScriptLock:()=>localLock});
+  const readWorkbook=createReadWorkbook(context.tables||{});
+  const SpreadsheetApp=Object.freeze({openById:()=>readWorkbook});
+  const PropertiesService=Object.freeze({getScriptProperties:()=>Object.freeze({
+    getProperty:key=>{if(!key.startsWith('GIS_ASSET_SEQ_'))throw Error('Unsupported domain property');return properties[key]??null;},
+    setProperty:(key,value)=>{if(!key.startsWith('GIS_ASSET_SEQ_'))throw Error('Unsupported domain property');properties[key]=String(value);}
+  })});
+  const Utilities=Object.freeze({
+    DigestAlgorithm:Object.freeze({SHA_256:'SHA-256'}),Charset:Object.freeze({UTF_8:'utf8'}),
+    computeDigest:(algorithm,value)=>{if(algorithm!=='SHA-256')throw Error('Unsupported digest');return Array.from(createHash('sha256').update(typeof value==='string'?value:Buffer.from(value)).digest());},
+    base64EncodeWebSafe:value=>Buffer.from(value).toString('base64').replace(/\+/g,'-').replace(/\//g,'_'),
+    getUuid:()=>randomUUID()
+  });

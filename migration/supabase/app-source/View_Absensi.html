@@ -1,0 +1,120 @@
+<!-- DINDING KAMAR SPA (WAJIB ADA AGAR TIDAK BOCOR) -->
+  <div class="gdap-attendance"><div class="attendance-heading"><div><span class="attendance-eyebrow">GDAP / RUANG KERJA</span><h2>Kehadiran &amp; jadwal kerja</h2><p>Mulai hari kerja dengan pencatatan kehadiran yang tertib.</p></div>
+    
+    <!-- TOMBOL KEMBALI ANTI-BLANK -->
+    <button type="button" onclick="navigasiAman('dashboardView'); document.getElementById('headerTitle').innerHTML = '<i class=\'bx bx-menu\'></i> Dashboard Utama'; window.scrollTo(0,0);" class="btn attendance-back">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10 6-6 6 6 6M4 12h16"/></svg> Kembali ke menu
+    </button>
+    
+    </div><div class="attendance-layout"><aside class="attendance-aside"><div class="attendance-intro"><span class="attendance-eyebrow">SETIAP HARI, TERENCANA.</span><h3>Siap terhubung.<br>Siap bertugas.</h3><p>Lihat jadwal Anda dan lengkapi absensi sebelum memulai pekerjaan.</p><div class="attendance-intro-foot">CONNECTED IN YOUR LIVE</div></div><section id="jadwalPribadiAbsensi" class="attendance-schedule" aria-label="Jadwal kerja mingguan" aria-live="polite">Memuat jadwal Anda…</section></aside><div class="card attendance-card">
+      <div class="attendance-card-heading"><div class="attendance-face"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H4v4M16 3h4v4M4 17v4h4M20 17v4h-4"/><circle cx="12" cy="9" r="3"/><path d="M7 18a5 5 0 0 1 10 0"/></svg></div><div><span class="attendance-eyebrow">PENCATATAN KEHADIRAN</span><h4>Absensi karyawan</h4><p>Verifikasi foto &amp; lokasi sebelum bertugas.</p></div></div>
+      <div class="card-body attendance-body">
+        <div class="d-flex align-items-center p-3 mb-4 attendance-identity" style="background: #f8f9fa; border: 1px solid #edf2f7; border-radius: 16px;">
+          <div class="bg-primary text-white rounded-circle d-flex align-items-center justify-content-center me-3 shadow-sm" style="width: 45px; height: 45px; font-size: 1.2rem;"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3"/><path d="M6 20v-2a6 6 0 0 1 12 0v2"/></svg></div>
+          <div>
+            <small class="text-muted d-block fw-bold" style="font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.5px;">AKUN KARYAWAN</small>
+            <span class="fw-bold text-dark fs-6" id="namaKaryawanText">Memeriksa nama...</span>
+          </div>
+        </div>
+
+        <div id="loadingStatus" class="alert alert-info py-2 mb-3 fw-bold shadow-sm" style="border-radius: 12px;"><span class=woi-clock aria-hidden=true></span> Sedang memeriksa data absensi Anda...</div>
+
+        <div id="statusSelesai" class="alert alert-success fw-bold shadow-sm py-4 text-center" style="display:none; border-radius: 16px;">
+          <span style="font-size: 2rem; display: block; margin-bottom: 10px;"><i class="bx bx-check-circle" aria-hidden="true"></i></span>
+          Anda sudah menyelesaikan tugas dan absen pulang hari ini.<br><br>Selamat beristirahat!
+        </div>
+
+        <div id="formAbsenWrapper" style="display:none;">
+          <div id="boxTimer" class="p-3 mb-4 rounded shadow-sm text-center" style="display:none; border: 2px solid #dee2e6; border-radius: 16px;">
+            <div class="small fw-bold mb-1" id="labelTimer">Sisa Waktu Kerja (8 Jam)</div>
+            <div class="fs-1 fw-bold" id="angkaTimer" style="letter-spacing: 2px;">00:00:00</div>
+          </div>
+
+          <div class="camera-box text-center mb-4 attendance-camera" style="border: 2px dashed #b6d4fe; border-radius: 20px; padding: 15px; background: #fcfdfe;">
+            <label class="form-label fw-bold text-primary d-block mb-3" style="font-size: 0.9rem;"><span class=woi-camera aria-hidden=true></span> Foto kehadiran <span class="attendance-required">Wajib</span></label>
+            <p class="attendance-camera-hint">Ambil selfie yang jelas agar wajah mudah dikenali.</p>
+            <button type="button" class="btn w-100 py-3 fw-bold shadow-sm d-flex align-items-center justify-content-center gap-2" style="border-radius: 14px; background: linear-gradient(135deg, #0d6efd, #00d2ff); color: white; border: none; font-size: 1rem;" onclick="document.getElementById('fotoAbsenFinal').click();">
+              <span style="font-size: 1.3rem;"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6l2-3h4l2 3h4v14H4V6Z"/><circle cx="12" cy="12" r="3"/></svg></span> Buka kamera absensi
+            </button>
+            <input type="file" id="fotoAbsenFinal" accept="image/*" capture="user" style="opacity: 0; position: absolute; z-index: -1; width: 1px; height: 1px;" onchange="previewFoto(event)">
+            <img id="previewKamera" class="mt-3 shadow-sm" style="display:none; width: 100%; max-height: 250px; object-fit: cover; border-radius: 16px; border: 4px solid #fff;">
+            <canvas id="kanvas" style="display:none;"></canvas>
+            <input type="hidden" id="base64Foto" value="">
+          </div>
+
+          <div class="mb-3 attendance-field">
+            <label for="statusKehadiran" class="form-label fw-bold text-secondary mb-1" style="font-size: 0.85rem;">Status Kehadiran</label>
+            <select id="statusKehadiran" class="form-select form-select-lg shadow-sm border-0" style="background-color: #f1f5f9; border-radius: 14px; font-size: 0.95rem;" onchange="cekStatusIzinTelat()">
+              <option value="Hadir">Hadir (Kerja Normal)</option>
+              <option value="Izin Telat">Izin Datang Terlambat</option>
+              <option value="Izin">Izin Seharian (Ada Keperluan)</option>
+              <option value="Sakit">Sakit</option>
+              <option value="Cuti">Cuti / Libur</option>
+            </select>
+          </div>
+
+          <div id="boxEstimasiTiba" style="display: none;" class="mb-3">
+            <label for="estimasiJamTiba" class="form-label fw-bold text-warning mb-1" style="font-size: 0.85rem;">Jam Berapa Tiba di Lokasi?</label>
+            <input type="time" id="estimasiJamTiba" class="form-control form-control-lg shadow-sm border-0" style="background-color: #fef9c3; border-radius: 14px; color: #854d0e;">
+          </div>
+
+          <div class="mb-4">
+            <label for="catatanKaryawan" class="form-label fw-bold text-secondary mb-1" style="font-size: 0.85rem;">Catatan tambahan</label>
+            <input type="text" id="catatanKaryawan" class="form-control form-control-lg shadow-sm border-0" placeholder="Tulis alasan jika izin/sakit..." style="background-color: #f1f5f9; border-radius: 14px; font-size: 0.95rem;">
+          </div>
+
+          <div class="row g-2">
+            <div class="col-12" id="btnMasukWrapper" style="display:none;">
+              <button type="button" id="btnMasuk" onclick="prosesAbsensi('Masuk')" class="btn btn-lg w-100 fw-bold text-white mt-2" style="background: linear-gradient(135deg, #198754, #20c997); border: none; border-radius: 50px; padding: 15px 0; font-size: 1.1rem; box-shadow: 0 8px 20px rgba(25, 135, 84, 0.3);">
+                <i class="bx bx-send" aria-hidden="true"></i> Absen masuk
+              </button>
+            </div>
+            <div class="col-12" id="btnPulangWrapper" style="display:none;">
+              <button type="button" id="btnPulang" onclick="prosesAbsensi('Pulang')" class="btn btn-lg w-100 fw-bold text-white mt-2" style="background: linear-gradient(135deg, #dc3545, #ff4d4d); border: none; border-radius: 50px; padding: 15px 0; font-size: 1.1rem; box-shadow: 0 8px 20px rgba(220, 53, 69, 0.3);">
+                <i class="bx bx-moon" aria-hidden="true"></i> Absen pulang
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  </div>
+  <!-- MODAL PENGAJUAN LEMBUR -->
+  <div id="modalLembur" style="display:none; position:fixed; z-index:9999; left:0; top:0; width:100%; height:100%; overflow:auto; background-color:rgba(0,0,0,0.7);">
+    <div style="background-color:#fff; margin:15% auto; padding:20px; border-radius:16px; width:90%; max-width:400px; position:relative;">
+      <button type="button" class="btn-close-modal" onclick="tutupModalLembur()" style="position: absolute; right: 15px; top: 15px; background: none; border: none; font-size: 20px; cursor: pointer; color: #999;">✖</button>
+      <h3 style="margin-top:0; font-size:18px; font-weight:bold;">Pengajuan Lembur</h3>
+      <p style="font-size:13px; color:#666; margin-bottom:15px;">Durasi + minimal 2 jam (10 jam kotor). Setelah dipotong 1 jam istirahat, potensi lembur minimal 1 jam. Lembur disahkan setelah ACC.</p>
+      
+      <div id="grupWO" style="margin-bottom:15px;">
+        <label style="display:block; font-size:14px; margin-bottom:5px; font-weight:bold;">ID Tiket (WO) <span style="color:red;">*</span></label>
+        <input type="text" id="inputIDWO" class="form-control shadow-sm border-0" placeholder="Contoh: WO-202609-123" style="background-color: #f1f5f9;">
+      </div>
+      
+      <div style="margin-bottom:20px;">
+        <label style="display:block; font-size:14px; margin-bottom:5px; font-weight:bold;">Catatan / Alasan Lembur <span style="color:red;">*</span></label>
+        <textarea id="inputCatatanLembur" rows="3" class="form-control shadow-sm border-0" placeholder="Contoh: Penyambungan kabel putus..." style="background-color: #f1f5f9;"></textarea>
+      </div>
+      
+      <div style="display: flex; flex-direction: column; gap: 10px;">
+        <button type="button" onclick="kirimPengajuanLembur()" class="btn btn-primary fw-bold" style="border-radius:10px;">Kirim & Ajukan Lembur</button>
+        <div style="display: flex; gap: 10px;">
+          <button type="button" onclick="tutupModalLembur()" class="btn btn-secondary fw-bold" style="width:40%; border-radius:10px;">Kembali</button>
+          <button type="button" onclick="pulangTanpaLembur()" class="btn btn-danger fw-bold" style="width:60%; border-radius:10px;">Pulang Normal</button>
+        </div>
+      </div>
+    </div>
+  </div> 
+<!-- TUTUP DINDING KAMAR -->
+<style id="gdap-attendance-premium">
+#absensiView .gdap-attendance{max-width:1080px;margin:0 auto;color:var(--text-main)}
+.attendance-heading{display:flex;align-items:center;justify-content:space-between;gap:20px;margin-bottom:28px}.attendance-eyebrow{font-size:10px;font-weight:750;letter-spacing:1.6px;color:var(--text-muted);display:block}.attendance-heading h2{font-size:28px;letter-spacing:-.8px;font-weight:750;margin:8px 0}.attendance-heading p{font-size:13px;color:var(--text-muted);margin:0}
+#absensiView .attendance-back{background:var(--bg-surface);border:1px solid var(--border-color);color:var(--text-main);white-space:nowrap;min-height:42px;font-size:12px;padding:10px 14px;flex-shrink:0}.attendance-layout{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:24px;align-items:start}.attendance-aside{display:grid;gap:20px;min-width:0}.attendance-intro{padding:30px;border-radius:20px;background:#10243e;color:#fff;position:relative;overflow:hidden}.attendance-intro:after{content:'';position:absolute;width:180px;height:180px;border:1px solid #ffffff12;border-radius:50%;right:-80px;top:-70px;box-shadow:0 0 0 28px #ffffff04,0 0 0 56px #ffffff03;pointer-events:none}.attendance-intro .attendance-eyebrow{color:#a8bed8;font-size:9px}.attendance-intro h3{font-size:30px;font-weight:700;letter-spacing:-.7px;line-height:1.3;margin:20px 0 14px}.attendance-intro p{color:#b9c9dd;font-size:13px;line-height:1.8;max-width:280px;margin:0}.attendance-intro-foot{border-top:1px solid #ffffff20;margin-top:26px;padding-top:17px;color:#c8d4e4;letter-spacing:2px;font-size:9px}
+.attendance-schedule{border:1px solid var(--border-color);border-radius:18px;background:var(--bg-surface);overflow:hidden;min-width:0}.attendance-schedule-head{padding:22px 22px 18px;border-bottom:1px solid var(--border-color)}.attendance-schedule-head h3{font-size:15px;font-weight:700;margin:0 0 6px;display:flex;align-items:center;gap:8px}.attendance-schedule-head p{font-size:11px;color:var(--text-muted);margin:0}.attendance-week{padding:10px 14px}.attendance-day{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 10px;border-bottom:1px solid var(--border-color);font-size:12px;border-radius:0}.attendance-day:last-child{border-bottom:0}.attendance-day-label{display:flex;align-items:center;gap:10px;min-width:0}.attendance-date{display:flex;align-items:center;justify-content:center;flex-direction:column;width:36px;height:40px;flex-shrink:0;border-radius:9px;background:var(--bg-soft);font-weight:700;font-size:16px;line-height:1.3}.attendance-date small{font-size:8px;letter-spacing:.6px;font-weight:600;color:var(--text-muted)}.attendance-day-name{font-size:12px;font-weight:600}.attendance-day-tag{font-size:9px;color:var(--primary);display:block;margin-top:2px}.attendance-day time{font-variant-numeric:tabular-nums;font-size:11px;font-weight:650;white-space:nowrap}.attendance-day.is-today{background:var(--primary-light);border-radius:10px;border-color:transparent;margin:3px 0}.attendance-day.is-today .attendance-date{background:var(--bg-surface);color:var(--primary)}.attendance-day.is-off time{color:var(--text-muted)}
+#absensiView .attendance-card{margin:0!important;border-radius:20px!important;box-shadow:0 12px 36px #10243e08!important}.attendance-card-heading{padding:26px 26px 22px;display:flex;align-items:center;gap:14px;border-bottom:1px solid var(--border-color)}.attendance-face{width:54px;height:54px;border-radius:15px;background:var(--primary-light);color:var(--primary);display:grid;place-items:center;flex-shrink:0}.attendance-card-heading h4{font-size:21px;letter-spacing:-.5px;font-weight:750;margin:5px 0}.attendance-card-heading p{font-size:12px;color:var(--text-muted);margin:0}.attendance-card-heading .attendance-eyebrow{font-size:8px;letter-spacing:1.1px}#absensiView .attendance-body{padding:24px!important}#absensiView .attendance-identity{border-radius:12px!important;margin-bottom:22px!important;padding:14px!important}#absensiView .attendance-identity>div:first-child{width:40px!important;height:40px!important;background:var(--primary-light)!important;color:var(--primary)!important;box-shadow:none!important}#absensiView #namaKaryawanText{display:flex;flex-wrap:wrap;align-items:center;gap:7px;font-size:14px!important;margin-top:3px}#absensiView #namaKaryawanText .badge{margin:0!important;font-size:9px;background:var(--primary-light)!important;color:var(--primary)!important;font-weight:600}#absensiView .attendance-identity small{font-size:8px!important;letter-spacing:1px!important}
+#absensiView .attendance-camera{border:1px dashed #a9bddd!important;padding:22px!important;background:var(--bg-soft)!important;border-radius:14px!important}#absensiView .attendance-camera label{display:flex!important;align-items:center;justify-content:center;gap:6px;margin:0!important;font-size:13px!important;color:var(--text-main)!important}.attendance-required{font-size:9px;padding:3px 7px;border:1px solid var(--border-color);border-radius:5px;color:var(--text-muted);font-weight:500}.attendance-camera-hint{font-size:11px;line-height:1.6;color:var(--text-muted);margin:8px 0 16px}#absensiView .attendance-camera button{min-height:46px!important;padding:12px!important;background:#245edb!important;font-size:12px!important;border:0}#absensiView .attendance-camera button>span{font-size:17px!important}#absensiView .attendance-body .form-label{font-size:12px!important;color:var(--text-main)!important;margin-top:0;margin-bottom:8px!important;font-weight:600!important}#absensiView .attendance-body .form-control,#absensiView .attendance-body .form-select{border-radius:10px!important;font-size:13px!important;min-height:46px!important}#absensiView .attendance-body #btnMasuk,#absensiView .attendance-body #btnPulang{min-height:48px;padding:13px 16px!important;font-size:13px!important;border-radius:11px!important;margin-top:0!important}#absensiView .attendance-body #btnMasuk{background:#117b59!important}#absensiView .attendance-body #btnPulang{background:#b93d50!important}#absensiView .attendance-body #boxTimer{border-radius:12px!important;padding:18px!important}#absensiView #angkaTimer{font-size:34px!important;font-weight:750!important}#absensiView #labelTimer{font-size:11px!important}#absensiView #loadingStatus{font-size:12px;padding:14px!important;line-height:1.7}#absensiView #statusSelesai{font-size:13px;line-height:1.8}
+@media(max-width:767px){.attendance-heading{align-items:flex-start;gap:14px;margin-bottom:20px;flex-wrap:wrap}.attendance-heading h2{font-size:24px}.attendance-heading p{font-size:12px}.attendance-heading .attendance-eyebrow{font-size:9px}.attendance-layout{grid-template-columns:1fr;gap:18px}.attendance-intro{display:none}.attendance-schedule-head{padding:18px}.attendance-week{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:10px;gap:5px}.attendance-day{padding:9px 7px;gap:6px;border:1px solid var(--border-color);border-radius:10px;flex-wrap:wrap}.attendance-day:last-child{border:1px solid var(--border-color)}.attendance-day.is-today{margin:0;border-color:#8fb2ef}.attendance-day-label{gap:7px}.attendance-day time{font-size:10px}.attendance-date{width:28px;height:34px;font-size:14px}.attendance-day-name{font-size:11px}.attendance-day-tag{font-size:8px}#absensiView .attendance-body{padding:20px!important}.attendance-card-heading{padding:22px 20px}.attendance-card-heading h4{font-size:20px}#absensiView .attendance-body .form-control,#absensiView .attendance-body .form-select{font-size:16px!important}}
+@media(max-width:767px){.attendance-week{display:flex;overflow-x:auto;gap:8px;padding:12px;scroll-snap-type:x proximity}.attendance-day{flex:0 0 132px;flex-direction:column;align-items:flex-start;padding:12px;gap:12px;scroll-snap-align:start}.attendance-day time{font-size:12px}.attendance-day-name{font-size:12px}.attendance-date{width:32px;height:38px}.attendance-schedule-head:after{content:'Geser untuk melihat hari lainnya →';display:block;font-size:10px;color:var(--text-muted);margin-top:8px}.attendance-day:last-child{border-bottom:1px solid var(--border-color)}}
+</style>

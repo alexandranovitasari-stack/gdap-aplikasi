@@ -1,0 +1,19 @@
+ const workbook=createReadWorkbook(context.tables);
+ const SpreadsheetApp=Object.freeze({openByUrl:()=>workbook,openById:()=>workbook,getActiveSpreadsheet:()=>workbook,flush:()=>{throw Error('Read model attempted a database write');}});
+ const Utilities=Object.freeze({
+  DigestAlgorithm:Object.freeze({SHA_256:'SHA-256'}),Charset:Object.freeze({UTF_8:'utf8'}),formatDate,
+  computeDigest:(algorithm,value)=>{if(algorithm!=='SHA-256')throw Error('Unsupported digest');return Array.from(createHash('sha256').update(value).digest());},
+  base64EncodeWebSafe:value=>Buffer.from(value).toString('base64').replace(/\+/g,'-').replace(/\//g,'_'),
+  getUuid:()=>randomUUID()
+ });
+ const LockService=Object.freeze({getScriptLock:()=>Object.freeze({waitLock(){},tryLock:()=>true,releaseLock(){}})});
+ const Session=Object.freeze({getScriptTimeZone:()=> 'Asia/Jakarta'});
+ const ScriptApp=Object.freeze({getService:()=>Object.freeze({getUrl:()=>context.appUrl||''})});
+ const propertyState=structuredClone(context.properties||{}),propertyChanges={};
+ function propertyKey_(key){if(!/^PSB_(LINK_|TOKEN_|RATE_)/.test(key))throw Error('Unsupported property write');}
+ const PropertiesService=Object.freeze({getScriptProperties:()=>Object.freeze({
+  getProperty:key=>key==='ROLE_ACCESS_V1'?JSON.stringify(context.rolePolicy):propertyState[key]??null,
+  setProperty(key,value){propertyKey_(key);propertyState[key]=String(value);propertyChanges[key]=String(value);},
+  deleteProperty(key){propertyKey_(key);delete propertyState[key];propertyChanges[key]=null;}
+ })});
+ function androidGpsHash_(value){return createHash('sha256').update(String(value)).digest('hex');}

@@ -1,0 +1,14 @@
+<div class="gdap-page-heading"><div class="gdap-page-title"><div class="gdap-page-icon"><span class="woi-route" aria-hidden="true"></span></div><div><span class="gdap-eyebrow">GDAP / RUANG KERJA</span><h2>Pekerjaan & rute saya</h2><p>Atur langkah hari ini, temukan lokasi tugas, dan selesaikan pekerjaan dengan mudah.</p></div></div></div><div class="d-flex gap-2 flex-wrap mb-3"><button class="btn btn-light" onclick="kalkulatorModalObj.show()"><i class="bx bx-calculator"></i> Kalkulator kabel</button><button class="btn btn-light" onclick="bukaRiwayatTeknisi()"><i class="bx bx-history"></i> Riwayat saya</button></div>  <div class="dash-card mb-3 shadow-sm border-0 p-0 overflow-hidden" id="wadahPetaTeknisi">
+     <div class="d-flex flex-wrap justify-content-between align-items-center py-2 px-3 border-bottom">
+        <b class="mb-0 fs-6"><i class="bx bx-map-alt" aria-hidden="true"></i> Peta Rute Tugas Saya</b>
+        <div class="btn-group shadow-sm mt-1 mt-md-0">
+           <button id="btnFsPetaTeknisi" class="btn btn-sm btn-outline-light fw-bold" onclick="toggleLayarPenuhPetaTeknisi()"><i class="bx bx-expand" aria-hidden="true"></i> Penuh</button>
+           <button class="btn btn-sm btn-light text-success fw-bold" onclick="if(petaTeknisi && petaTeknisi.markerLokasiSaya) petaTeknisi.setView(petaTeknisi.markerLokasiSaya.getLatLng(), 15)"><i class="bx bx-current-location" aria-hidden="true"></i> Pusatkan</button>
+           <button id="btnToggleRiwayatPeta" class="btn btn-sm btn-warning fw-bold text-dark" onclick="toggleRiwayatDiPeta()"><i class="bx bx-history" aria-hidden="true"></i> Riwayat</button>
+        </div>
+     </div>
+     <div id="badanPetaTeknisi" class="collapse show"><div id="mapTeknisi" style="height: 350px; width: 100%; z-index: 1;"></div></div>
+  </div>
+  <button id="btnUrutJarak" class="btn btn-primary w-100 mb-4 fw-bold py-3 shadow-sm" onclick="urutkanJarak()"><span class="neon-label"><i class="bx bx-map" aria-hidden="true"></i> Urutkan GPS Tugas Terdekat</span></button>
+  <div id="techTaskList"></div>
+  <button id="techSosPlaceholder" style="display:none;">SOS</button>

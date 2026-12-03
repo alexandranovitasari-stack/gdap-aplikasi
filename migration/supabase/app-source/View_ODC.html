@@ -1,0 +1,125 @@
+<style>
+#gisWorkspace{--gis-surface:#fff;--gis-ink:#17243b;--gis-border:#dce4ef;position:relative;background:var(--gis-surface);color:var(--gis-ink)}
+#gisWorkspace .gis-layout{display:flex;position:relative;height:calc(100vh - 155px);height:calc(100dvh - 155px);min-height:420px;overflow:hidden}
+#gisWorkspace .gis-map-column{display:flex;flex-direction:column;flex:1;min-width:0;min-height:0;position:relative}
+#gisWorkspace .gis-map-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 12px;background:var(--gis-surface);border-bottom:1px solid var(--gis-border);flex-shrink:0;z-index:1001}
+#gisWorkspace .gis-map-toolbar h5{font-size:16px}
+#gisWorkspace .gis-map-actions{display:flex;gap:6px;flex-wrap:wrap}
+#gisWorkspace .gis-map-actions button{min-height:36px}
+#gisWorkspace #mapGIS{flex:1;min-height:0;width:100%;z-index:1}
+#gisWorkspace #gisFilters{flex:0 0 300px;max-width:34%;overflow:auto;border-left:1px solid var(--gis-border);background:var(--gis-surface);overscroll-behavior:contain}
+#gisWorkspace.gis-filters-hidden #gisFilters{display:none}
+#gisWorkspace .gis-filter-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#gisWorkspace .gis-filter-heading h6{margin:0}
+#gisWorkspace .gis-close-button{border:1px solid var(--gis-border);border-radius:8px;background:var(--gis-surface);color:var(--gis-ink);width:40px;height:40px;flex-shrink:0;font-size:24px;line-height:1}
+#gisWorkspace.gis-fullscreen{position:fixed!important;inset:0!important;width:100%!important;height:100vh!important;height:100dvh!important;z-index:1040;margin:0!important;padding:0!important}
+#gisWorkspace.gis-fullscreen .gis-layout{height:100%;min-height:0}
+#gisDetailPanel[hidden]{display:none!important}
+#gisDetailPanel{position:absolute;bottom:0;left:0;right:0;z-index:1002;height:48%;max-height:48%;display:flex;flex-direction:column;background:var(--gis-surface);color:var(--gis-ink);border:1px solid var(--gis-border);border-radius:16px 16px 0 0;box-shadow:0 -6px 24px #17243b30}
+#gisDetailPanel .gis-detail-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;border-bottom:1px solid var(--gis-border);flex-shrink:0}
+#gisDetailTitle{font-size:15px;font-weight:700;overflow-wrap:anywhere;margin:0}
+#gisDetailBody{overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:12px 14px 20px;min-height:0;flex:1;font-size:14px;line-height:1.55;overflow-wrap:anywhere}
+#gisDetailBody>div{min-width:0!important;width:100%}
+#gisDetailBody .small{font-size:13px!important}
+#gisDetailBody table{width:100%;table-layout:fixed;font-size:12px!important}
+#gisDetailBody td,#gisDetailBody th{overflow-wrap:anywhere;white-space:normal}
+#gisDetailBody button,#gisDetailBody a.btn{min-height:40px;white-space:normal}
+#gisWorkspace .leaflet-popup-content{line-height:1.5;overflow-wrap:anywhere}
+@media(max-width:767px){
+ #gisWorkspace .gis-layout{height:calc(100vh - 215px);height:calc(100dvh - 215px);min-height:360px}
+ #gisWorkspace .gis-map-toolbar{gap:8px;padding:10px}
+ #gisWorkspace .gis-map-toolbar h5{width:100%;font-size:16px}
+ #gisWorkspace .gis-map-actions{width:100%;gap:5px}
+ #gisWorkspace .gis-map-actions button{font-size:12px;padding:6px 9px;min-height:40px}
+ #gisWorkspace #gisFilters{position:absolute;right:0;top:0;bottom:0;z-index:1003;width:min(320px,100%);max-width:100%;box-shadow:-6px 0 24px #17243b26}
+ #gisWorkspace.gis-fullscreen .gis-layout{height:100%;min-height:0}
+}
+@media(prefers-reduced-motion:reduce){#gisWorkspace *{scroll-behavior:auto!important}}
+
+
+#gisWorkspace .gis-asset-section summary{cursor:pointer;padding:8px 0;border-bottom:1px solid var(--gis-border);font-size:14px}
+#gisWorkspace .gis-asset-filter{margin:0;padding-top:6px;padding-bottom:6px;min-height:34px}
+#gisWorkspace .gis-asset-filter label{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:600;cursor:pointer}
+#gisWorkspace .gis-asset-count{margin-left:auto;color:#68758a;background:#eef3fa;border-radius:5px;min-width:24px;padding:0 5px;text-align:center;font-size:11px}
+#gisWorkspace .gis-inventory-head{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+#gisWorkspace .gis-inventory-head>div{padding:10px;border:1px solid var(--gis-border);border-radius:8px;text-align:center;font-size:12px}
+#gisWorkspace .gis-inventory-head strong{display:block;font-size:22px;color:#2563eb}
+#gisWorkspace .gis-asset-totals{display:grid;grid-template-columns:1fr;gap:0}
+#gisWorkspace .gis-asset-total{display:flex;justify-content:space-between;gap:8px;padding:7px 2px;border-bottom:1px solid var(--gis-border);font-size:12px}
+#gisWorkspace .gis-asset-total strong{font-variant-numeric:tabular-nums}
+#gisWorkspace .gis-cable-total{display:flex;flex-direction:column;align-items:center;border:1px solid var(--gis-border);border-radius:8px;padding:10px;margin-top:12px;font-size:12px}
+#gisWorkspace .gis-cable-total strong{font-size:18px}
+</style>
+<div class="gdap-page-heading"><div class="gdap-page-title"><div class="gdap-page-icon"><span class="woi-plug" aria-hidden="true"></span></div><div><span class="gdap-eyebrow">GDAP / RUANG KERJA</span><h2>Peta jaringan</h2><p>Lihat aset, koneksi, dan dokumentasi jaringan dari satu peta interaktif.</p></div></div></div><div id="gisWorkspace" class="container-fluid p-0">
+  <div class="gis-layout">
+    <!-- PANEL KIRI (PETA UTAMA) -->
+    <!-- PERBAIKAN: Menggunakan d-flex flex-column agar tata letak tersusun rapi dari atas ke bawah -->
+    <div class="gis-map-column">
+      
+      <!-- HEADER PETA (TIDAK MELAYANG LAGI) -->
+      <div class="gis-map-toolbar">
+        <h5 class="fw-bold text-primary m-0"><i class="bx bx-network-chart" aria-hidden="true"></i> Peta Jaringan FTTH</h5>
+        <div class="gis-map-actions"><button type="button" id="nvAdd" class="btn btn-sm btn-primary" onclick="nvMode('box')">+ Titik</button><button type="button" id="nvCable" class="btn btn-sm btn-outline-primary" onclick="nvMode('cable')">Gambar kabel</button><button type="button" class="btn btn-sm btn-outline-primary" onclick="nvCenter()">Data Center</button>
+          <button type="button" id="gisFilterToggle" class="btn btn-sm btn-outline-primary" aria-controls="gisFilters" aria-expanded="true" onclick="toggleFilterGIS()">Sembunyikan filter</button>
+          <button type="button" id="gisFullscreenToggle" class="btn btn-sm btn-outline-primary" aria-pressed="false" onclick="toggleFullscreenGIS()">Layar penuh</button>
+          <button type="button" class="btn btn-sm btn-outline-primary" onclick="refreshPetaGIS()" title="Muat Ulang Peta" aria-label="Muat ulang peta"><i class="bx bx-refresh" aria-hidden="true"></i></button>
+          <button type="button" id="gisReplacementButton" class="btn btn-sm btn-outline-primary" onclick="bukaPenggantianSegmenGIS()">Ganti Segmen Jaringan</button>
+        </div>
+      </div>
+      <section id="gisDetailPanel" aria-label="Detail perangkat jaringan" hidden>
+        <div class="gis-detail-header"><h6 id="gisDetailTitle">Detail perangkat</h6><button type="button" id="gisDetailClose" class="gis-close-button" aria-label="Tutup detail perangkat" onclick="tutupDetailGIS()">&times;</button></div>
+        <div id="gisDetailBody" role="region" aria-label="Informasi perangkat" tabindex="0"></div>
+      </section>
+            <!-- WADAH PETA LEAFLET (Akan mengisi sisa ruang secara otomatis) -->
+      <div id="mapGIS" class="flex-grow-1 position-relative" style="width: 100%; z-index: 1;">
+          
+          <!-- INDIKATOR LOADING PETA -->
+          <div id="loadingGIS" class="position-absolute top-50 start-50 translate-middle bg-white p-3 rounded shadow-lg text-center" style="z-index: 1050; display: none;">
+            <div class="spinner-border text-primary mb-2" role="status"></div>
+            <div class="fw-bold text-dark small">Menarik Data Infrastruktur...</div>
+          </div>
+          
+      </div>
+    </div>
+    
+    <!-- PANEL KANAN (FILTER & STATISTIK) -->
+    <aside id="gisFilters" aria-label="Filter tampilan dan ringkasan aset">
+      <div class="p-3">
+        
+        <div class="d-flex justify-content-end mb-2"><button type="button" class="gis-close-button" aria-label="Sembunyikan filter" onclick="gisSetFilters(false)">&times;</button></div>
+        <details open class="gis-asset-section">
+          <summary class="fw-bold">Filter Tampilan</summary>
+          <div class="d-flex gap-2 my-2"><button type="button" class="btn btn-sm btn-outline-primary" onclick="pilihSemuaAsetGIS(true)">Pilih semua</button><button type="button" class="btn btn-sm btn-outline-secondary" onclick="pilihSemuaAsetGIS(false)">Sembunyikan semua</button></div>
+          <div id="gisAssetFilters"></div>
+          <div class="form-check form-switch gis-asset-filter border-top pt-2 mt-2"><input class="form-check-input" type="checkbox" id="filterGarisKabel" onchange="terapkanFilterGIS()"><label class="form-check-label text-danger" for="filterGarisKabel">Jalur kabel</label></div>
+        </details>
+        <details open class="gis-asset-section mt-3">
+          <summary class="fw-bold">Ringkasan Aset</summary>
+          <p class="small text-muted my-2">Total seluruh data. Filter hanya mengubah tampilan peta.</p>
+          <div class="gis-inventory-head"><div>Perangkat<strong id="gisTotalNodes">0</strong></div><div>Jalur kabel<strong id="gisTotalCables">0</strong></div></div>
+          <div id="gisAssetTotals" class="gis-asset-totals"></div>
+          <div class="gis-cable-total"><span>Kabel tergelar (estimasi)</span><strong><span id="statKabel">0</span> meter</strong></div>
+          <div class="small text-muted mt-2">Perangkat tampil di peta: <strong id="gisVisibleNodes">0</strong><br>Belum ada koordinat valid: <strong id="gisMissingCoordinates">0</strong></div>
+        </details>
+        <div class="mt-4">
+        </div>
+        
+      </div>
+    </aside>
+  </div>
+</div>
+<style id="gis-desktop-no-scroll">
+@media(min-width:768px){
+ .gis-desktop-popup .leaflet-popup-content{max-height:none!important;overflow:visible!important;margin:18px!important}
+ .gis-desktop-popup .gis-power-scroll,.gis-desktop-popup .gis-ont-scroll{max-height:none!important;overflow:visible!important}
+ .gis-desktop-popup .gis-power-scroll tr[hidden],.gis-desktop-popup .gis-ont-scroll [hidden]{display:none!important}
+ .gis-desktop-wide .gis-popup-columns{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px;margin-top:10px}
+ .gis-popup-summary,.gis-popup-optics{min-width:0}.gis-desktop-popup .gis-popup-summary img{max-height:80px!important}
+ .gis-desktop-popup .gis-popup-actions{display:flex;flex-wrap:wrap;gap:6px;border-top:1px solid var(--border-color,#dce4ef);padding-top:10px;margin-top:8px}
+ .gis-desktop-popup .gis-popup-actions>button{width:auto!important;flex:1 1 45%;margin:0!important;min-height:36px;font-size:11px!important}
+ .gis-desktop-popup .gis-popup-actions>div{flex:1 1 100%;margin:0!important;border:0!important;padding-top:0!important}
+ .gis-popup-pager{display:flex;justify-content:space-between;align-items:center;gap:5px;margin:8px 0;font-size:10px}
+ .gis-popup-pager button{background:var(--bg-soft,#f8fafc);color:var(--text-main,#17243b);border:1px solid var(--border-color,#dce4ef);border-radius:7px;padding:5px 7px;font-size:10px;min-height:30px}
+ .gis-popup-pager button:disabled{opacity:.4;cursor:default}
+}
+</style>

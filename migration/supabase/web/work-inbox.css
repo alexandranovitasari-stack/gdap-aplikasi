@@ -1,0 +1,27 @@
+/* Focused notification-center styling, using the workspace theme tokens. */
+#workInboxModal .work-inbox-intro{font-size:1rem;line-height:1.55;margin:0 0 1rem;color:var(--text-muted,#607085)}
+#workInboxModal .work-inbox-summary{font-size:.875rem;margin:0 0 1rem}
+#workInboxModal .work-inbox-card{--notice-accent:#526b85;--notice-tint:#eef2f6;border:1px solid var(--border-color,#dbe3ec);border-left:4px solid var(--notice-accent);border-radius:14px;padding:16px;margin-bottom:12px;background:var(--bg-surface,#fff);color:var(--text-main,#172d42)}
+#workInboxModal .work-inbox-card[data-tone="blue"]{--notice-accent:#1e69b3;--notice-tint:#eaf3ff}
+#workInboxModal .work-inbox-card[data-tone="purple"]{--notice-accent:#7451b4;--notice-tint:#f3edff}
+#workInboxModal .work-inbox-card[data-tone="amber"]{--notice-accent:#a26408;--notice-tint:#fff3d9}
+#workInboxModal .work-inbox-card[data-tone="green"]{--notice-accent:#19744d;--notice-tint:#e2f5eb}
+#workInboxModal .work-inbox-card[data-tone="red"]{--notice-accent:#ba374c;--notice-tint:#fdebee}
+#workInboxModal .work-inbox-card.is-unread{box-shadow:0 2px 8px #16354a12}
+#workInboxModal .work-inbox-card-header{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap}
+#workInboxModal .work-inbox-symbol{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:var(--notice-tint);color:var(--notice-accent);font-size:21px;flex:none}
+#workInboxModal .work-inbox-heading{min-width:0;flex:1}
+#workInboxModal .work-inbox-category{font-size:.8125rem;font-weight:700;color:var(--notice-accent);display:block;margin-bottom:3px}
+#workInboxModal .work-inbox-item-title{font-size:1.0625rem;line-height:1.35;font-weight:750;margin:0;color:inherit}
+#workInboxModal .work-inbox-read-state{font-size:.8125rem;font-weight:600;line-height:1.4;padding:5px 9px;border-radius:20px;background:var(--bg-soft,#f1f5f9);color:var(--text-muted,#526579)}
+#workInboxModal .is-unread .work-inbox-read-state{background:#e4f0fc;color:#235c97}
+#workInboxModal .work-inbox-message{font-size:1rem;line-height:1.5;margin:12px 0}
+#workInboxModal .work-inbox-details{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:10px;margin:0 0 14px;background:var(--bg-soft,#f4f7fa);padding:12px;border-radius:10px}
+#workInboxModal .work-inbox-detail dt{font-size:.8125rem;color:var(--text-muted,#607085);font-weight:500;margin-bottom:2px}
+#workInboxModal .work-inbox-detail dd{font-size:.9375rem;font-weight:650;line-height:1.4;margin:0}
+#workInboxModal .work-inbox-footer{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center}
+#workInboxModal .work-inbox-time{font-size:.8125rem;color:var(--text-muted,#607085)}
+#workInboxModal .work-inbox-footer .btn{font-size:.875rem;min-height:40px}
+body.dark-mode #workInboxModal .work-inbox-category{color:var(--notice-tint)}
+body.dark-mode #workInboxModal .work-inbox-card{border-left-color:var(--notice-accent)}
+@media(max-width:575px){#workInboxModal .work-inbox-card{padding:12px}#workInboxModal .work-inbox-footer{align-items:flex-start;flex-direction:column}#workInboxModal .work-inbox-read-state{margin-left:54px}}

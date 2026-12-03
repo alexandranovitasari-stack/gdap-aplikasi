@@ -1,0 +1,34 @@
+begin;
+select set_config('request.jwt.claim.role','service_role',true);
+insert into gdap_private.accounts(subject,username,display_name,role_name) values('cdcdcdcd-cdcd-4dcd-8dcd-cdcdcdcdcd01','voice-verify-test-admin','Voice Verify Test Admin','Administrator'),('cdcdcdcd-cdcd-4dcd-8dcd-cdcdcdcdcd02','voice-verify-test-tech','Voice Verify Test Tech','Teknisi');
+insert into gdap_private.credentials(subject,password_hash) select subject,'$gdap$pbkdf2-sha256$1$600000$'||repeat('a',64)||'$'||repeat('b',64) from gdap_private.accounts where username like 'voice-verify-test-%';
+create temp table voice_verify_results(checks integer) on commit drop;
+do $test$
+declare result jsonb; context jsonb; data jsonb; attempt jsonb; rejected boolean; checks integer:=0;
+begin
+ attempt:=public.gdap_login_begin('voice-verify-test-admin','android');perform public.gdap_login_finish((attempt->>'attempt')::uuid,true,repeat('a',64));
+ attempt:=public.gdap_login_begin('voice-verify-test-tech','android');perform public.gdap_login_finish((attempt->>'attempt')::uuid,true,repeat('b',64));
+ result:=public.gdap_voice_configuration(repeat('a',64));
+ data:=jsonb_build_object('serverUrl','wss://gdap-dev-unconfigured.livekit.cloud','apiKey','APISYNTHETICKEY123','apiSecret','SYNTHETIC-'||repeat('x',40),'revision',result->>'revision');
+ perform public.gdap_voice_configuration(repeat('a',64),data);
+ rejected:=false;begin perform public.gdap_voice_verify_begin(repeat('b',64));exception when insufficient_privilege then rejected:=true;end;if not rejected then raise exception 'Technician can retrieve server verification context';end if;checks:=checks+1;
+ context:=public.gdap_voice_verify_begin(repeat('a',64));if context->'credentials'->>'apiKey'<>'APISYNTHETICKEY123' or context->>'attempt' is null then raise exception 'Server verification context missing';end if;checks:=checks+1;
+ rejected:=false;begin perform public.gdap_voice_verify_begin(repeat('a',64));exception when too_many_connections then rejected:=true;end;if not rejected then raise exception 'Verification rate limit missing';end if;checks:=checks+1;
+ rejected:=false;begin perform public.gdap_voice_verify_finish(repeat('b',64),(context->>'revision')::uuid,(context->>'attempt')::uuid,'ok');exception when insufficient_privilege then rejected:=true;end;if not rejected then raise exception 'Technician can finish verification';end if;checks:=checks+1;
+ rejected:=false;begin perform public.gdap_voice_verify_finish(repeat('a',64),gen_random_uuid(),(context->>'attempt')::uuid,'ok');exception when serialization_failure then rejected:=true;end;if not rejected then raise exception 'Wrong revision accepted';end if;checks:=checks+1;
+ rejected:=false;begin perform public.gdap_voice_verify_finish(repeat('a',64),(context->>'revision')::uuid,gen_random_uuid(),'ok');exception when serialization_failure then rejected:=true;end;if not rejected then raise exception 'Wrong attempt accepted';end if;checks:=checks+1;
+ result:=public.gdap_voice_verify_finish(repeat('a',64),(context->>'revision')::uuid,(context->>'attempt')::uuid,'ok');
+ if not(result->>'verified')::boolean or(result->>'enabled')::boolean or result::text like '%SYNTHETIC%' or result ? 'credentials' then raise exception 'Verification response leaks credentials or enables calls';end if;checks:=checks+1;
+ rejected:=false;begin perform public.gdap_voice_verify_finish(repeat('a',64),(context->>'revision')::uuid,(context->>'attempt')::uuid,'ok');exception when serialization_failure then rejected:=true;end;if not rejected then raise exception 'Verification result replay accepted';end if;checks:=checks+1;
+ update gdap_private.configuration set value=value-'lastVerifyAt' where key='voice_provider';context:=public.gdap_voice_verify_begin(repeat('a',64));
+ result:=public.gdap_voice_verify_finish(repeat('a',64),(context->>'revision')::uuid,(context->>'attempt')::uuid,'credentials_rejected');if (result->>'verified')::boolean or result->>'verificationCode'<>'credentials_rejected' then raise exception 'Rejected credential remained verified';end if;checks:=checks+1;
+ update gdap_private.configuration set value=value-'lastVerifyAt' where key='voice_provider';context:=public.gdap_voice_verify_begin(repeat('a',64));
+ update gdap_private.configuration set value=jsonb_set(value,'{lastVerifyAt}',to_jsonb(clock_timestamp()-interval '2 minutes')) where key='voice_provider';
+ rejected:=false;begin perform public.gdap_voice_verify_finish(repeat('a',64),(context->>'revision')::uuid,(context->>'attempt')::uuid,'ok');exception when serialization_failure then rejected:=true;end;if not rejected then raise exception 'Expired verification accepted';end if;checks:=checks+1;
+ result:=public.gdap_voice_configuration(repeat('a',64));perform public.gdap_voice_configuration(repeat('a',64),data||jsonb_build_object('revision',result->>'revision'));
+ rejected:=false;begin perform public.gdap_voice_verify_finish(repeat('a',64),(context->>'revision')::uuid,(context->>'attempt')::uuid,'ok');exception when serialization_failure then rejected:=true;end;if not rejected then raise exception 'Old probe can verify rotated credentials';end if;checks:=checks+1;
+ if has_function_privilege('anon','public.gdap_voice_verify_begin(text)','EXECUTE') or has_function_privilege('authenticated','public.gdap_voice_verify_finish(text,uuid,uuid,text)','EXECUTE') then raise exception 'Private verification endpoints exposed';end if;checks:=checks+1;
+ insert into voice_verify_results values(checks);
+end $test$;
+select checks,'Verification scope/rate/revision/nonce/expiry/privacy checks passed; fixtures and temporary synthetic credential rolled back' as result from voice_verify_results;
+rollback;

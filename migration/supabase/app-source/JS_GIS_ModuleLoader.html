@@ -1,0 +1,108 @@
+<script>
+// Per-page resource ownership. Source is reusable; permissions and data are not cached.
+var gisFrontendModules=(function(){
+  var groups={
+    'network-ui-v1':{names:['JS_NetworkVisual','JS_GIS_AssetAudit','JS_GIS_MapSearchLayers','JS_GIS_InventoryViews','JS_GIS_NetworkReadModel','JS_GIS_ManagementViews','JS_GIS_MapInspector','JS_GIS_MapLayout']},
+    'core-editor-v1':{names:['JS_GIS_CoreDraft','JS_GIS_CoreRpc','JS_GIS_CoreEditor']}
+  };
+  var navigation=0,editorNavigation=0,editorOrigin=null,panel=null;
+  function owner(){return localStorage.getItem('gdap_web_token')||'';}
+  function hub(){return typeof gisHubState==='undefined'?null:gisHubState;}
+  function cancelled(){var error=new Error('Sesi berubah.');error.gisSessionChanged=true;return error;}
+  function prepare(result,key,group){
+    if(!result||result.bundle!==key||!/^[a-f0-9]{64}$/.test(result.revision)||!Array.isArray(result.files)||result.files.length!==group.names.length)throw new Error('Paket antarmuka tidak lengkap.');
+    var blocks=[],size=0,ids=new Set();
+    result.files.forEach(function(file,index){
+      if(!file||file.name!==group.names[index]||typeof file.content!=='string'||file.content.length>250000)throw new Error('Isi paket antarmuka tidak valid.');
+      size+=file.content.length;if(size>1000000)throw new Error('Paket antarmuka terlalu besar.');
+      var template=document.createElement('template');template.innerHTML=file.content;
+      Array.from(template.content.childNodes).forEach(function(node){
+        if(node.nodeType===8||node.nodeType===3&&!node.textContent.trim())return;
+        if(node.nodeType!==1||!['SCRIPT','STYLE'].includes(node.tagName))throw new Error('Struktur paket antarmuka tidak valid.');
+        if(node.tagName==='SCRIPT'&&(node.hasAttribute('src')||node.type&&node.type!=='text/javascript'))throw new Error('Sumber skrip paket tidak diizinkan.');
+        if(node.tagName==='STYLE'&&node.id){if(ids.has(node.id)||document.getElementById(node.id))throw new Error('Antarmuka jaringan sudah terpasang sebagian.');ids.add(node.id);}
+        blocks.push({name:file.name,tag:node.tagName,id:node.id||'',text:node.textContent});
+      });
+    });return blocks;
+  }
+  function install(result,key,group,requestOwner){
+    if(owner()!==requestOwner)throw cancelled();if(group.ready)return;
+    var blocks=prepare(result,key,group),failure=null,started=false;
+    function capture(event){if(String(event.filename||'').indexOf('gdap-gis-module-')>=0||String(event.error&&event.error.stack||'').indexOf('gdap-gis-module-')>=0)failure=event.error||new Error('Modul jaringan gagal disiapkan.');}
+    window.addEventListener('error',capture,true);
+    try{
+      blocks.forEach(function(block,index){
+        if(failure)throw failure;if(owner()!==requestOwner)throw cancelled();
+        var element=document.createElement(block.tag.toLowerCase());element.dataset.gdapGisModule=block.name;
+        if(block.tag==='STYLE'){if(block.id)element.id=block.id;element.textContent=block.text;document.head.appendChild(element);}
+        else{started=true;element.textContent=block.text+'\n//# sourceURL=gdap-gis-module-'+block.name+'-'+index+'.js';document.body.appendChild(element);}
+      });
+      if(failure)throw failure;
+      if(key==='network-ui-v1'){
+        if(typeof window.nvBoot!=='function'||!document.getElementById('ocInspectorToggle'))throw new Error('Antarmuka jaringan belum siap.');
+        if(typeof terapkanMenuAkses==='function')terapkanMenuAkses();
+      }else if(typeof window.gisCoreEditorRender!=='function'||typeof window.gisCoreDraftSession!=='function'||typeof window.gisCoreRpcScope!=='function')throw new Error('Editor core belum siap.');
+      group.ready=true;group.revision=result.revision;
+    }catch(error){if(started)group.poisoned=true;throw error;}
+    finally{window.removeEventListener('error',capture,true);}
+  }
+  function load(key){
+    var group=groups[key];if(!group)return Promise.reject(new Error('Paket tidak dikenal.'));
+    if(group.ready)return Promise.resolve();
+    if(group.poisoned)return Promise.reject(new Error('Muat ulang halaman untuk memulihkan antarmuka jaringan.'));
+    var requestOwner=owner();if(!requestOwner)return Promise.reject(cancelled());
+    if(group.pending&&group.pending.owner===requestOwner)return group.pending.promise;
+    var request={owner:requestOwner,promise:null};
+    request.promise=new Promise(function(resolve,reject){
+      gdapRun.withSuccessHandler(function(result){try{install(result,key,group,requestOwner);resolve();}catch(error){reject(error);}}).withFailureHandler(reject).getGisFrontendBundle(key);
+    }).finally(function(){if(group.pending===request)group.pending=null;});
+    group.pending=request;return request.promise;
+  }
+  function hide(){if(panel)panel.hidden=true;}
+  function message(key,text,retry){
+    if(!panel){panel=document.createElement('section');panel.id='gisModuleLoadStatus';panel.setAttribute('role','status');panel.setAttribute('aria-live','polite');panel.style.cssText='position:fixed;top:76px;right:16px;left:16px;max-width:560px;margin-left:auto;z-index:1080;padding:14px;border:1px solid #7893b1;border-radius:10px;background:var(--bs-body-bg,#fff);color:var(--bs-body-color,#19324a);box-shadow:0 5px 22px #0002';document.body.appendChild(panel);}
+    panel.hidden=false;panel.replaceChildren();var label=document.createElement('p');label.className='mb-2';label.textContent=text;panel.appendChild(label);
+    if(retry){var button=document.createElement('button');button.type='button';button.className='btn btn-sm btn-outline-primary';button.textContent=groups[key].poisoned?'Muat ulang halaman':'Coba lagi';button.onclick=groups[key].poisoned?function(){window.location.reload();}:retry;panel.appendChild(button);}
+  }
+  function cancelEditor(origin){
+    if(origin!==undefined&&editorOrigin!==origin)return;
+    editorNavigation++;editorOrigin=null;hide();
+  }
+  function beforeView(view){
+    var request=++navigation,key='network-ui-v1';
+    if(!['odcView','networkManagementView'].includes(view)){cancelEditor();return true;}
+    if(groups[key].ready){hide();return true;}
+    var requestOwner=owner();message(key,'Menyiapkan tampilan jaringan…');
+    load(key).then(function(){
+      if(request!==navigation)return;if(requestOwner!==owner()){hide();return;}
+      if(typeof bolehMenu==='function'&&!bolehMenu(view)){hide();return;}
+      hide();window.switchView(view);
+    }).catch(function(error){
+      if(request!==navigation)return;if(requestOwner!==owner()||error&&error.gisSessionChanged){hide();return;}
+      message(key,groups[key].poisoned?'Tampilan jaringan belum siap. Muat ulang halaman untuk melanjutkan.':'Tampilan jaringan gagal dimuat. Periksa koneksi lalu coba lagi.',function(){if(typeof bolehMenu!=='function'||bolehMenu(view))window.switchView(view);});
+    });return false;
+  }
+  function openCoreEditor(id,context){
+    var request=++editorNavigation,origin=hub(),requestOwner=owner(),key='core-editor-v1';editorOrigin=origin;
+    function current(){return request===editorNavigation&&requestOwner===owner()&&hub()===origin&&(!origin||origin.node===id&&['diagram','customer'].includes(origin.view));}
+    function render(){
+      if(!current())return false;
+      if(typeof bolehMenu==='function'&&!bolehMenu('odcView')&&!bolehMenu('networkManagementView')){hide();return false;}
+      hide();window.gisCoreEditorRender(id,context);
+      if(!document.getElementById('gisVeModal'))throw new Error('Editor core tidak dapat dibuka.');
+      return true;
+    }
+    // Keep the already-loaded path synchronous: the central workspace and older
+    // callers may inspect the newly created modal immediately after this call.
+    if(groups[key].ready)return render();
+    message(key,'Menyiapkan editor core…');
+    return load(key).then(render).catch(function(error){
+      if(!current())return false;
+      if(error&&error.gisSessionChanged){hide();return false;}
+      message(key,groups[key].poisoned?'Editor core belum siap. Muat ulang halaman untuk melanjutkan.':'Editor core gagal dimuat. Periksa koneksi lalu coba lagi.',function(){if(current())openCoreEditor(id,context);else hide();});
+      return false;
+    });
+  }
+  return {beforeView:beforeView,openCoreEditor:openCoreEditor,cancelEditor:cancelEditor};
+})();
+</script>

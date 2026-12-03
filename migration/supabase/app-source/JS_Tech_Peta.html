@@ -1,0 +1,255 @@
+<script>
+    // Hidden Leaflet containers must be measured before calculating a viewport.
+    function koordinatPetaTeknisi(value) {
+        var parts = Array.isArray(value) ? value : String(value || '').split(',');
+        if (parts.length !== 2 || parts.some(function(v){return v == null || String(v).trim() === '';})) return null;
+        var point = parts.map(Number);
+        return point.every(Number.isFinite) && Math.abs(point[0]) <= 90 && Math.abs(point[1]) <= 180 && (point[0] !== 0 || point[1] !== 0) ? point : null;
+    }
+    function buatViewportPetaTeknisi(map, container) {
+        var pending = false, points = [], revision = 0;
+        function refresh() {
+            if (!pending) return false;
+            var rect = container.getBoundingClientRect();
+            if (rect.width < 1 || rect.height < 1) return false;
+            pending = false; // invalidateSize can synchronously emit resize.
+            map.invalidateSize({pan:false});
+            var gps = map.markerLokasiSaya && map.markerLokasiSaya.getLatLng();
+            var own = gps && koordinatPetaTeknisi([gps.lat,gps.lng]);
+            var bounds = points.slice();
+            if (own) bounds.push(own);
+            if (bounds.length) map.fitBounds(bounds,{padding:[32,32],maxZoom:16,animate:false});
+            else map.setView([-7.559659,112.725372],12,{animate:false});
+            return true;
+        }
+        function request(values) {
+            points = (values || []).map(koordinatPetaTeknisi).filter(Boolean);
+            pending = true;
+            var current = ++revision;
+            requestAnimationFrame(function(){if(current === revision)refresh();});
+        }
+        if (typeof ResizeObserver === 'function') new ResizeObserver(refresh).observe(container);
+        map.on('resize',refresh);
+        return {request:request,refresh:refresh};
+    }
+    // Ikon vektor peta: bentuk dan simbol membedakan lokasi serta status tugas.
+    function ikonPetaProfesional(jenis) {
+        if (jenis === 'teknisi') {
+            return L.divIcon({ className: 'gdap-route-marker gdap-location-marker',
+                html: '<span class="gdap-location-halo" aria-hidden="true"></span><span class="gdap-location-dot" aria-hidden="true"></span>',
+                iconSize: [48,48], iconAnchor: [24,24], popupAnchor: [0,-14], tooltipAnchor: [14,0] });
+        }
+        var katalog = {
+            teknisi: { warna: '#2563eb', label: 'Lokasi Anda', path: '<circle cx="12" cy="8" r="3"/><path d="M6 20v-2a6 6 0 0 1 12 0v2M9 4h6"/>' },
+            aktif: { warna: '#2563eb', label: 'Tugas aktif', path: '<rect x="4" y="7" width="16" height="13" rx="3"/><path d="M9 7V4h6v3M4 12a20 20 0 0 0 16 0M10 12v3h4v-3"/>' },
+            pending: { warna: '#b45309', label: 'Tugas pending', path: '<circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/>' },
+            bursa: { warna: '#dc3545', label: 'Tugas belum diambil / darurat', path: '<path d="M10.3 4.7 2.7 18a2 2 0 0 0 1.7 3h15.2a2 2 0 0 0 1.7-3L13.7 4.7a2 2 0 0 0-3.4 0ZM12 9v5M12 17h.01"/>' },
+            selesai: { warna: '#16805d', label: 'Riwayat tugas selesai', path: '<rect x="5" y="4" width="14" height="17" rx="3"/><path d="M9 4V2h6v2M8.5 12.5l2.5 2.5 5-5"/>' }
+        };
+        var item = katalog[jenis] || katalog.aktif;
+        var orang = jenis === 'teknisi';
+        var badan = orang
+            ? '<circle cx="24" cy="24" r="22" fill="#fff"/><circle cx="24" cy="24" r="18" fill="' + item.warna + '"/><circle cx="40" cy="39" r="6" fill="#fff"/><circle cx="40" cy="39" r="3.5" fill="#16a373"/>'
+            : '<path d="M24 2C12 2 3 11 3 23c0 14 21 31 21 31s21-17 21-31C45 11 36 2 24 2Z" fill="#fff"/><path d="M24 6C14 6 7 13 7 23c0 10 12 22 17 26 5-4 17-16 17-26C41 13 34 6 24 6Z" fill="' + item.warna + '"/>';
+        var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="48" height="' + (orang ? 48 : 56) + '" viewBox="0 0 48 ' + (orang ? 48 : 56) + '" aria-hidden="true" focusable="false" style="display:block;overflow:visible;filter:drop-shadow(0 3px 4px rgba(15,23,42,.28))">' + badan + '<g transform="translate(12 ' + (orang ? 11 : 10) + ')" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + item.path + '</g></svg>';
+        return L.divIcon({ className: 'gdap-route-marker', html: svg,
+            iconSize: orang ? [48,48] : [48,56], iconAnchor: orang ? [24,24] : [24,54],
+            popupAnchor: orang ? [0,-24] : [0,-50], tooltipAnchor: [20,-24] });
+    }
+    var gayaPeta = document.createElement('style');
+    gayaPeta.textContent = '.card-peta-fullscreen{position:fixed!important;top:0!important;left:0!important;width:100vw!important;height:100vh!important;z-index:9999!important;border-radius:0!important;margin:0!important}.card-peta-fullscreen #mapTeknisi{height:calc(100vh - 45px)!important}.gdap-route-marker{background:transparent!important;border:0!important}.gdap-route-marker:focus-visible{outline:3px solid #0f172a;outline-offset:3px;border-radius:12px}';
+    gayaPeta.textContent += '.gdap-location-marker .gdap-location-dot{position:absolute;left:16px;top:16px;width:16px;height:16px;box-sizing:border-box;background:#2376f5;border:3px solid #fff;border-radius:50%;box-shadow:0 1px 5px rgba(15,23,42,.35);z-index:1}.gdap-location-marker .gdap-location-halo{position:absolute;left:8px;top:8px;width:32px;height:32px;box-sizing:border-box;border:1px solid rgba(35,118,245,.35);background:rgba(35,118,245,.2);border-radius:50%;animation:gdap-location-pulse 1.8s ease-out infinite;pointer-events:none}@keyframes gdap-location-pulse{0%{transform:scale(.55);opacity:.9}80%,100%{transform:scale(1.5);opacity:0}}@media(prefers-reduced-motion:reduce){.gdap-location-marker .gdap-location-halo{animation:none;opacity:.5}}';
+    document.head.appendChild(gayaPeta);
+
+    var petaTeknisi;
+    var viewportPetaTeknisi;
+    var riwayatLayerGroup; 
+    let mapPickerRetailObj = null;
+    let markerPickerRetail = null;
+
+    function renderPetaTeknisi() { 
+      if (!document.getElementById('mapTeknisi')) return;
+      
+      if (!petaTeknisi) { 
+        petaTeknisi = L.map('mapTeknisi').setView([-7.559659, 112.725372], 12);
+        viewportPetaTeknisi = buatViewportPetaTeknisi(petaTeknisi, document.getElementById('mapTeknisi')); 
+        
+        ossReadOnlySetup(petaTeknisi);
+        petaTeknisi.ossWorkOrders=L.layerGroup().addTo(petaTeknisi);
+
+        if (window.GDAP_MAP_LOCATION) {
+            GDAP_MAP_LOCATION.watch('mapTeknisi',function(position) {
+                var latlng = koordinatPetaTeknisi([position.coords.latitude, position.coords.longitude]);
+                if (!latlng) return;
+                var firstLocation = !petaTeknisi.markerLokasiSaya;
+                if (!petaTeknisi.markerLokasiSaya) {
+                    var ikonGps = ikonPetaProfesional('teknisi');
+                    petaTeknisi.markerLokasiSaya = L.marker(latlng, {icon: ikonGps, title: 'Lokasi Anda saat ini', alt: 'Lokasi Anda saat ini'}).addTo(petaTeknisi);
+                    petaTeknisi.markerLokasiSaya.isLokasiSaya = true; 
+                    petaTeknisi.markerLokasiSaya.bindPopup("<div class='fw-bold text-primary text-center px-2 py-1'><span class=woi-pin aria-hidden=true></span> Lokasi Anda Saat Ini</div>");
+                } else { 
+                    petaTeknisi.markerLokasiSaya.setLatLng(latlng); 
+                }
+                if (firstLocation && viewportPetaTeknisi) viewportPetaTeknisi.request(petaTeknisi.titikTugas || []);
+            }, function(err) {}, { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 });
+        }
+      } else { 
+        petaTeknisi.ossWorkOrders.clearLayers(); 
+      } 
+      
+      ossReadOnlyLoad(petaTeknisi);
+      var bounds = []; 
+      petaTeknisi.adaWO = false;
+      
+      if (typeof globalTechData !== 'undefined' && globalTechData.length > 0) { 
+          globalTechData.forEach(function(row) { 
+            var status = row.Status_Pengerjaan || row.Status || 'Baru'; 
+            if (status === 'Selesai' || status === 'Batal') return; 
+            
+            var titik = koordinatPetaTeknisi(row.Lokasi_Aktual_GPS) || koordinatPetaTeknisi(row.Koordinat_Awal);
+            var kordinat = titik ? titik.join(",") : ""; 
+            var masalah = row.Detail_Masalah || row.Jenis_Masalah || row.Jenis_Pekerjaan || "-";
+            var alamat = row.Lokasi || row.Alamat || row.Lokasi_Kerja || "Tidak ada detail alamat";
+            var tanggal = row.Waktu || row.Tanggal_Dibuat || "-";
+            var namaPelanggan = row.Nama_Pelanggan || row.Judul_Pekerjaan || "Tanpa Judul";
+            var catatanAdmin = row.Keterangan_Admin || row.Catatan_Tugas || "";
+            
+            var teknisiStr = (row.Nama_Teknisi || '').trim();
+            var isBebas = (teknisiStr === '' || teknisiStr.toLowerCase() === 'bebas');
+
+            if (kordinat.includes(',')) { 
+              var parts = kordinat.split(','); 
+              var lat = parseFloat(parts[0].trim()); 
+              var lon = parseFloat(parts[1].trim()); 
+              
+              if (koordinatPetaTeknisi(kordinat)) { 
+                
+                var warnaTitik = '#0d6efd'; 
+                var stempelKondisi = '<span class="badge bg-primary shadow-sm"><span class=woi-user aria-hidden=true></span> IN PROGRESS</span>';
+                var btnAksiPeta = ''; // Variabel khusus untuk menampung tombol Ambil Tugas
+                
+                if (status === 'Darurat' || isBebas) {
+                    warnaTitik = '#dc3545'; // Merah
+                    stempelKondisi = '<span class="badge bg-danger shadow-sm"><span class=woi-alert aria-hidden=true></span> BURSA (BELUM DIAMBIL)</span>';
+                    // SUNTIKAN TOMBOL AMBIL TUGAS KHUSUS TIKET BURSA
+                    btnAksiPeta = "<button class='btn btn-sm btn-danger w-100 fw-bold shadow-sm text-white mb-2' onclick=\"claimTugas('" + row.ID_WO + "')\"><span class=woi-hand aria-hidden=true></span> AMBIL TUGAS INI</button>";
+                } else if (status === 'Pending') {
+                    warnaTitik = '#fd7e14'; // Orange
+                    stempelKondisi = '<span class="badge bg-warning text-dark shadow-sm"><span class=woi-clock aria-hidden=true></span> PENDING</span>';
+                }
+                
+                var jenisIkon = (status === 'Darurat' || isBebas) ? 'bursa' : status === 'Pending' ? 'pending' : 'aktif';
+                var ikonTugas = ikonPetaProfesional(jenisIkon);
+                var marker = L.marker([lat, lon], {icon: ikonTugas, title: row.ID_WO + ' • ' + namaPelanggan + ' • ' + status, alt: 'Lokasi tugas'}).addTo(petaTeknisi.ossWorkOrders); 
+                
+                var noteHtml = catatanAdmin ? "<div class='small mb-3 p-2 bg-light border-start border-warning border-3 text-dark fw-bold' style='white-space: pre-wrap; font-size: 0.75rem;'><span class=woi-note aria-hidden=true></span> Catatan: " + catatanAdmin + "</div>" : "";
+                
+                // btnAksiPeta diselipkan tepat sebelum tombol Rute Maps
+                var popupTxt = "<div style='min-width: 220px; font-family: Inter, sans-serif;'><div class='fw-bold text-primary mb-1 pb-1' style='font-size: 1.05rem; border-bottom: 2px dashed #dee2e6;'>" + row.ID_WO + "</div><div class='fw-bold text-dark mb-1' style='font-size: 0.95rem; text-transform: uppercase;'>" + namaPelanggan + "</div><div class='small text-muted mb-2 lh-sm'><span class=woi-pin aria-hidden=true></span> " + alamat + "</div><div class='mb-2'>" + stempelKondisi + "</div><div class='mb-2'><span class='badge bg-warning text-dark shadow-sm'>" + masalah + "</span></div><div class='small mb-2'><span class=woi-calendar aria-hidden=true></span> Waktu Masuk: <span class='fw-bold text-dark'>" + tanggal + "</span></div>" + noteHtml + btnAksiPeta + "<a href='https://www.google.com/maps/dir/?api=1&destination=" + lat + "," + lon + "' target='_blank' class='btn btn-sm btn-success w-100 fw-bold shadow-sm text-white' style='color: #ffffff !important; text-decoration: none;'><span class=woi-map aria-hidden=true></span> PANDUAN RUTE MAPS</a></div>";
+                
+                marker.bindPopup(popupTxt); 
+                bounds.push([lat, lon]); 
+              } 
+            } 
+          });
+      }
+      
+      if (typeof riwayatLayerGroup !== 'undefined' && petaTeknisi.hasLayer(riwayatLayerGroup)) {
+          riwayatLayerGroup.eachLayer(function(marker) { var pos = marker.getLatLng(); bounds.push([pos.lat, pos.lng]); });
+      }
+      
+      if (bounds.length > 0) petaTeknisi.adaWO = true; 
+      
+      petaTeknisi.titikTugas = bounds;
+      viewportPetaTeknisi.request(bounds);
+    }
+
+    function toggleLayarPenuhPetaTeknisi() {
+        var wadah = document.getElementById('wadahPetaTeknisi'); 
+        var badanPeta = document.getElementById('badanPetaTeknisi'); 
+        var btn = document.getElementById('btnFsPetaTeknisi');
+        
+        if (!badanPeta.classList.contains('show')) badanPeta.classList.add('show');
+        
+        if (wadah.classList.contains('card-peta-fullscreen')) { 
+            wadah.classList.remove('card-peta-fullscreen'); 
+            btn.innerHTML = '<span class=woi-expand aria-hidden=true></span> Penuh'; 
+            btn.classList.replace('btn-danger', 'btn-outline-light');
+            document.body.style.overflow = 'auto'; 
+        } else { 
+            wadah.classList.add('card-peta-fullscreen'); 
+            btn.innerHTML = '<span class=woi-close aria-hidden=true></span> Tutup'; 
+            btn.classList.replace('btn-outline-light', 'btn-danger'); 
+            document.body.style.overflow = 'hidden'; 
+        }
+        
+        setTimeout(function() { if (petaTeknisi) petaTeknisi.invalidateSize(true); }, 300);
+    }
+
+    function toggleRiwayatDiPeta() {
+        var btn = document.getElementById('btnToggleRiwayatPeta'); if (!petaTeknisi) return;
+        if (riwayatLayerGroup && petaTeknisi.hasLayer(riwayatLayerGroup)) { petaTeknisi.removeLayer(riwayatLayerGroup); btn.innerHTML = '<span class=woi-history aria-hidden=true></span> Riwayat'; btn.classList.replace('btn-secondary', 'btn-warning'); return; }
+        btn.innerHTML = '<span class=woi-clock aria-hidden=true></span> Memuat...'; btn.disabled = true;
+
+        gdapRun.withSuccessHandler(function(data) {
+            btn.disabled = false; btn.innerHTML = '<span class=woi-hide aria-hidden=true></span> Sembunyikan'; btn.classList.replace('btn-warning', 'btn-secondary');
+            if (!data || data.length === 0) { Swal.fire('Info', 'Belum ada riwayat tugas.', 'info'); btn.innerHTML = '<span class=woi-history aria-hidden=true></span> Riwayat'; btn.classList.replace('btn-secondary', 'btn-warning'); return; }
+            globalRiwayatTeknisiData = data; 
+            if (riwayatLayerGroup) { riwayatLayerGroup.clearLayers(); } else { riwayatLayerGroup = L.layerGroup(); }
+            var bounds = [];
+            data.forEach(function(r) {
+                var kordinat = r.lokasiAktual || r.koordinatAwal;
+                if (kordinat && kordinat.includes(',')) {
+                    var parts = kordinat.split(','); var lat = parseFloat(parts[0].trim()); var lon = parseFloat(parts[1].trim());
+                    if (koordinatPetaTeknisi(kordinat)) {
+                        var ikonRiwayat = ikonPetaProfesional('selesai');
+                        var marker = L.marker([lat, lon], {icon: ikonRiwayat, title: r.woId + ' • ' + r.pelanggan + ' • Selesai', alt: 'Riwayat tugas selesai'});
+                        
+                        var popupTxt = "<div style='min-width: 220px; font-family: Inter, sans-serif;'><div class='fw-bold text-success mb-1 pb-1' style='border-bottom: 2px dashed #dee2e6;'><span class=woi-check aria-hidden=true></span> [SELESAI] " + r.woId + "</div><div class='fw-bold text-dark mb-1'>" + r.pelanggan + "</div><div class='small text-muted mb-2 lh-sm'><span class=woi-pin aria-hidden=true></span> " + (r.alamat || '-') + "</div><div class='small mb-1'><span class=woi-calendar aria-hidden=true></span> <b>" + r.tanggal + "</b></div><div class='small mb-3'><span class=woi-tool aria-hidden=true></span> " + r.masalah + "</div><div class='d-flex gap-2'><a href='https://www.google.com/maps/dir/?api=1&destination=" + lat + "," + lon + "' target='_blank' class='btn btn-sm btn-outline-success w-100 fw-bold shadow-sm' style='text-decoration: none;'><span class=woi-map aria-hidden=true></span> Rute</a><button class='btn btn-sm btn-success w-100 fw-bold shadow-sm' onclick=\"lihatBASTTeknisi('" + r.woId + "')\"><span class=woi-eye aria-hidden=true></span> BAST</button></div></div>";
+                        marker.bindPopup(popupTxt); riwayatLayerGroup.addLayer(marker); bounds.push([lat, lon]);
+                    }
+                }
+            });
+            if (bounds.length > 0) { riwayatLayerGroup.addTo(petaTeknisi); viewportPetaTeknisi.request(bounds); } 
+            else { Swal.fire('Info', 'Data riwayat ditemukan, tapi tidak memiliki rekaman koordinat GPS yang valid.', 'warning'); }
+        }).withFailureHandler(function(err) { btn.disabled = false; btn.innerHTML = '<span class=woi-history aria-hidden=true></span> Riwayat'; btn.classList.replace('btn-secondary', 'btn-warning'); Swal.fire('Error', err.message, 'error'); }).getRiwayatPekerjaanTeknisi(userLogin.nama);
+    }
+
+    function bukaMapManualRetail() {
+      var modal = new bootstrap.Modal(document.getElementById('modalPetaManualRetail')); modal.show();
+      setTimeout(() => {
+        if (!mapPickerRetailObj) {
+          mapPickerRetailObj = L.map('mapPickerRetail').setView([-7.5599, 112.7252], 16);
+          var petaStandar = L.tileLayer('https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', { maxZoom: 20, attribution: '© Google Maps' });
+          var petaHybrid = L.tileLayer('https://mt0.google.com/vt/lyrs=y&hl=en&x={x}&y={y}&z={z}', { maxZoom: 20, attribution: '© Google Maps' });
+          petaHybrid.addTo(mapPickerRetailObj); 
+          var pilihanTampilan = { "<span class=woi-globe aria-hidden=true></span> Hybrid (Satelit)": petaHybrid, "<span class=woi-map aria-hidden=true></span> Standar (Jalan)": petaStandar };
+          L.control.layers(pilihanTampilan, null, { position: 'topright' }).addTo(mapPickerRetailObj);
+          mapPickerRetailObj.on('click', function(e) {
+            var lat = e.latlng.lat.toFixed(6); var lng = e.latlng.lng.toFixed(6);
+            if (markerPickerRetail) { markerPickerRetail.setLatLng(e.latlng); } else { markerPickerRetail = L.marker(e.latlng).addTo(mapPickerRetailObj); }
+            document.getElementById('koordinatPilihanRetail').value = lat + ", " + lng;
+          });
+        }
+        if (navigator.geolocation) {
+          navigator.geolocation.getCurrentPosition(function(pos) {
+            var userLat = pos.coords.latitude; var userLng = pos.coords.longitude;
+            mapPickerRetailObj.setView([userLat, userLng], 18); 
+            if (!markerPickerRetail) { markerPickerRetail = L.marker([userLat, userLng]).addTo(mapPickerRetailObj); } else { markerPickerRetail.setLatLng([userLat, userLng]); }
+            document.getElementById('koordinatPilihanRetail').value = userLat.toFixed(6) + ", " + userLng.toFixed(6);
+          }, function() {}, { enableHighAccuracy: true });
+        }
+        mapPickerRetailObj.invalidateSize(); 
+      }, 500);
+    }
+
+    function simpanTitikManualRetail() {
+      var nilai = document.getElementById('koordinatPilihanRetail').value;
+      if (!nilai) { Swal.fire('Peringatan', 'Silakan klik pada peta terlebih dahulu!', 'warning'); return; }
+      document.getElementById('inputLokasi').value = nilai;
+      document.getElementById('inputLokasi').dispatchEvent(new Event('input')); 
+      var modalEl = document.getElementById('modalPetaManualRetail'); var modalInstance = bootstrap.Modal.getInstance(modalEl); modalInstance.hide();
+    }
+    
+    function getActualLocation(elementId) { var inputLoc = document.getElementById(elementId); inputLoc.value = "Mencari GPS..."; if (navigator.geolocation) { navigator.geolocation.getCurrentPosition(function(pos) { inputLoc.value = pos.coords.latitude + ', ' + pos.coords.longitude; }, function(err) { inputLoc.value = ""; Swal.fire('Peringatan', 'Izinkan akses lokasi browser!', 'warning'); }, { enableHighAccuracy: true, timeout: 10000 }); } }
+</script>

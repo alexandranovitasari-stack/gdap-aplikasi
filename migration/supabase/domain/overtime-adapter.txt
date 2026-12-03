@@ -1,0 +1,4 @@
+ var sourcePendingOvertime_=getPendingLembur_,sourceValidateOvertime_=prosesValidasiLembur_;
+ function overtimeVersion_(row){return createHash('sha256').update(JSON.stringify(row)).digest('hex');}
+ getPendingLembur_=function(){var rows=workbook.getSheetByName('Absensi').getDataRange().getDisplayValues();return sourcePendingOvertime_().map(function(record){record.version=overtimeVersion_(rows[record.rowIdx-1]);return record;});};
+ prosesValidasiLembur_=function(input){if(!input||typeof input!=='object'||!Number.isInteger(input.rowIdx)||input.rowIdx<2||!['ACC','TOLAK'].includes(input.aksi))throw Error('Form validasi lembur tidak valid. Muat ulang halaman.');var row=workbook.getSheetByName('Absensi').getDataRange().getDisplayValues()[input.rowIdx-1];if(!row||input.version!==overtimeVersion_(row))throw Object.assign(Error('Pengajuan berubah. Muat ulang sebelum memvalidasi.'),{code:'CONFLICT'});return sourceValidateOvertime_(input.rowIdx,input.aksi);};

@@ -1,0 +1,511 @@
+<style>
+  #matriksCoreModal .modal-dialog {
+    max-width: 96vw;
+    margin: 1rem auto;
+  }
+  #tabelMatriksSplicing th {
+    vertical-align: middle;
+    font-size: 12px;
+    padding: 6px 4px;
+    white-space: nowrap;
+  }
+  #tabelMatriksSplicing td {
+    padding: 5px 4px;
+    vertical-align: top;
+  }
+  #tabelMatriksSplicing .form-control-sm,
+  #tabelMatriksSplicing .form-select-sm {
+    font-size: 12.5px;
+    padding: 4px 6px;
+    height: 30px;
+  }
+  #matriksCoreModal .modal-dialog { max-width: min(1100px,96vw); }
+  #gisMatrixSimple .gis-simple-ports { display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px; }
+  #gisMatrixSimple .gis-simple-route { min-width:0;flex:1;overflow-wrap:anywhere; }
+  #gisMatrixSimple .card { background:var(--bs-body-bg,#fff); }
+  #gisMatrixAdvanced[open] { overflow:auto; }
+  #gisMatrixAdvanced summary { cursor:pointer; }
+</style>
+
+<!-- ========================================================= -->
+<!-- 1. MODAL TAMBAH PERANGKAT / DATA CENTER (FULL BLOCK)      -->
+<!-- ========================================================= -->
+<div class="modal fade" id="tambahNodeModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content border-0 shadow">
+      <div class="modal-header bg-primary text-white">
+        <h5 class="modal-title fw-bold"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="display:inline-block;vertical-align:-3px;flex-shrink:0"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg> Tambah Perangkat Jaringan</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-3">
+          <label class="form-label small fw-bold text-dark">ID Node (Wajib Unik)</label>
+          <input type="text" id="nodeId" class="form-control" placeholder="Contoh: DC-PUSAT / ODP-01-PANGREH">
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-bold text-dark">Nama Lokasi / Keterangan Tampil</label>
+          <input type="text" id="nodeNamaLokasi" class="form-control" placeholder="Contoh: Ruang Server Pusat / ODP Depan Masjid">
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-bold text-dark">Jenis Perangkat</label>
+          <div class="input-group"><span id="nodeJenisIkon" class="input-group-text bg-light text-primary" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="display:inline-block;vertical-align:-3px;flex-shrink:0"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 7h6M9 11h6M9 16v2m3-2v2m3-2v2"/></svg></span><select id="nodeJenis" class="form-select fw-bold border-primary" onchange="toggleFormOlt(this.value)">
+            <option value="ODP" selected>ODP (Optical Distribution Point)</option>
+            <option value="ODC">ODC (Optical Distribution Cabinet)</option>
+            <option value="DATA CENTER / POP">Data Center / POP (Lokasi)</option>
+            <option value="OLT">OLT (Optical Line Terminal)</option>
+            <option value="OTB">OTB (Optical Termination Box)</option>
+            <option value="CLOSURE / SPLICING">Joint Closure / Splicing</option>
+            <option value="TIANG">Tiang / Tower Tumpuan</option>
+            <option value="SLACK">Slack Support (Gulungan Kabel)</option>
+            <option value="HANDHOLE">Handhole / Manhole</option>
+            <option value="ONT">ONT Pelanggan Rumahan</option>
+            <option value="CPE">CPE Pelanggan Bisnis</option>
+            <option value="ROUTER">Router</option>
+            <option value="SWITCH">Switch</option>
+            <option value="AP">Access Point</option>
+            <option value="HTB">HTB / Media Converter</option>
+          </select></div>
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-bold text-dark">Koordinat GPS</label>
+          <div class="input-group">
+            <input type="text" id="nodeGps" class="form-control" placeholder="-7.250445, 112.768845">
+            <button class="btn btn-outline-secondary" type="button" onclick="ambilGPSPeta()" title="Ambil titik tengah peta"><i class='bx bx-target-lock'></i></button>
+          </div>
+        </div>
+
+        <!-- FORM UMUM (MUNCUL UNTUK ODP, ODC, CLOSURE, TIANG, DLL) -->
+        <div id="formUmumNode">
+          <div class="row g-2 mb-3">
+            <div class="col-6">
+              <label class="form-label small fw-bold text-dark">Kapasitas Port</label>
+              <input type="number" id="nodeKapasitas" class="form-control" placeholder="Contoh: 16">
+            </div>
+            <div class="col-6">
+              <label class="form-label small fw-bold text-dark">Status Fisik</label>
+              <select id="nodeStatus" class="form-select">
+                <option value="Normal">Normal</option>
+                <option value="Penuh">Penuh</option>
+                <option value="Kritis">Kritis / Rusak</option>
+              </select>
+            </div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-bold text-dark">Spesifikasi Splitter (Opsional)</label>
+            <input type="text" id="nodeSplitter" list="listMasterSplitter" class="form-control" placeholder="Klik 2x untuk pilih FBT / PLC Splitter...">
+          </div>
+        </div>
+
+        <!-- FORM KHUSUS DATA CENTER & OLT (RAK, SLOT, PON & MULTI-OTB) -->
+        <div id="formKhususOLT" style="display:none;" class="bg-light p-3 rounded border border-primary mb-3">
+          <h6 class="fw-bold text-primary mb-2"><i class='bx bx-server'></i> 1. Konfigurasi Mesin OLT (Rak / Slot / PON)</h6>
+          <div class="mb-2">
+            <label class="form-label small fw-bold">Merk & Tipe OLT Utama</label>
+            <input type="text" id="nodeMerkOLT" class="form-control form-control-sm" placeholder="Contoh: ZTE C300 / C320 / HIOSO">
+          </div>
+          <div class="row g-1 mb-1 small fw-bold text-secondary text-center">
+            <div class="col-2">Rak</div>
+            <div class="col-2">Slot</div>
+            <div class="col-4">Tipe Board / Model OLT</div>
+            <div class="col-2">Port PON</div>
+            <div class="col-2">Hapus</div>
+          </div>
+          <div id="wadahSlotOlt" class="mb-2"></div>
+          <button type="button" class="btn btn-sm btn-outline-primary w-100 fw-bold mb-3" onclick="tambahBarisSlot()">+ Tambah Slot / Board PON</button>
+
+          <hr class="my-2">
+          <h6 class="fw-bold text-dark mb-2"><i class='bx bx-cabinet'></i> 2. Daftar OTB yang Terpasang di Data Center</h6>
+          <div class="row g-1 mb-1 small fw-bold text-secondary text-center">
+            <div class="col-7">Nama / Kode OTB (Arah Jalur)</div>
+            <div class="col-3">Kapasitas</div>
+            <div class="col-2">Hapus</div>
+          </div>
+          <div id="wadahOtbDC" class="mb-2"></div>
+          <button type="button" class="btn btn-sm btn-outline-dark w-100 fw-bold" onclick="tambahBarisOtbDC()">+ Tambah Unit OTB di Data Center</button>
+        </div>
+
+        <!-- UPLOAD FOTO DOKUMENTASI -->
+        <div class="mb-3">
+          <label class="form-label small fw-bold text-dark">Foto Dokumentasi (Opsional)</label>
+          <input type="file" id="nodeFoto" class="form-control" accept="image/*">
+        </div>
+        <button type="button" id="btnSimpanNode" class="btn btn-primary w-100 fw-bold" onclick="simpanNodeBaru()">Simpan Perangkat</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ========================================================= -->
+<!-- 2. MODAL EDIT PERANGKAT / DATA CENTER (FULL BLOCK)        -->
+<!-- ========================================================= -->
+<div class="modal fade" id="editNodeModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content border-0 shadow">
+      <div class="modal-header bg-warning text-dark">
+        <h5 class="modal-title fw-bold"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="display:inline-block;vertical-align:-3px;flex-shrink:0"><path d="M16 3l5 5M3 21l5-1L21 7a3.5 3.5 0 0 0-5-5L3 15Z"/></svg> Edit Perangkat Jaringan</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-3">
+          <label class="form-label small fw-bold text-dark">ID Node (Terkunci)</label>
+          <input type="text" id="editNodeId" class="form-control bg-light fw-bold" readonly>
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-bold text-dark">Nama Lokasi / Keterangan Tampil</label>
+          <input type="text" id="editNodeNamaLokasi" class="form-control">
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-bold text-dark">Jenis Perangkat</label>
+          <div class="input-group"><span id="editNodeJenisIkon" class="input-group-text bg-light text-primary" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="display:inline-block;vertical-align:-3px;flex-shrink:0"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M7 6h.01M7 12h.01M7 18h.01M11 6h6m-6 6h6m-6 6h6"/></svg></span><select id="editNodeJenis" class="form-select fw-bold" onchange="toggleFormEditOlt(this.value)">
+            <option value="DATA CENTER / POP">Data Center / POP (Lokasi)</option>
+            <option value="OLT" id="opsiEditOlt">OLT (Optical Line Terminal)</option>
+            <option value="OTB">OTB (Optical Termination Box)</option>
+            <option value="ODC">ODC (Optical Distribution Cabinet)</option>
+            <option value="ODP">ODP (Optical Distribution Point)</option>
+            <option value="CLOSURE / SPLICING">Joint Closure / Splicing</option>
+            <option value="TIANG">Tiang / Tower Tumpuan</option>
+            <option value="SLACK">Slack Support</option>
+            <option value="HANDHOLE">Handhole / Manhole</option>
+            <option value="ONT">ONT Pelanggan Rumahan</option>
+            <option value="CPE">CPE Pelanggan Bisnis</option>
+            <option value="ROUTER">Router</option>
+            <option value="SWITCH">Switch</option>
+            <option value="AP">Access Point</option>
+            <option value="HTB">HTB / Media Converter</option>
+          </select></div>
+          <small id="peringatanEditJenis" class="text-danger d-none"> Mengubah jenis perangkat akan menyesuaikan tampilan ikon di peta.</small>
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-bold text-dark">Koordinat GPS</label>
+          <input type="text" id="editNodeGps" class="form-control">
+        </div>
+
+        <!-- FORM UMUM EDIT -->
+        <div id="formUmumEditNode">
+          <div class="row g-2 mb-3">
+            <div class="col-6">
+              <label class="form-label small fw-bold text-dark">Kapasitas Port</label>
+              <input type="number" id="editNodeKapasitas" class="form-control">
+            </div>
+            <div class="col-6">
+              <label class="form-label small fw-bold text-dark">Status Fisik</label>
+              <select id="editNodeStatus" class="form-select">
+                <option value="Normal">Normal</option>
+                <option value="Penuh">Penuh</option>
+                <option value="Kritis">Kritis / Rusak</option>
+              </select>
+            </div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-bold text-dark">Spesifikasi Splitter</label>
+            <input type="text" id="editNodeSplitter" list="listMasterSplitter" class="form-control" placeholder="Klik 2x untuk pilih FBT / PLC Splitter...">
+          </div>
+        </div>
+
+        <!-- FORM KHUSUS EDIT DATA CENTER & OLT -->
+        <div id="formKhususEditOLT" style="display:none;" class="bg-light p-3 rounded border border-warning mb-3">
+          <h6 class="fw-bold text-primary mb-2"><i class='bx bx-server'></i> 1. Konfigurasi Mesin OLT (Rak / Slot / PON)</h6>
+          <div class="mb-2">
+            <label class="form-label small fw-bold">Merk & Tipe OLT Utama</label>
+            <input type="text" id="editNodeMerkOLT" class="form-control form-control-sm">
+          </div>
+          <div class="row g-1 mb-1 small fw-bold text-secondary text-center">
+            <div class="col-2">Rak</div>
+            <div class="col-2">Slot</div>
+            <div class="col-4">Tipe Board / Model OLT</div>
+            <div class="col-2">Port PON</div>
+            <div class="col-2">Hapus</div>
+          </div>
+          <div id="wadahEditSlotOlt" class="mb-2"></div>
+          <button type="button" class="btn btn-sm btn-outline-primary w-100 fw-bold mb-3" onclick="tambahBarisEditSlot()">+ Tambah Slot / Board PON</button>
+
+          <hr class="my-2">
+          <h6 class="fw-bold text-dark mb-2"><i class='bx bx-cabinet'></i> 2. Daftar OTB yang Terpasang di Data Center</h6>
+          <div class="row g-1 mb-1 small fw-bold text-secondary text-center">
+            <div class="col-7">Nama / Kode OTB (Arah Jalur)</div>
+            <div class="col-3">Kapasitas</div>
+            <div class="col-2">Hapus</div>
+          </div>
+          <div id="wadahEditOtbDC" class="mb-2"></div>
+          <button type="button" class="btn btn-sm btn-outline-dark w-100 fw-bold" onclick="tambahBarisEditOtbDC()">+ Tambah Unit OTB di Data Center</button>
+        </div>
+
+        <!-- UPLOAD FOTO DOKUMENTASI EDIT -->
+        <div class="mb-3">
+          <div class="d-flex justify-content-between align-items-center mb-1">
+            <label class="form-label small fw-bold text-dark mb-0">Foto Dokumentasi (Upload baru jika ingin ganti)</label>
+            <span id="infoFotoLama"></span>
+          </div>
+          <input type="file" id="editNodeFoto" class="form-control" accept="image/*">
+          <input type="hidden" id="urlFotoLama">
+        </div>
+        <button type="button" id="btnSimpanEditNode" class="btn btn-warning w-100 fw-bold" onclick="simpanEditNode()">Simpan Perubahan</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ========================================================= -->
+<!-- 3. MODAL TARIK KABEL (JALUR KABEL)                        -->
+<!-- ========================================================= -->
+<div class="modal fade" id="tarikKabelModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content border-info">
+      <div class="modal-header bg-info text-white">
+        <h5 class="modal-title fw-bold"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="display:inline-block;vertical-align:-3px;flex-shrink:0"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2"/></svg> Tarik Jalur Kabel Baru</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-3">
+          <label class="form-label small fw-bold text-info">ID Kabel / Nama Jalur (*Wajib)</label>
+          <input type="text" id="kabelId" class="form-control border-info" placeholder="Contoh: KBL-FEEDER-01">
+        </div>
+        <div class="row g-2 mb-3">
+          <div class="col-6">
+            <label class="form-label small fw-bold text-dark">Dari Node (Titik A)</label>
+            <input type="text" id="kabelDari" class="form-control bg-light fw-bold text-muted" readonly>
+          </div>
+          <div class="col-6">
+            <label class="form-label small fw-bold text-dark">Ke Node (Titik B)</label>
+            <select id="kabelKe" class="form-select border-info"></select>
+          </div>
+        </div>
+        <div class="row g-2 mb-3">
+          <div class="col-6">
+            <label class="form-label small fw-bold text-dark">Kapasitas Core / Jenis</label>
+            <select id="kabelKapasitas" class="form-select">
+              <option value="144">144 Core</option>
+              <option value="96">96 Core</option>
+              <option value="48">48 Core</option>
+              <option value="24">24 Core</option>
+              <option value="12">12 Core</option>
+              <option value="6">6 Core</option>
+              <option value="2">2 Core (Dropcore)</option>
+              <option value="1">1 Core (Dropcore)</option>
+              <option value="LAN">Kabel LAN / UTP / FTP</option>
+            </select>
+          </div>
+          <div class="col-6">
+            <label class="form-label small fw-bold text-dark">Status Kabel</label>
+            <select id="kabelStatus" class="form-select">
+              <option value="Normal">Normal</option>
+              <option value="Gamas">Gamas</option>
+              <option value="Putus">Putus</option>
+            </select>
+          </div>
+        </div>
+        <div class="mb-2">
+          <label class="form-label small fw-bold text-dark">Spesifikasi / Keterangan</label>
+          <input type="text" id="kabelMerk" class="form-control">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-info w-100 fw-bold shadow-sm py-2 text-white" onclick="mulaiGambarKabel()"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="display:inline-block;vertical-align:-3px;flex-shrink:0"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg> Mulai Gambar Rute di Peta</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ========================================================= -->
+<!-- 4. MODAL EDIT DATA KABEL (KAPASITAS & STATUS)             -->
+<!-- ========================================================= -->
+<div class="modal fade" id="editKabelModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content border-primary">
+      <div class="modal-header bg-primary text-white">
+        <h5 class="modal-title fw-bold"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="display:inline-block;vertical-align:-3px;flex-shrink:0"><path d="M12 3v3m0 12v3M3 12h3m12 0h3M6 6l2 2m8 8l2 2M6 18l2-2m8-8l2-2"/><circle cx="12" cy="12" r="5"/></svg> Edit Data Kabel</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-3">
+          <label class="form-label small fw-bold text-primary">ID Kabel / Segmen</label>
+          <input type="text" id="editKabelId" class="form-control bg-light fw-bold" readonly>
+        </div>
+        <div class="row g-2 mb-3">
+          <div class="col-6">
+            <label class="form-label small fw-bold text-dark">Kapasitas Core / Jenis</label>
+            <select id="editKabelKapasitas" class="form-select border-primary">
+              <option value="144">144 Core</option>
+              <option value="96">96 Core</option>
+              <option value="48">48 Core</option>
+              <option value="24">24 Core</option>
+              <option value="12">12 Core</option>
+              <option value="6">6 Core</option>
+              <option value="2">2 Core (Dropcore)</option>
+              <option value="1">1 Core (Dropcore)</option>
+              <option value="LAN">Kabel LAN / UTP / FTP</option>
+            </select>
+          </div>
+          <div class="col-6">
+            <label class="form-label small fw-bold text-dark">Status Kabel</label>
+            <select id="editKabelStatus" class="form-select border-primary">
+              <option value="Normal">Normal</option>
+              <option value="Gamas">Gamas</option>
+              <option value="Putus">Putus</option>
+            </select>
+          </div>
+        </div>
+        <div class="mb-2">
+          <label class="form-label small fw-bold text-dark">Spesifikasi / Keterangan</label>
+          <input type="text" id="editKabelMerk" class="form-control">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-primary w-100 fw-bold shadow-sm py-2" id="btnSimpanEditKabel" onclick="simpanEditKabel()">Simpan Perubahan</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ========================================================= -->
+<!-- MODAL MATRIKS CORE & SPLICING (FULL BLOCK)                -->
+<!-- ========================================================= -->
+<div class="modal fade" id="matriksCoreModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content border-0 shadow-lg">
+      <div class="modal-header bg-dark text-white py-2">
+        <div>
+          <h5 class="modal-title fw-bold mb-0"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="display:inline-block;vertical-align:-3px;flex-shrink:0"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 3v18M3 15h18M15 9v12"/></svg> Matriks Core & Splicing: <span id="judulMatriksNode" class="text-info"></span></h5>
+          <small id="subJudulMatriksNode" class="text-light opacity-75"></small>
+        </div>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body bg-light">
+        <section id="gisMatrixSimple" aria-label="Pemetaan core sederhana"></section>
+        <details id="gisMatrixAdvanced" class="mt-3"><summary class="fw-bold p-2 border rounded bg-white mb-2">Rincian teknis (opsional)</summary>
+        <!-- RINGKASAN JALUR KABEL, SILSILAH HULU & REDAMAN -->
+        <div class="card border-0 shadow-sm mb-2">
+          <div class="card-body py-2 px-3">
+            <div class="row g-2 align-items-center">
+              <div class="col-md-7">
+                <div class="small fw-bold text-secondary mb-1"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="display:inline-block;vertical-align:-3px;flex-shrink:0"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2"/></svg> Jalur Kabel / Modul Terhubung di Titik Ini:</div>
+                <div id="infoKabelTerhubung" class="d-flex flex-wrap gap-1"></div>
+                <!-- KOTAK SILSILAH HULU (KONSEP B) -->
+                <div id="wadahSilsilahHulu" class="mt-2 p-2 bg-white border border-info rounded small shadow-sm" style="display:none;"></div>
+              </div>
+              <div class="col-md-5">
+                <div class="row g-2">
+                  <div class="col-6">
+                    <label class="form-label small fw-bold mb-1">Redaman In (OPM)</label>
+                    <input type="text" id="matriksRedamanIn" class="form-control form-control-sm fw-bold text-danger" placeholder="Misal: -14.2 dBm">
+                  </div>
+                  <div class="col-6">
+                    <label class="form-label small fw-bold mb-1">Redaman Out (Setelah Splitter)</label>
+                    <input type="text" id="matriksRedamanOut" class="form-control form-control-sm fw-bold text-danger" placeholder="Misal: -18.5 dBm">
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- PANDUAN STANDAR 12 WARNA CORE FO -->
+        <div class="bg-white border rounded px-2 py-1 mb-2 d-flex flex-wrap align-items-center gap-1 small shadow-sm">
+          <span class="fw-bold me-1"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="display:inline-block;vertical-align:-3px;flex-shrink:0"><circle cx="12" cy="12" r="9"/><path d="M7 8h.01M12 6h.01M17 9h.01M7 14h.01M16 16l-4 5"/></svg> Standar 12 Warna Core FO:</span>
+          <span class="badge" style="background:#0d6efd;">1. Biru</span>
+          <span class="badge" style="background:#fd7e14;">2. Oranye</span>
+          <span class="badge" style="background:#198754;">3. Hijau</span>
+          <span class="badge" style="background:#795548;">4. Cokelat</span>
+          <span class="badge" style="background:#6c757d;">5. Abu-abu</span>
+          <span class="badge border text-dark" style="background:#ffffff;">6. Putih</span>
+          <span class="badge" style="background:#dc3545;">7. Merah</span>
+          <span class="badge" style="background:#212529;">8. Hitam</span>
+          <span class="badge text-dark" style="background:#ffc107;">9. Kuning</span>
+          <span class="badge" style="background:#6f42c1;">10. Ungu</span>
+          <span class="badge text-dark" style="background:#f783ac;">11. Pink</span>
+          <span class="badge text-dark" style="background:#0dcaf0;">12. Tosca</span>
+        </div>
+
+        <!-- TABEL MATRIKS CORE -->
+        <div class="table-responsive bg-white rounded border shadow-sm" style="max-height: 420px;">
+          <table class="table table-bordered table-sm align-middle mb-0" style="min-width: 1050px;">
+            <thead class="text-center small fw-bold">
+              <tr>
+                <th colspan="2" class="bg-primary text-white">1. JALUR MASUK (IN / DARI HULU)</th>
+                <th colspan="2" class="bg-warning text-dark">2. PERANTARA (OTB / SPLITTER)</th>
+                <th colspan="2" class="bg-success text-white">3. JALUR KELUAR (OUT / KE HILIR)</th>
+                <th colspan="4" class="bg-secondary text-white">4. DATA UKUR & PELANGGAN</th>
+              </tr>
+              <tr class="bg-light text-dark">
+                <th style="width:18%;">Nama Kabel In / Modul OLT</th>
+                <th style="width:8%;">No. Core / PON</th>
+                <th style="width:18%;">Masuk ke OTB / Splitter</th>
+                <th style="width:7%;">No. Port</th>
+                <th style="width:18%;">Nama Kabel Out / Dropcore</th>
+                <th style="width:8%;">No. Core Out</th>
+                <th style="width:7%;">Redaman</th>
+                <th style="width:8%;">Status Core</th>
+                <th style="width:14%;">Nama Pelanggan / Ket.</th>
+                <th style="width:4%;">Hapus</th>
+              </tr>
+            </thead>
+            <tbody id="wadahBarisMatriks"></tbody>
+          </table>
+        </div>
+
+        <!-- TOMBOL AKSI & GENERATOR MASSAL 4C - 144C -->
+        <div class="mt-2 d-flex flex-wrap gap-1 align-items-center bg-white p-2 rounded border shadow-sm">
+          <button type="button" class="btn btn-sm btn-primary fw-bold me-1" onclick="tambahBarisMatriks()">+ Tambah 1 Baris</button>
+          <button type="button" class="btn btn-sm btn-warning text-dark fw-bold border-dark shadow-sm me-1" onclick="bukaGeneratorOdpBertingkat()"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="display:inline-block;vertical-align:-3px;flex-shrink:0"><path d="M13 2L4 14h7l-1 8 10-13h-7Z"/></svg> Paket ODP Splitter (FBT + PLC)</button>
+          <button type="button" class="btn btn-sm btn-success text-white fw-bold shadow-sm me-2" onclick="bukaModalCabangCore()"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="display:inline-block;vertical-align:-3px;flex-shrink:0"><path d="M6 4v10a4 4 0 0 0 4 4h7M6 8h8a4 4 0 0 0 4-4"/><circle cx="6" cy="3" r="2"/><circle cx="18" cy="3" r="2"/><circle cx="19" cy="18" r="2"/></svg> Cabangkan Core</button>
+          
+          <span class="small fw-bold text-secondary me-1"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="display:inline-block;vertical-align:-3px;flex-shrink:0"><path d="M13 2L4 14h7l-1 8 10-13h-7Z"/></svg> Isi Massal:</span>
+          <select id="modeIsiOtomatisCore" class="form-select form-select-sm border-info fw-bold me-1" style="width: auto; font-size: 12px;">
+            <option value="AUTO">Mode Otomatis (Sesuai Alat)</option>
+            <option value="Looping / Lewat Tanpa Splicing (0 dB)">Looping / Lewat Tanpa Splicing (0 dB)</option>
+            <option value="Direct Splicing (Lurus)">Direct Splicing (Lurus -0.2 dB)</option>
+          </select>
+
+          <div class="btn-group btn-group-sm" role="group">
+            <button type="button" class="btn btn-outline-primary fw-bold" onclick="generateMassalCore(4)">4C</button>
+            <button type="button" class="btn btn-outline-primary fw-bold" onclick="generateMassalCore(6)">6C</button>
+            <button type="button" class="btn btn-outline-primary fw-bold" onclick="generateMassalCore(8)">8C</button>
+            <button type="button" class="btn btn-outline-info fw-bold" onclick="generateMassalCore(12)">12C</button>
+            <button type="button" class="btn btn-outline-info fw-bold" onclick="generateMassalCore(24)">24C</button>
+            <button type="button" class="btn btn-outline-danger fw-bold" onclick="generateMassalCore(48)">48C</button>
+            <button type="button" class="btn btn-outline-dark fw-bold" onclick="generateMassalCore(96)">96C</button>
+            <button type="button" class="btn btn-outline-dark fw-bold" onclick="generateMassalCore(144)">144C</button>
+          </div>
+        </div>
+        </details>
+      </div>
+      <div class="modal-footer bg-white py-2">
+        <button type="button" class="btn btn-secondary fw-bold" data-bs-dismiss="modal">Tutup</button>
+        <button type="button" id="btnSimpanMatriks" class="btn btn-primary fw-bold" onclick="simpanDataMatriksCore()"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="display:inline-block;vertical-align:-3px;flex-shrink:0"><path d="M3 3h15l3 3v15H3ZM7 3v6h10V3M7 21v-8h10v8"/></svg> Simpan Matriks & Sinkronkan Port</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MASTER DAFTAR FBT & PLC SPLITTER -->
+<datalist id="listMasterSplitter">
+  <option value="Looping / Lewat Tanpa Splicing (0 dB)">
+  <option value="Direct Splicing (Lurus)">
+  <option value="PLC 1:2 (-3.7 s/d -4.0 dB)">
+  <option value="PLC 1:4 (-7.2 s/d -7.5 dB)">
+  <option value="PLC 1:8 (-10.2 s/d -10.5 dB)">
+  <option value="PLC 1:16 (-13.5 s/d -13.8 dB)">
+  <option value="PLC 1:32 (-16.5 s/d -17.0 dB)">
+  <option value="PLC 1:64 (-20.0 s/d -20.5 dB)">
+  <option value="FBT 1:99 (Out A: 1% | Out B: 99%)">
+  <option value="FBT 2:98 (Out A: 2% | Out B: 98%)">
+  <option value="FBT 3:97 (Out A: 3% | Out B: 97%)">
+  <option value="FBT 4:96 (Out A: 4% | Out B: 96%)">
+  <option value="FBT 5:95 (Out A: 5% | Out B: 95%)">
+  <option value="FBT 6:94 (Out A: 6% | Out B: 94%)">
+  <option value="FBT 7:93 (Out A: 7% | Out B: 93%)">
+  <option value="FBT 8:92 (Out A: 8% | Out B: 92%)">
+  <option value="FBT 9:91 (Out A: 9% | Out B: 91%)">
+  <option value="FBT 10:90 (Out A: 10% | Out B: 90%)">
+  <option value="FBT 11:89 (Out A: 11% | Out B: 89%)">
+  <option value="FBT 12:88 (Out A: 12% | Out B: 88%)">
+  <option value="FBT 13:87 (Out A: 13% | Out B: 87%)">
+  <option value="FBT 15:85 (Out A: 15% | Out B: 85%)">
+  <option value="FBT 20:80 (Out A: 20% | Out B: 80%)">
+  <option value="FBT 25:75 (Out A: 25% | Out B: 75%)">
+  <option value="FBT 30:70 (Out A: 30% | Out B: 70%)">
+  <option value="FBT 35:65 (Out A: 35% | Out B: 65%)">
+  <option value="FBT 40:60 (Out A: 40% | Out B: 60%)">
+  <option value="FBT 45:55 (Out A: 45% | Out B: 55%)">
+  <option value="FBT 50:50 (Out A: 50% | Out B: 50%)">
+</datalist>

@@ -1,0 +1,134 @@
+<script>
+    function tambahKolomFoto() { 
+      var container = document.getElementById('dynamicFotoContainer'); var count = container.querySelectorAll('.foto-row').length; var newNum = count + 1; 
+      var lblClass = newNum === 1 ? 'text-danger' : 'text-primary'; var requiredTxt = newNum === 1 ? ' (*Wajib)' : ' (Opsional)'; var btnHapus = newNum > 1 ? '<button type="button" class="btn btn-danger fw-bold px-3" onclick="this.parentElement.parentElement.remove()" aria-label="Hapus baris"><span class=woi-trash aria-hidden=true></span></button>' : '';
+      var html = '<div class="foto-row mb-3"><label class="form-label ' + lblClass + ' small mb-0 fw-bold"><span class=woi-camera aria-hidden=true></span> Bukti Foto ' + newNum + requiredTxt + '</label><div class="input-group"><input type="file" class="form-control input-foto-dinamis border-2 border-primary" accept="image/jpeg, image/jpg, image/png">' + btnHapus + '</div></div>'; 
+      container.insertAdjacentHTML('beforeend', html); 
+    }
+
+    function openCloseModal(woId) {
+      Swal.fire({ title: 'Memuat Data...', allowOutsideClick: false, didOpen: () => { Swal.showLoading(); } });
+
+      gdapRun
+        .withSuccessHandler(function(dataTiket) {
+          Swal.close();
+          if (!dataTiket) {
+            Swal.fire('Error', 'Data tiket tidak ditemukan di server.', 'error');
+            return;
+          }
+
+          var jenisMasalah = dataTiket.Jenis_Masalah || dataTiket.Jenis || "-";
+          var odpAwal = dataTiket.No_ODP || dataTiket.ODP || "";
+          var assignedTeam = dataTiket.Nama_Teknisi || userLogin.nama;
+          var pelanggan = dataTiket.Nama_Pelanggan || "-";
+
+          document.getElementById('modalWoId').value = woId; 
+          document.getElementById('modalNamaPelanggan').value = pelanggan; 
+          document.getElementById('modalJenisTiket').value = jenisMasalah; 
+          document.getElementById('inputStatusAkhir').value = 'Selesai'; 
+          
+          var allCheckboxes = document.querySelectorAll('.teknisi-checkbox');
+          allCheckboxes.forEach(function(cb) { cb.checked = false; });
+          
+          if (assignedTeam) {
+              var timArray = assignedTeam.split(',').map(function(item) { return item.trim(); });
+              allCheckboxes.forEach(function(cb) {
+                  if (timArray.includes(cb.value)) cb.checked = true;
+              });
+          } 
+          
+          document.getElementById('inputSnMac').value = ''; 
+          document.getElementById('inputOdpAktual').value = odpAwal; 
+          document.getElementById('inputPortOdp').value = ''; 
+          document.getElementById('inputSinyal').value = ''; 
+          document.getElementById('inputCatatan').value = ''; 
+          document.getElementById('inputLokasi').value = ''; 
+          
+          var draftIndikator = document.getElementById('draftIndikator');
+          if(draftIndikator) draftIndikator.style.display = 'none';
+
+          var inputFoto = document.getElementById('inputFotoMulti');
+          if(inputFoto) inputFoto.value = '';
+
+          var matContainer = document.getElementById('dynamicMaterialContainer');
+          if(matContainer) matContainer.innerHTML = ''; 
+
+          addMaterialRow(); 
+          cekStatus(); 
+          restoreDraftLokal(woId); 
+          modalTech.show();
+        })
+        .withFailureHandler(function(err) {
+          Swal.close();
+          Swal.fire('Gagal', 'Terjadi kesalahan: ' + err.message, 'error');
+        })
+        .getWorkOrderById(woId);
+    }
+
+    function simpanDraftLokal() { var woId = document.getElementById('modalWoId').value; if(!woId) return; var draft = { sn: document.getElementById('inputSnMac').value, odp: document.getElementById('inputOdpAktual').value, port: document.getElementById('inputPortOdp').value, sinyal: document.getElementById('inputSinyal').value, catatan: document.getElementById('inputCatatan').value, status: document.getElementById('inputStatusAkhir').value, media: document.getElementById('inputMedia').value, waktu: new Date().getTime() }; localStorage.setItem('draft_wo_' + woId, JSON.stringify(draft)); document.getElementById('draftIndikator').style.display = 'block'; }
+    function restoreDraftLokal(woId) { var saved = localStorage.getItem('draft_wo_' + woId); if (saved) { var draft = JSON.parse(saved); if ((new Date().getTime() - draft.waktu) < 86400000) { if(draft.sn) document.getElementById('inputSnMac').value = draft.sn; if(draft.odp) document.getElementById('inputOdpAktual').value = draft.odp; if(draft.port) document.getElementById('inputPortOdp').value = draft.port; if(draft.sinyal) document.getElementById('inputSinyal').value = draft.sinyal; if(draft.catatan) document.getElementById('inputCatatan').value = draft.catatan; if(draft.status) { document.getElementById('inputStatusAkhir').value = draft.status; cekStatus(); } if(draft.media) document.getElementById('inputMedia').value = draft.media; document.getElementById('draftIndikator').style.display = 'block'; document.getElementById('draftIndikator').innerText = "Draft terakhir dipulihkan"; } else { localStorage.removeItem('draft_wo_' + woId); } } }
+
+    async function prosesScanFile(event) {
+       var file = event.target.files[0]; if (!file) return;
+       var feedback = document.getElementById('scanFeedback'); feedback.style.display = 'block'; feedback.className = 'small fw-bold mt-1 text-warning'; feedback.innerText = "Membaca barcode...";
+       try{await gdapLoadLibrary('barcode');}catch(e){feedback.className='small fw-bold mt-1 text-danger';feedback.textContent='Pemindai belum termuat. Periksa koneksi lalu pilih gambar lagi.';event.target.value='';return;}
+       var html5QrCode = new Html5Qrcode("qr-reader");
+       html5QrCode.scanFile(file, true).then(function(decodedText) { document.getElementById('inputSnMac').value = decodedText; simpanDraftLokal(); feedback.className = 'small fw-bold mt-1 text-success'; feedback.innerText = "Barcode: " + decodedText; setTimeout(function(){ feedback.style.display = 'none'; }, 5000); }).catch(function(err) { feedback.className = 'small fw-bold mt-1 text-danger'; feedback.innerText = "Gagal baca barcode."; }); event.target.value = "";
+    }
+
+    function addMaterialRow() { var container = document.getElementById('dynamicMaterialContainer'); var html = '<div class="row g-2 mb-2 material-row"><div class="col-6"><input type="text" class="form-control mat-name" placeholder="Cth: Kabel Dropcore"></div><div class="col-4"><input type="text" class="form-control mat-qty" placeholder="Cth: 50m"></div><div class="col-2"><button type="button" class="btn btn-danger w-100 fw-bold" onclick="this.parentElement.parentElement.remove()" aria-label="Hapus material"><span class=woi-trash aria-hidden=true></span></button></div></div>'; container.insertAdjacentHTML('beforeend', html); }
+    function cekStatus() { var status = document.getElementById('inputStatusAkhir').value; var divKerja = document.getElementById('formPekerjaan'); var divMedia = document.getElementById('formMediaFile'); var divGPS = document.getElementById('formGPS'); if (status === 'Selesai') { divKerja.style.display = "block"; divMedia.style.display = "block"; divGPS.style.display = "block"; } else if (status === 'Pending') { divKerja.style.display = "none"; divMedia.style.display = "block"; divGPS.style.display = "none"; } else { divKerja.style.display = "none"; divMedia.style.display = "none"; divGPS.style.display = "none"; } }
+
+    async function submitCloseTicket() {
+      try {
+        var woId = document.getElementById('modalWoId').value;
+        var checkboxes = document.querySelectorAll('.teknisi-checkbox:checked');
+        var namaTimArray = [];
+        checkboxes.forEach(function(cb) { namaTimArray.push(cb.value); });
+        var namaTim = namaTimArray.join(', '); var statusAkhir = document.getElementById('inputStatusAkhir').value; var catatan = document.getElementById('inputCatatan').value; var lokasi = document.getElementById('inputLokasi').value;
+        
+        if (!namaTim.trim()) { Swal.fire({ icon: 'warning', title: 'Perhatian', text: 'Nama Tim wajib diisi!' }); return; }
+        if (catatan.trim() === "") { Swal.fire({ icon: 'warning', text: 'Catatan WAJIB diisi!' }); return; }
+        if (statusAkhir === 'Selesai') { 
+          if(lokasi === "" || lokasi === "Mencari GPS...") { Swal.fire({ icon: 'warning', text: 'Wajib tekan Ambil GPS!' }); return; } 
+          if(document.getElementById('inputSinyal').value.trim() === "") { Swal.fire({ icon: 'warning', text: 'Hasil Redaman wajib diisi!' }); return; } 
+        }
+
+        var fotoInput = document.getElementById('inputFotoMulti');
+        if (!fotoInput.files || fotoInput.files.length === 0) { 
+            Swal.fire({ icon: 'error', text: 'Minimal 1 Bukti Foto WAJIB diisi!' }); 
+            return; 
+        }
+        
+        Swal.fire({
+            title: 'Memproses Laporan...',
+            html: 'Sedang mengunggah foto dan menyinkronkan data.<br>Mohon tunggu sebentar...',
+            allowOutsideClick: false,
+            showConfirmButton: false,
+            didOpen: () => { Swal.showLoading(); }
+        });
+
+        var btn = document.getElementById('btnSubmitClose'); 
+        var base64Array = [];
+        try { 
+            btn.innerText = "Mengompresi " + fotoInput.files.length + " Foto..."; 
+            btn.disabled = true; 
+
+            for(var i = 0; i < fotoInput.files.length; i++) { 
+                var b64 = await compressImageAsync(fotoInput.files[i]); 
+                base64Array.push(b64); 
+            } 
+        } catch (e) { 
+            Swal.fire('Error Foto', e.message, 'error'); 
+            if(btn) { btn.innerText = "Kirim laporan kerja"; btn.disabled = false; } return; 
+        }
+
+        var materialList = ""; var matRows = document.querySelectorAll('.material-row'); 
+        matRows.forEach(function(row) { var n = row.querySelector('.mat-name').value.trim(); var q = row.querySelector('.mat-qty').value.trim(); if(n !== "") { materialList += n + " (" + (q||"1") + ") | "; } });
+        
+        var payload = { woId: woId, namaTeknisi: namaTim, statusAkhir: statusAkhir, snMac: document.getElementById('inputSnMac').value, odpAktual: document.getElementById('inputOdpAktual').value, portOdp: document.getElementById('inputPortOdp').value, media: document.getElementById('inputMedia').value, sinyal: document.getElementById('inputSinyal').value, material: materialList, catatan: catatan, lokasiAktual: lokasi, fotoArray: base64Array };
+        btn.innerText = "Mengirim..."; 
+        gdapRun.withSuccessHandler(function(res) { Swal.fire('Berhasil!', res, 'success'); localStorage.removeItem('draft_wo_' + woId); modalTech.hide(); loadTechData(); btn.innerText = "Kirim laporan kerja"; btn.disabled = false; }).withFailureHandler(function(err) { Swal.fire('Gagal', err.message, 'error'); btn.innerText = "Kirim laporan kerja"; btn.disabled = false; }).closeTicket(payload);
+      } catch (error) { Swal.fire('Error', error.message, 'error'); document.getElementById('btnSubmitClose').innerText = "Kirim laporan kerja"; document.getElementById('btnSubmitClose').disabled = false; }
+    }
+</script>

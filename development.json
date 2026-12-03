@@ -1,0 +1,10 @@
+{
+  "environment": "staging",
+  "projectRef": "ynfqolxzidbjvrujkbda",
+  "productionProjectRef": "jyhiiraqabfmsvvoqyqf",
+  "cloudRepository": "https://github.com/hendriknurdiansah5-pixel/gdap-workspace",
+  "automaticDeployment": false,
+  "mediaProviderConfigured": false,
+  "realDataSnapshot": true,
+  "androidApplicationId": "id.gdap.woabsensi.dev"
+}

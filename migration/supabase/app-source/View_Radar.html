@@ -1,0 +1,68 @@
+<style>
+#radarView{border:1px solid var(--border-color);background:var(--bg-surface)}
+#radarView .radar-layout{position:absolute;inset:0;display:grid;grid-template-columns:310px minmax(0,1fr);min-height:0}
+#radarView .radar-sidebar{display:flex;flex-direction:column;min-height:0;min-width:0;background:var(--bg-surface);border-right:1px solid var(--border-color);z-index:2}
+#radarView .radar-heading{padding:20px 18px 14px;border-bottom:1px solid var(--border-color)}
+#radarView .radar-eyebrow{color:var(--primary);font-size:11px;font-weight:700;letter-spacing:1px;margin-bottom:6px}
+#radarView h2{font-size:18px;font-weight:750;margin:0 0 6px;color:var(--text-main)}
+#radarView .radar-description{font-size:12px;line-height:1.6;color:var(--text-muted);margin:0}
+#radarView .radar-summary{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:14px;font-size:12px}
+#radarView #jumlahRadarAktif{background:var(--primary-light);color:var(--primary);padding:4px 9px;border-radius:20px;font-weight:700}
+#radarView #koneksiRadar{color:var(--text-muted);font-size:11px}
+#radarView .radar-search{padding:14px 16px 8px}
+#radarView #cariTeknisiRadar{width:100%;min-height:40px;border:1px solid var(--border-color);border-radius:10px;background:var(--bg-soft);color:var(--text-main);padding:10px 12px;font-size:13px;outline:none}
+#radarView #cariTeknisiRadar:focus{border-color:var(--primary);box-shadow:0 0 0 3px #2563eb15}
+#radarView #listTeknisiRadar{padding:8px 16px 16px;overflow:auto;flex:1;min-height:0}
+#radarView .radar-person{border:1px solid var(--border-color);border-radius:12px;padding:13px;margin-bottom:10px;background:var(--bg-surface)}
+#radarView .radar-person-name{font-size:14px;font-weight:700;color:var(--text-main);overflow-wrap:anywhere}
+#radarView .radar-person-status{color:var(--text-muted);font-size:11px;margin:5px 0 12px}
+#radarView .radar-person-actions{display:flex;gap:8px}
+#radarView .radar-person-actions>*{flex:1}
+.radar-action{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:38px;padding:8px 10px;border:1px solid var(--border-color);border-radius:8px;background:var(--bg-surface);color:var(--text-main);font:600 12px Inter,system-ui,sans-serif;text-decoration:none;cursor:pointer;text-align:center}
+.radar-action:hover{background:var(--primary-light);color:var(--primary)}
+.radar-action-primary{background:var(--primary);border-color:var(--primary);color:#fff}
+.radar-action-primary:hover{background:#1d4ed8;color:#fff}
+#radarView .radar-empty{padding:26px 8px;text-align:center;color:var(--text-muted);font-size:12px;line-height:1.7}
+#radarView .radar-empty-symbol{display:grid;place-items:center;width:48px;height:48px;margin:0 auto 12px;border-radius:16px;background:var(--primary-light);color:var(--primary);font-size:25px}
+#radarView .radar-empty strong{display:block;color:var(--text-main);font-size:14px;margin-bottom:6px}
+#radarView .radar-footnote{padding:12px 16px;border-top:1px solid var(--border-color);font-size:11px;color:var(--text-muted);line-height:1.6}
+#radarView .radar-map-pane{position:relative;min-width:0;min-height:0;background:var(--bg-soft)}
+#radarView .radar-map-toolbar{position:absolute;top:14px;left:14px;right:14px;z-index:800;display:flex;justify-content:space-between;gap:8px;pointer-events:none;flex-wrap:wrap}
+#radarView .radar-map-toolbar>*{pointer-events:auto;box-shadow:0 3px 12px #17243b18}
+#radarView .radar-map-options{display:flex;padding:4px;gap:4px;border:1px solid var(--border-color);border-radius:12px;background:var(--bg-surface)}
+#radarView .radar-map-options button{border:0;box-shadow:none;min-height:36px}
+#radarView .radar-map-options button[aria-pressed=true]{background:var(--primary);color:#fff}
+#radarView #btnSemuaRadar{background:var(--bg-surface);border-radius:12px}
+#radarView #btnSemuaRadar:disabled{opacity:.65;cursor:default}
+#mapRadarAdministrator .leaflet-tile{width:257px!important;height:257px!important;max-width:none!important;max-height:none!important;border:0!important}
+#radarView .radar-popup-route{margin-top:12px;width:100%;color:#fff!important}
+#radarView #radarNoSearch{padding:16px;font-size:12px;color:var(--text-muted);text-align:center}
+@media(max-width:1100px){#radarView .radar-layout{grid-template-columns:270px minmax(0,1fr)}}
+@media(max-width:700px){#radarView{height:calc(100dvh - 185px);min-height:580px}#radarView .radar-layout{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(300px,1fr) auto}#radarView .radar-map-pane{grid-row:1}#radarView .radar-sidebar{grid-row:2;border-right:0;border-top:1px solid var(--border-color);max-height:270px}#radarView .radar-heading{padding:12px 14px}#radarView .radar-eyebrow,#radarView .radar-description,#radarView .radar-footnote{display:none}#radarView h2{font-size:15px;margin:0}#radarView .radar-summary{margin-top:8px}#radarView .radar-search{padding:8px 12px 4px}#radarView #listTeknisiRadar{padding:6px 12px 12px}#radarView .radar-empty{padding:8px;font-size:11px}#radarView .radar-empty-symbol{display:none}#radarView .radar-map-toolbar{top:10px;left:10px;right:10px}#radarView .radar-map-toolbar .radar-action{font-size:11px;min-height:36px;padding:7px 9px}}
+</style>
+<div class="radar-layout">
+  <aside class="radar-sidebar" aria-label="Daftar pengguna di radar">
+    <div class="radar-heading">
+      <div class="radar-eyebrow">PEMANTAUAN LANGSUNG</div>
+      <h2>Radar Pengguna</h2>
+      <p class="radar-description">Pantau posisi tim dan buka rute menuju lokasi pengguna.</p>
+      <div class="radar-summary"><span id="jumlahRadarAktif">0 aktif</span><span id="koneksiRadar" role="status">Menghubungkan…</span></div>
+    </div>
+    <div class="radar-search"><input id="cariTeknisiRadar" type="search" placeholder="Cari nama pengguna…" aria-label="Cari nama pengguna" oninput="filterRadarTeknisi()"></div>
+    <div id="listTeknisiRadar" aria-label="Pengguna aktif"><div class="radar-empty">Menghubungkan ke radar…</div></div>
+    <div id="radarNoSearch" hidden>Tidak ada pengguna yang cocok.</div>
+    <div class="radar-footnote">Lokasi aktif setelah login dan izin GPS diberikan. Role Administrator tidak ditampilkan. Data lebih dari 2 menit disembunyikan.</div>
+  </aside>
+  <div class="radar-map-pane">
+    <div id="mapRadarAdministrator" aria-label="Peta lokasi pengguna"></div>
+    <div class="radar-map-toolbar">
+      <div class="radar-map-options" role="group" aria-label="Jenis peta">
+        <button type="button" id="radarPetaJalan" class="radar-action" aria-pressed="true" onclick="gantiPetaRadar('jalan')"><i class="bx bx-map-alt" aria-hidden="true"></i> Peta Jalan</button>
+        <button type="button" id="radarPetaHybrid" class="radar-action" aria-pressed="false" onclick="gantiPetaRadar('hybrid')"><i class="bx bx-layer" aria-hidden="true"></i> Hybrid</button>
+      </div>
+      <button type="button" id="btnSemuaRadar" class="radar-action" disabled onclick="lihatSemuaRadar()"><i class="bx bx-target-lock" aria-hidden="true"></i> Lihat Semua</button>
+    </div>
+  </div>
+</div>
+
+

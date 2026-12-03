@@ -1,0 +1,189 @@
+<script>
+// 1. GANTI NAMA VARIABEL AGAR UNIK DAN TIDAK BENTROK DENGAN JS LAIN
+var absenNamaUser = localStorage.getItem('gdap_nama');
+var absenRoleUser = localStorage.getItem('gdap_role');
+
+var fotoBase64Data = ""; var timerAbsenInterval; var jamMasukGlobal = ""; 
+var aturanAbsensiWeb=null;
+var isPengajuanLembur = false; var dataWO = ""; var catatanLembur = "";
+
+function cekStatusIzinTelat() {
+  var status = document.getElementById("statusKehadiran").value;
+  var boxJam = document.getElementById("boxEstimasiTiba");
+  if (status === "Izin Telat") boxJam.style.display = "block";
+  else { boxJam.style.display = "none"; document.getElementById("estimasiJamTiba").value = ""; }
+}
+ 
+function inisialisasiFormAbsensi(siap) {
+ if(!siap){aturanAbsensiWeb=null;gdapRun.withSuccessHandler(function(p){aturanAbsensiWeb=p;inisialisasiFormAbsensi(true);}).withFailureHandler(function(e){Swal.fire('Gagal memuat aturan',e.message,'error');}).getAturanAbsensi();return;}
+ muatJadwalAbsensiSaya();
+ document.getElementById('statusKehadiran').value='Hadir';cekStatusIzinTelat();
+ isPengajuanLembur=false;dataWO='';catatanLembur='';fotoBase64Data='';var fotoPreview=document.getElementById('previewKamera');if(fotoPreview){fotoPreview.removeAttribute('src');fotoPreview.style.display='none';}
+    // Gunakan variabel unik yang baru dibuat di atas
+    var namaKaryawan = typeof userLogin !== 'undefined' ? userLogin.nama : (absenNamaUser ? absenNamaUser : '');
+    var roleKaryawan = typeof userLogin !== 'undefined' ? userLogin.role : (absenRoleUser ? absenRoleUser : '');
+
+    // Cegah error jika belum login
+    if (!namaKaryawan) { return; }
+
+    absenNamaUser=namaKaryawan;absenRoleUser=roleKaryawan;
+    document.getElementById('btnMasuk').disabled=false;document.getElementById('btnPulang').disabled=false;
+    document.getElementById('btnMasuk').innerHTML='<i class="bx bx-log-in"></i> Absen masuk';document.getElementById('btnPulang').innerHTML='<i class="bx bx-log-out"></i> Absen pulang';
+    clearInterval(timerAbsenInterval);
+    document.getElementById('statusSelesai').style.display='none';
+    document.getElementById('namaKaryawanText').innerHTML = namaKaryawan + ' <span class="badge bg-primary rounded-pill ms-1" style="font-size: 0.7rem;">' + roleKaryawan + '</span>';
+    
+    try {
+        gdapRun
+            .withSuccessHandler(function(res) {
+                if(res.aturan)aturanAbsensiWeb=res.aturan;
+                document.getElementById('loadingStatus').style.display = 'none';
+                if (res.status === 'BELUM') {
+                    document.getElementById('formAbsenWrapper').style.display = 'block';
+                    document.getElementById('btnMasukWrapper').style.display = 'block';
+                    document.getElementById('btnPulangWrapper').style.display = 'none';
+                    document.getElementById('boxTimer').style.display = 'none';
+                } else if (res.status === 'MASUK') {
+                    document.getElementById('formAbsenWrapper').style.display = 'block';
+                    document.getElementById('btnMasukWrapper').style.display = 'none';
+                    document.getElementById('btnPulangWrapper').style.display = 'block';
+                    mulaiTimerAbsen(res.jamMasuk);
+                } else if (res.status === 'PULANG') {
+                    document.getElementById('formAbsenWrapper').style.display = 'none';
+                    document.getElementById('statusSelesai').style.display = 'block';
+                }
+            })
+            .withFailureHandler(function(err) {
+                document.getElementById('loadingStatus').className = 'alert alert-danger py-2 mb-3 fw-bold shadow-sm text-center';
+                document.getElementById('loadingStatus').innerText = ' ⚠️ Error Sistem: ' + err.message;
+            })
+            .cekStatusAbsenHariIni(namaKaryawan);
+    } catch (e) {
+        document.getElementById('loadingStatus').className = 'alert alert-danger py-2 mb-3 fw-bold shadow-sm text-center';
+        document.getElementById('loadingStatus').innerText = ' ⚠️ Error Inisialisasi: ' + e.message;
+    }
+}
+
+function detikWIBAbsensi(){var d=new Date();return ((d.getUTCHours()+7)%24)*3600+d.getUTCMinutes()*60+d.getUTCSeconds();}
+function detikJamAbsensi(value){var p=String(value).split(':');return Number(p[0])*3600+Number(p[1])*60+Number(p[2]||0);}
+function detikMulaiAbsensi(){return Math.max(detikJamAbsensi(aturanAbsensiWeb.jam_masuk),detikJamAbsensi(jamMasukGlobal));}
+function mulaiTimerAbsen(waktuMasukStr){
+ jamMasukGlobal=waktuMasukStr;clearInterval(timerAbsenInterval);document.getElementById('boxTimer').style.display='block';
+ function tampil(){
+  var now=detikWIBAbsensi(),awal=detikMulaiAbsensi(),kotor=Math.max(0,now-awal),standar=aturanAbsensiWeb.jam_kerja_standar*3600,ekstra=kotor>=standar,layak=kotor>=aturanAbsensiWeb.durasi_kotor_minimal_lembur_menit*60;
+  var diff=ekstra?kotor-standar:standar-kotor;
+  document.getElementById('labelTimer').innerText=now<awal?'Timer ditahan · Mulai pukul '+aturanAbsensiWeb.jam_masuk+' WIB':ekstra?(layak?'Durasi + · Dapat mengajukan lembur':'Durasi + · Pulang normal sebelum +'+String(Math.floor(aturanAbsensiWeb.timer_ekstra_minimal_menit/60)).padStart(2,'0')+':'+String(aturanAbsensiWeb.timer_ekstra_minimal_menit%60).padStart(2,'0')+':00'):'Sisa Waktu Kerja ('+aturanAbsensiWeb.jam_kerja_standar+' Jam)';
+  document.getElementById('labelTimer').className='small fw-bold mb-1 '+(layak?'text-success':'text-primary');
+  document.getElementById('angkaTimer').className='fs-1 fw-bold '+(layak?'text-success':'text-primary');
+  document.getElementById('angkaTimer').innerText=(ekstra?'+':'')+[Math.floor(diff/3600),Math.floor(diff/60)%60,Math.floor(diff)%60].map(function(n){return String(n).padStart(2,'0');}).join(':');
+ }
+ tampil();timerAbsenInterval=setInterval(tampil,1000);
+}
+
+function previewFoto(event) {
+  const file = event.target.files[0]; if(!file) return;
+  const imgUrl = URL.createObjectURL(file); const img = new Image();
+  img.onload = function() {
+    const canvas = document.getElementById('kanvas'); const ctx = canvas.getContext('2d'); canvas.width = 400; canvas.height = (img.height / img.width) * 400;
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height); fotoBase64Data = canvas.toDataURL('image/jpeg', 0.4); 
+    const preview = document.getElementById('previewKamera'); preview.src = fotoBase64Data; preview.style.display = 'block'; URL.revokeObjectURL(imgUrl);
+  }; img.src = imgUrl;
+}
+
+document.getElementById('statusKehadiran').addEventListener('change', function() {
+  const status = this.value; const btnMasuk = document.getElementById('btnMasuk');
+  if (status !== 'Hadir') {
+    document.getElementById('btnPulangWrapper').style.display = 'none'; document.getElementById('btnMasukWrapper').style.display = 'block';
+    btnMasuk.innerHTML = 'Kirim pengajuan izin'; btnMasuk.style.background = 'linear-gradient(135deg, #ffc107, #ffb300)'; btnMasuk.style.color = '#333';
+  } else { 
+    // JANGAN RELOAD HALAMAN! Cukup kembalikan tampilan
+    btnMasuk.innerHTML = 'Absen masuk'; btnMasuk.style.background = 'linear-gradient(135deg, #198754, #20c997)'; btnMasuk.style.color = '#fff';
+  }
+});
+
+function prosesAbsensi(tipe) {
+  if(!aturanAbsensiWeb){Swal.fire('Belum siap','Muat ulang halaman absensi terlebih dahulu.','warning');return;}
+  const status = document.getElementById('statusKehadiran').value; const catatan = document.getElementById('catatanKaryawan').value.trim();
+  if (status !== 'Hadir' && catatan === "") { Swal.fire('Peringatan', 'Kolom catatan WAJIB diisi!', 'warning'); return; }
+  if ((status!=='Hadir'?true:tipe==='Masuk'?aturanAbsensiWeb.wajib_foto_masuk:aturanAbsensiWeb.wajib_foto_pulang) && fotoBase64Data === "") { Swal.fire('Foto Belum Ada', 'Wajib ambil foto selfie!', 'error'); return; }
+  if (tipe === 'Pulang' && status === 'Hadir') {
+      var now=detikWIBAbsensi(),kotor=jamMasukGlobal?Math.max(0,now-detikMulaiAbsensi()):0;
+      if (aturanAbsensiWeb.catatan_pulang_awal && now<detikJamAbsensi(aturanAbsensiWeb.jam_pulang) && catatan.trim()==='') { Swal.fire('Peringatan','Pulang sebelum 17:00 WIB wajib isi catatan.','warning');return; }
+      if (kotor>=aturanAbsensiWeb.durasi_kotor_minimal_lembur_menit*60 && !isPengajuanLembur) { document.getElementById('modalLembur').style.display='block';document.getElementById('grupWO').style.display=absenRoleUser==='Teknisi'?'block':'none';return; }
+  }
+  eksekusiKirimData(tipe, status, catatan);
+}
+
+function kirimPengajuanLembur() {
+    const inputWO = document.getElementById("inputIDWO").value.trim(); const inputCatatanModal = document.getElementById("inputCatatanLembur").value.trim();
+    if (absenRoleUser === 'Teknisi' && inputWO === "") { Swal.fire('Error', 'ID Tiket (WO) wajib diisi!', 'error'); return; }
+    if (inputCatatanModal === "") { Swal.fire('Error', 'Catatan lembur wajib diisi!', 'error'); return; }
+    isPengajuanLembur = true; dataWO = inputWO; catatanLembur = inputCatatanModal; tutupModalLembur(); eksekusiKirimData('Pulang', 'Hadir', document.getElementById('catatanKaryawan').value);
+}
+
+function tutupModalLembur() { document.getElementById("modalLembur").style.display = "none"; }
+function pulangTanpaLembur() { isPengajuanLembur = false; tutupModalLembur(); let cat = document.getElementById('catatanKaryawan').value.trim(); eksekusiKirimData('Pulang', 'Hadir', cat === "" ? "Pulang tanpa klaim lembur" : cat); }
+
+function eksekusiKirimData(tipe, status, catatanReguler) {
+  if (status === "Izin Telat") { var jamTiba = document.getElementById("estimasiJamTiba").value; if (jamTiba === "") { Swal.fire('Peringatan', 'Isi Jam Tiba.', 'warning'); return; } catatanReguler += " [Estimasi Tiba: " + jamTiba + " WIB]"; }
+  var tombolMasuk = document.getElementById('btnMasuk'); var tombolPulang = document.getElementById('btnPulang');
+  if (tombolMasuk) { tombolMasuk.disabled = true; tombolMasuk.innerHTML = 'Mengirim…'; } if (tombolPulang) { tombolPulang.disabled = true; tombolPulang.innerHTML = 'Mengirim…'; }
+  Swal.fire({ title: 'Memproses Absensi...', text: 'Mengirim laporan...', allowOutsideClick: false, didOpen: () => { Swal.showLoading(); } });
+
+  if(status!=='Hadir'){kirimKeServer(tipe,status,catatanReguler,'');return;}
+  if (navigator.geolocation) {
+    navigator.geolocation.getCurrentPosition((pos) => { kirimKeServer(tipe, status, catatanReguler, `${pos.coords.latitude}, ${pos.coords.longitude}`); }, (err) => {
+      if (tombolMasuk) { tombolMasuk.disabled = false; tombolMasuk.innerHTML = 'Absen masuk'; } if (tombolPulang) { tombolPulang.disabled = false; tombolPulang.innerHTML = 'Absen pulang'; }
+      Swal.fire('Lokasi Gagal!', 'GPS tidak terlacak.', 'error');
+    }, { enableHighAccuracy: true, timeout: 10000 }); 
+  } else {
+    if (tombolMasuk) { tombolMasuk.disabled = false; tombolMasuk.innerHTML = 'Absen masuk'; } if (tombolPulang) { tombolPulang.disabled = false; tombolPulang.innerHTML = 'Absen pulang'; } Swal.fire('Error', 'Browser tidak mendukung GPS.', 'error');
+  }
+}
+
+function kirimKeServer(tipe, status, catatanReguler, lokasiAktual) {
+    // Variabel dikirim pakai nama yang anti-bentrok
+    const dataPaket = { nama: absenNamaUser, role: absenRoleUser, tipeAbsen: tipe, statusKehadiran: status, catatan: isPengajuanLembur ? catatanLembur : catatanReguler, fotoBase64: fotoBase64Data, lokasi: lokasiAktual, idWO: dataWO, isLembur: isPengajuanLembur, estimasiJamTiba: status==='Izin Telat'?document.getElementById('estimasiJamTiba').value:'' };
+    gdapRun
+      .withSuccessHandler((respon) => {
+          Swal.fire('Sukses!', respon, 'success').then(() => {
+              document.getElementById('formAbsenWrapper').style.display = 'none';
+              document.getElementById('statusSelesai').style.display = 'block';
+              inisialisasiFormAbsensi();
+
+              window.scrollTo(0,0);
+          });
+      })
+      .withFailureHandler((err) => { 
+          var btnM = document.getElementById('btnMasuk'); var btnP = document.getElementById('btnPulang');
+          if (btnM) { btnM.disabled = false; btnM.innerHTML = 'Absen masuk'; } 
+          if (btnP) { btnP.disabled = false; btnP.innerHTML = 'Absen pulang'; }
+          Swal.fire('Koneksi Terputus', err.message, 'error'); 
+      }).simpanDataAbsen(dataPaket);
+}
+</script>
+<script>
+function muatJadwalAbsensiSaya() {
+ var box=document.getElementById('jadwalPribadiAbsensi');if(!box)return;
+ box.textContent='Memuat jadwal Anda…';
+ gdapRun.withSuccessHandler(function(res){
+  box.replaceChildren();
+  var head=document.createElement('div');head.className='attendance-schedule-head';
+  var title=document.createElement('h3');title.textContent='Jadwal minggu ini';
+  var range=document.createElement('p');range.textContent=formatTanggalIndonesia(res.minggu)+' — '+formatTanggalIndonesia(tanggalTambahJadwal(res.minggu,6))+' · WIB';
+  head.append(title,range);box.appendChild(head);
+  var week=document.createElement('div');week.className='attendance-week';
+  var today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+  res.days.forEach(function(d){
+   var line=document.createElement('div');line.className='attendance-day'+(d.tanggal===today?' is-today':'')+(!d.masuk?' is-off':'');
+   var label=document.createElement('div');label.className='attendance-day-label';
+   var date=document.createElement('span');date.className='attendance-date';date.textContent=String(d.tanggal).slice(8,10);
+   var month=document.createElement('small');month.textContent=['JAN','FEB','MAR','APR','MEI','JUN','JUL','AGU','SEP','OKT','NOV','DES'][Number(String(d.tanggal).slice(5,7))-1]||'';date.appendChild(month);
+   var name=document.createElement('div');name.className='attendance-day-name';name.textContent=namaHariJadwal[d.hari-1];
+   if(d.tanggal===today){var tag=document.createElement('span');tag.className='attendance-day-tag';tag.textContent='Hari ini';name.appendChild(tag);line.setAttribute('aria-current','date');}
+   label.append(date,name);var value=document.createElement('time');value.textContent=d.masuk?d.jam_masuk+' – '+d.jam_pulang:'Libur';
+   line.append(label,value);week.appendChild(line);
+  });box.appendChild(week);
+ }).withFailureHandler(function(e){box.textContent='Jadwal belum dapat dimuat: '+e.message;}).getJadwalAbsensiSaya();
+}
+</script>

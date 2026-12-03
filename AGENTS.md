@@ -1,0 +1,3 @@
+# GDAP DEV
+
+Read PETUNJUK-DEV.md and development.json. Preserve all collaborator edits. This checkout targets Supabase DEV ynfqolxzidbjvrujkbda only. The owner authorized a real-data snapshot held only on the private DEV backend; never commit or distribute database exports, customer data, photos, passwords or credentials. Use supplied DEV accounts. Never connect to or deploy to the primary project/site. Keep APK id id.gdap.woabsensi.dev distinct from the primary app. Run npm run build and appropriate tests. Changes go through feature branches and review; no automatic production deployment. Do not replace direct chair access with seat approval.

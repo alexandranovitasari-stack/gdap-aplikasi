@@ -1,0 +1,1264 @@
+<script>
+var matriksVersiSaatBuka = null;
+function sinkronBarisDariKabelIn(trId) {
+    updateBadgeWarnaBaris(trId);
+    var tr = document.getElementById(trId);
+    if (!tr) return;
+
+    var arahIn = tr.querySelector('.m-arah-in').value.trim();
+    var coreIn = tr.querySelector('.m-core-in').value.trim();
+    var namaOtb = tr.querySelector('.m-tipe-otb').value.trim();
+    var arahOut = (tr.querySelector('.m-arah-out').value || "").toUpperCase();
+    var inputRedaman = tr.querySelector('.m-redaman');
+    var selectStatus = tr.querySelector('.m-status');
+    var inputKet = tr.querySelector('.m-ket');
+
+    if (arahIn.toUpperCase().startsWith("OLT RAK")) {
+        perbaruiKotakSilsilahHuluUI();
+        return;
+    }
+
+    var mode = tr.querySelector('.m-mode-redaman');
+    if (mode && mode.value === 'Ukur') { perbaruiKotakSilsilahHuluUI(); return; }
+    var warisan = cariWarisanCoreHulu(coreIn, arahIn, namaOtb);
+    if (warisan && warisan.Redaman_dBm) {
+        var rKeluar = hitungRedamanKeluarBaris(warisan.Redaman_dBm, arahIn, namaOtb);
+        inputRedaman.value = rKeluar;
+        // Optical power never changes the operator's allocation.
+        var infoHulu = warisan.Keterangan ? warisan.Keterangan : (warisan.Tipe_Sambungan || "").split('|')[0].trim();
+        if (!inputKet.value || inputKet.value.startsWith("Dari ") || inputKet.value.startsWith("Core ")) {
+            inputKet.value = `Dari ${warisan.ID_Node} (${infoHulu})`;
+        }
+        
+        var boxRedamanIn = document.getElementById('matriksRedamanIn');
+        if (boxRedamanIn && !boxRedamanIn.value.trim()) {
+            boxRedamanIn.value = warisan.Redaman_dBm + (warisan.Redaman_dBm.includes("dBm") ? "" : " dBm");
+        }
+    } else {
+        inputRedaman.value = "";
+        // Preserve allocation while the upstream path is unavailable.
+    }
+    perbaruiKotakSilsilahHuluUI();
+}
+
+// =========================================================
+// BLOK PEMBUKA MODAL MATRIKS & PEMBACA 10 KOLOM GIS_SLOT_MODUL
+// =========================================================
+
+// Mengelompokkan baris-baris PON dari sheet GIS_Slot_Modul (10 kolom) menjadi daftar Slot unik per Node
+function ambilSlotUnikPerNode(idNodeTarget) {
+    var targetUpper = (idNodeTarget || "").toString().trim().toUpperCase();
+    var daftarSlotMap = {};
+    var curLokasi = "", curRak = "1", curSlot = "1", curTipe = "GPON", curCap = 8;
+
+    (dataMasterGIS.slots || []).forEach(function(s) {
+        var kInduk  = Object.keys(s).find(k => k.trim() === "ID_Node_Induk") || "ID_Node_Induk";
+        var kLokasi = Object.keys(s).find(k => k.trim() === "Lokasi") || "Lokasi";
+        var kRak    = Object.keys(s).find(k => k.trim() === "Rak_Shelf") || "Rak_Shelf";
+        var kSlot   = Object.keys(s).find(k => k.trim() === "Nomor_Slot") || "Nomor_Slot";
+        var kTipe   = Object.keys(s).find(k => k.trim() === "Tipe_Board") || "Tipe_Board";
+        var kCap    = Object.keys(s).find(k => k.trim() === "Kapasitas_Port") || "Kapasitas_Port";
+        var kPon    = Object.keys(s).find(k => k.trim() === "PON") || "PON";
+        var kRdm    = Object.keys(s).find(k => k.trim() === "Redaman_SFP") || "Redaman_SFP";
+        var kPakai  = Object.keys(s).find(k => k.trim() === "Port_Terpakai") || "Port_Terpakai";
+
+        var vInduk  = (s[kInduk] !== undefined ? s[kInduk] : "").toString().trim();
+        var vLokasi = (s[kLokasi] !== undefined ? s[kLokasi] : "").toString().trim();
+        var vRak    = (s[kRak] !== undefined ? s[kRak] : "").toString().trim();
+        var vSlot   = (s[kSlot] !== undefined ? s[kSlot] : "").toString().trim();
+        var vTipe   = (s[kTipe] !== undefined ? s[kTipe] : "").toString().trim();
+        var vCap    = (s[kCap] !== undefined ? s[kCap] : "").toString().trim();
+        var vPon    = parseInt(s[kPon]) || 1;
+        var vRdm    = (s[kRdm] !== undefined ? s[kRdm] : "").toString().trim();
+        var vPakai  = (s[kPakai] !== undefined ? s[kPakai] : "").toString().trim();
+
+        // Pewarisan baris atas (Fill-Down) jika ada baris yang kolom A-F nya masih kosong
+        if (vLokasi !== "") {
+            curLokasi = vLokasi;
+            if (vRak !== "") curRak = vRak;
+            if (vSlot !== "") curSlot = vSlot;
+            if (vTipe !== "") curTipe = vTipe;
+            if (vCap !== "") curCap = parseInt(vCap) || 8;
+        } else if (vInduk !== "") {
+            if (vInduk.toUpperCase().includes("-R") && isNaN(parseInt(vCap)) && vRak !== "") {
+                curLokasi = vRak;
+                curRak    = vSlot || "1";
+                curSlot   = vTipe || "1";
+                curTipe   = vCap || "GPON";
+                curCap    = parseInt(vPakai) || 8;
+            } else {
+                curLokasi = vInduk.includes("-R") ? vInduk.split("-R")[0].trim() : vInduk;
+                if (vRak !== "") curRak = vRak;
+                if (vSlot !== "") curSlot = vSlot;
+                if (vTipe !== "") curTipe = vTipe;
+                if (vCap !== "") curCap = parseInt(vCap) || 8;
+            }
+        }
+
+        if (curLokasi.toUpperCase() === targetUpper) {
+            var keySlot = "R" + curRak + "-S" + curSlot;
+            if (!daftarSlotMap[keySlot]) {
+                daftarSlotMap[keySlot] = {
+                    induk: curLokasi,
+                    rak: curRak,
+                    slot: curSlot,
+                    tipe: curTipe,
+                    kapasitas: curCap,
+                    ponRedaman: {}
+                };
+            }
+            if (vRdm !== "") {
+                daftarSlotMap[keySlot].ponRedaman[vPon] = vRdm;
+            }
+        }
+    });
+
+    return Object.keys(daftarSlotMap).map(function(k) { return daftarSlotMap[k]; });
+}
+
+function bukaModalMatriksCore(idNode) {
+    if (petaGIS) petaGIS.closePopup();
+    var targetKey = (idNode || "").trim().toUpperCase();
+    var dataNode = (dataMasterGIS.nodes || []).find(n => (n.ID_Node || "").trim().toUpperCase() === targetKey);
+    if (!dataNode) return;
+
+    nodeAktifMatriks = dataNode.ID_Node;
+    matriksVersiSaatBuka = {revision:dataMasterGIS.revision, matrixRevision:dataNode.Matriks_Revision || null};
+    counterBarisMatriks = 0;
+
+    var idBersih = (dataNode.ID_Node || "").trim();
+    var lokasiBersih = (dataNode.Nama_Lokasi || "").trim();
+    var jenisNodeUpper = (dataNode.Jenis_Node || "").toUpperCase();
+    var teksJudul = (lokasiBersih && lokasiBersih.toUpperCase() !== idBersih.toUpperCase()) 
+                    ? `${idBersih} (${lokasiBersih})` 
+                    : idBersih;
+
+    document.getElementById('judulMatriksNode').innerText = teksJudul;
+    document.getElementById('subJudulMatriksNode').innerText = "Jenis: " + dataNode.Jenis_Node + " | Kapasitas: " + (dataNode.Kapasitas_Port || 0) + " Port | OTB/Splitter: " + (dataNode.Topologi_Splitter || "-");
+    document.getElementById('matriksRedamanIn').value = dataNode.Redaman_In || "";
+    document.getElementById('matriksRedamanOut').value = dataNode.Redaman_Out || "";
+    ['matriksRedamanIn','matriksRedamanOut'].forEach(function(id) {
+        var input=document.getElementById(id); input.readOnly=true;
+        input.title='Ringkasan dari server. Isi sumber PON atau pilih Hasil ukur lapangan pada baris matriks.';
+    });
+    document.getElementById('subJudulMatriksNode').innerText += ' | Redaman atas adalah ringkasan; hasil ukur diatur per baris.';
+
+    daftarOpsiIn = [];
+    daftarOpsiOtbSplitter = [];
+    daftarOpsiOut = [];
+    var htmlInfoKabel = "";
+
+    var isTiangAtauPasif = (jenisNodeUpper.includes("TIANG") || jenisNodeUpper.includes("SLACK") || jenisNodeUpper.includes("HANDHOLE") || targetKey.includes("TOWER") || targetKey.includes("TIANG"));
+    if (isTiangAtauPasif) {
+        daftarOpsiOtbSplitter.push("Looping / Lewat Tanpa Splicing (0 dB)");
+    }
+
+    if (dataNode.Topologi_Splitter && dataNode.Topologi_Splitter.trim() !== "" && dataNode.Topologi_Splitter.trim() !== "-") {
+        dataNode.Topologi_Splitter.split(',').forEach(function(sp) {
+            var spBersih = sp.trim();
+            if (spBersih && !daftarOpsiOtbSplitter.includes(spBersih)) daftarOpsiOtbSplitter.push(spBersih);
+        });
+    }
+
+    ['Looping / Lewat Tanpa Splicing (0 dB)','Direct Splicing (Lurus)'].forEach(function(type) {
+        if (!daftarOpsiOtbSplitter.includes(type)) daftarOpsiOtbSplitter.push(type);
+    });
+    var localFbt=String(dataNode.Topologi_Splitter || '').match(/FBT\s*(\d+)\s*%/i);
+    if(localFbt) {
+        var pct=Number(localFbt[1]), small=Math.min(pct,100-pct), large=100-small;
+        daftarOpsiOtbSplitter.push('FBT '+small+':'+large+' ➔ Out '+(100-pct)+'% (Terusan ODP)');
+    }
+    (dataMasterGIS.matriks || []).filter(function(row) { return gisMatrixKey(row.ID_Node) === targetKey; }).forEach(function(row) {
+        var type=(row.Tipe_Sambungan || '').split(/\s*\|\s*Port\s*:/i)[0].trim();
+        if(type && !daftarOpsiOtbSplitter.includes(type)) daftarOpsiOtbSplitter.push(type);
+    });
+
+    var kabelTerkait = (dataMasterGIS.kabel || []).filter(k => 
+        (k.Dari_Node || "").trim().toUpperCase() === targetKey || 
+        (k.Ke_Node || "").trim().toUpperCase() === targetKey
+    );
+
+    kabelTerkait.forEach(function(k) {
+        var isMasuk = ((k.Ke_Node || "").trim().toUpperCase() === targetKey);
+        var arah = isMasuk ? "IN  " : "OUT  ";
+        var warnaBadge = isMasuk ? "bg-primary text-white" : "bg-success text-white";
+        htmlInfoKabel += `<span class="badge ${warnaBadge} border px-2 py-1">${arah}${k.ID_Kabel} (${k.Kapasitas_Core}C)</span> `;
+        if (isMasuk) {
+            daftarOpsiIn.push(k.ID_Kabel);
+        } else {
+            daftarOpsiOut.push(k.ID_Kabel);
+        }
+    });
+
+    if (isJenisSentralOlt(jenisNodeUpper)) {
+        var htmlTombolSlot = "";
+        var slotUnikList = ambilSlotUnikPerNode(targetKey);
+        slotUnikList.forEach(function(infoS) {
+            var labelSlot = `OLT Rak ${infoS.rak}/Slot ${infoS.slot} (${infoS.tipe})`;
+            if (!daftarOpsiIn.includes(labelSlot)) daftarOpsiIn.push(labelSlot);
+            htmlTombolSlot += `<button type="button" class="btn btn-sm btn-primary py-0 px-2 fw-bold shadow-sm" style="font-size:11px;" onclick="generatePonSlotOLT('${labelSlot}', ${infoS.kapasitas})"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="display:inline-block;vertical-align:-3px;flex-shrink:0"><path d="M13 2L4 14h7l-1 8 10-13h-7Z"/></svg> ${labelSlot} - Klik Isi ${infoS.kapasitas} PON</button> `;
+        });
+
+        if (daftarOpsiIn.length === 0) {
+            daftarOpsiIn.push("OLT Rak 1/Slot 1 (GPON)");
+        }
+        htmlInfoKabel = htmlTombolSlot + htmlInfoKabel;
+    }
+
+    if (jenisNodeUpper.includes("OTB") && daftarOpsiIn.length === 0) {
+        daftarOpsiIn.push("Patchcord dari OLT");
+    }
+    if (isJenisSentralOlt(jenisNodeUpper) && daftarOpsiOut.length === 0) {
+        daftarOpsiOut.push("Patchcord ke OTB");
+    }
+
+    daftarOpsiOut.push("Dropcore Pelanggan (ONT)");
+
+    var kabelInDefault = daftarOpsiIn.length > 0 ? daftarOpsiIn[0] : "";
+    var kabelOutDefault = daftarOpsiOut.length > 0 ? daftarOpsiOut[0] : "Dropcore Pelanggan (ONT)";
+
+    if (!document.getElementById('matriksRedamanIn').value.trim() && kabelInDefault && !isJenisSentralOlt(jenisNodeUpper)) {
+        var warisanKabel1 = cariWarisanCoreHulu("1", kabelInDefault, "");
+        if (warisanKabel1 && warisanKabel1.Redaman_dBm) {
+            document.getElementById('matriksRedamanIn').value = warisanKabel1.Redaman_dBm + (warisanKabel1.Redaman_dBm.includes("dBm") ? "" : " dBm");
+        }
+    }
+
+    document.getElementById('infoKabelTerhubung').innerHTML = htmlInfoKabel || `<span class="text-muted small">Belum ada garis kabel yang ditarik dari/ke perangkat ini.</span>`;
+
+    var wadah = document.getElementById('wadahBarisMatriks');
+    wadah.innerHTML = "";
+
+    var dataTersimpan = (dataMasterGIS.matriks || []).filter(m => (m.ID_Node || "").trim().toUpperCase() === targetKey);
+    if (dataTersimpan.length > 0) {
+        dataTersimpan.forEach(function(m) {
+            var pecahOtb = (m.Tipe_Sambungan || "").split("| Port:");
+            var namaOtb = pecahOtb[0] ? pecahOtb[0].trim() : "Looping / Lewat Tanpa Splicing (0 dB)";
+            if (isTiangAtauPasif && namaOtb.toUpperCase().includes("DIRECT")) {
+                namaOtb = "Looping / Lewat Tanpa Splicing (0 dB)";
+            }
+            var portOtb = pecahOtb[1] ? pecahOtb[1].trim() : m.Core_In;
+            tambahBarisMatriks(m.Arah_In, m.Core_In, namaOtb, portOtb, m.Arah_Out, m.Core_Out, ((m.Arah_In || "").toUpperCase().startsWith("OLT RAK") && m.Tx_Sumber_dBm !== undefined && m.Tx_Sumber_dBm !== "" ? m.Tx_Sumber_dBm : m.Redaman_dBm), m.Status_Core, m.Keterangan, m.Mode_Redaman || "Otomatis", m.Redaman_Ukur_dBm || "", m.Kondisi_Core || "Baik", m.Loss_Upstream_dB || "", m.Status_Layanan || "");
+        });
+    } else {
+        var defaultOtb = daftarOpsiOtbSplitter[0] || "Looping / Lewat Tanpa Splicing (0 dB)";
+        if (jenisNodeUpper.includes('ONT') && dataNode.Optik && !dataNode.Optik.alasan && dataNode.Optik.arahIn) {
+            tambahBarisMatriks(dataNode.Optik.arahIn, dataNode.Optik.coreIn, 'ONT receiver', '1', '', '1', '', 'Aktif', 'Penerima ONT');
+        } else tambahBarisMatriks(kabelInDefault, "1", defaultOtb, "1", kabelOutDefault, "1", "", "Idle", "");
+    }
+
+    perbaruiKotakSilsilahHuluUI();
+    var table = document.getElementById('wadahBarisMatriks').closest('table');
+    table.style.minWidth = '1620px'; table.style.tableLayout = 'auto';
+    table.parentElement.style.overflowX = 'auto';
+    table.querySelectorAll('th').forEach(function(th) { th.style.width = 'auto'; if (th.textContent.replace(/\s/g,'') === 'StatusCore') th.textContent = 'Alokasi / Kondisi'; });
+    table.querySelectorAll('.m-status,.m-kondisi').forEach(function(el) { el.style.minWidth = '180px'; });
+    table.querySelectorAll('.m-arah-in,.m-tipe-otb,.m-arah-out,.m-ket').forEach(function(el) { el.style.minWidth = '180px'; });
+    table.querySelectorAll('.m-redaman,.m-mode-redaman,.m-loss-up').forEach(function(el) { el.style.minWidth = '125px'; });
+    var help = document.getElementById('gisStatusHelpV3');
+    if (!help) { help = document.createElement('p'); help.id = 'gisStatusHelpV3'; help.className = 'small alert alert-info py-2'; document.getElementById('wadahBarisMatriks').closest('table').parentNode.insertBefore(help,document.getElementById('wadahBarisMatriks').closest('table')); }
+    help.textContent = 'Dropdown mengikuti pemetaan node. Core mengikuti kapasitas kabel/PON; port mengikuti splitter. Ubah perangkat melalui Edit Perangkat atau Paket ODP. Alokasi dan kondisi core terpisah. Hilangnya sinyal tidak membebaskan core. Pilih Idle hanya setelah alokasi dilepas; core rusak tidak tersedia untuk dipakai kembali. Daya dan layanan dihitung ulang saat disimpan.';
+
+    gisSimpleMount();
+    var modalEl = document.getElementById('matriksCoreModal');
+    if (modalEl) gisHubModal(modalEl).show();
+}
+
+function tambahBarisMatriks(arahIn = "", coreIn = "", namaOtb = "Looping / Lewat Tanpa Splicing (0 dB)", portOtb = "", arahOut = "", coreOut = "", redaman = "", status = "Aktif", ket = "", modeRedaman = "Otomatis", redamanUkur = "", kondisi = "Baik", lossUp = "", layanan = "") {
+    if (status === 'Rusak') { kondisi = 'Rusak'; status = 'Aktif'; }
+    counterBarisMatriks++;
+    var idRow = "rowMatriks_" + counterBarisMatriks;
+    var listInId = "listIn_" + counterBarisMatriks;
+    var listOtbId = "listOtb_" + counterBarisMatriks;
+    var listOutId = "listOut_" + counterBarisMatriks;
+
+    var isSlotPonOlt = (arahIn || "").toUpperCase().startsWith("OLT RAK");
+    var isSplitterBertingkat = (namaOtb || "").includes("➔");
+
+    if (!redaman && coreIn && !isSlotPonOlt && !isSplitterBertingkat) {
+        var warisan = cariWarisanCoreHulu(coreIn, arahIn, namaOtb);
+        if (warisan && warisan.Redaman_dBm) {
+            redaman = hitungRedamanKeluarBaris(warisan.Redaman_dBm, arahIn, namaOtb);
+            // Keep the explicit allocation when rendering a saved row.
+            if (!ket || ket.startsWith("Core ") || ket.startsWith("Dari ")) {
+                var infoHulu = warisan.Keterangan ? warisan.Keterangan : (warisan.Tipe_Sambungan || "").split('|')[0].trim();
+                ket = `Dari ${warisan.ID_Node} (${infoHulu})`;
+            }
+        }
+    }
+
+    // Loading a saved row must preserve its explicit occupation status.
+
+    if (namaOtb && !daftarOpsiOtbSplitter.includes(namaOtb)) daftarOpsiOtbSplitter.push(namaOtb);
+    var opsiInHtml = daftarOpsiIn.map(o => `<option value="${o}">`).join('');
+    var opsiOtbHtml = daftarOpsiOtbSplitter.map(o => `<option value="${o}">`).join('');
+    var opsiOutHtml = daftarOpsiOut.map(o => `<option value="${o}">`).join('');
+
+    var trHtml = `
+        <tr id="${idRow}" class="baris-matriks-item">
+            <td>
+                <input type="text" list="${listInId}" class="form-control form-control-sm m-arah-in" value="${gisAmanV3(arahIn)}" title="${gisAmanV3(arahIn)}" placeholder="Pilih Kabel / Modul In..." oninput="this.title=this.value; sinkronBarisDariKabelIn('${idRow}')">
+                <datalist id="${listInId}">${opsiInHtml}</datalist>
+            </td>
+            <td>
+                <input type="number" class="form-control form-control-sm text-center fw-bold m-core-in mb-1" value="${coreIn}" placeholder="1-144" oninput="sinkronBarisDariKabelIn('${idRow}')">
+                <div class="text-center wadah-badge-in">${infoWarnaCoreFO(coreIn, arahIn)}</div>
+            </td>
+            <td class="bg-warning bg-opacity-10">
+                <input type="text" list="${listOtbId}" class="form-control form-control-sm border-warning fw-bold m-tipe-otb" value="${gisAmanV3(namaOtb)}" title="${gisAmanV3(namaOtb)}" placeholder="Pilih OTB / Splitter / Looping..." oninput="this.title=this.value; sinkronBarisDariKabelIn('${idRow}')">
+                <datalist id="${listOtbId}">${opsiOtbHtml}</datalist>
+            </td>
+            <td class="bg-warning bg-opacity-10">
+                <input type="number" class="form-control form-control-sm border-warning text-center fw-bold m-port-otb mb-1" value="${portOtb}" placeholder="Port" oninput="updateBadgeWarnaBaris('${idRow}')">
+                <div class="text-center wadah-badge-otb">${infoBadgePortOtb(portOtb, namaOtb)}</div>
+            </td>
+            <td>
+                <input type="text" list="${listOutId}" class="form-control form-control-sm m-arah-out" value="${gisAmanV3(arahOut)}" title="${gisAmanV3(arahOut)}" placeholder="Pilih Kabel Out..." oninput="this.title=this.value; updateBadgeWarnaBaris('${idRow}')">
+                <datalist id="${listOutId}">${opsiOutHtml}</datalist>
+            </td>
+            <td>
+                <input type="number" class="form-control form-control-sm text-center fw-bold m-core-out mb-1" value="${coreOut}" placeholder="1-144" oninput="updateBadgeWarnaBaris('${idRow}')">
+                <div class="text-center wadah-badge-out">${infoWarnaCoreFO(coreOut, arahOut)}</div>
+            </td>
+            <td>
+                <input type="text" class="form-control form-control-sm text-center fw-bold text-danger m-redaman" value="${gisAmanV3(redaman)}" placeholder="-18.5" oninput="cekOtomatisAktifRedaman(this, '${idRow}'); perbaruiKotakSilsilahHuluUI()">
+                <select class="form-select form-select-sm mt-1 m-mode-redaman" aria-label="Sumber redaman" onchange="ubahModeRedamanGIS(this)">
+                    <option value="Otomatis" ${modeRedaman !== "Ukur" ? "selected" : ""}>${isSlotPonOlt ? "Sumber PON (Out OTB)" : "Hitung dari hulu"}</option>
+                    <option value="Ukur" ${modeRedaman === "Ukur" ? "selected" : ""}>Hasil ukur lapangan</option>
+                </select>
+            </td>
+            <td>
+                <select class="form-select form-select-sm m-status fw-bold" aria-label="Alokasi core">
+                    <option value="Aktif" ${status === 'Aktif' ? 'selected' : ''}>Terpakai (dialokasikan)</option>
+                    <option value="Idle" ${status === 'Idle' ? 'selected' : ''}>Idle (alokasi dilepas)</option>
+                </select>
+                <select class="form-select form-select-sm mt-1 m-kondisi" aria-label="Kondisi core atau sambungan">
+                    <option value="Baik" ${kondisi !== 'Rusak' ? 'selected' : ''}>Kondisi: Baik</option>
+                    <option value="Rusak" ${kondisi === 'Rusak' ? 'selected' : ''}>Kondisi: Rusak</option>
+                </select>
+            </td>
+            <td>
+                <div class="small text-muted mb-1">${gisAmanV3(layanan)}</div>
+                <label class="small">Loss komponen upstream (dB)</label>
+                <input type="number" min="0" step="any" class="form-control form-control-sm m-loss-up mb-1" aria-label="Loss komponen upstream dB" value="${gisAmanV3(lossUp)}" placeholder="Kosong: estimasi sesuai tipe">
+                <input type="text" class="form-control form-control-sm m-ket" value="${gisAmanV3(ket)}" title="${gisAmanV3(ket)}" placeholder="Nama Pelanggan / Ket.">
+            </td>
+            <td class="text-center align-middle">
+                <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2" onclick="document.getElementById('${idRow}').remove(); perbaruiKotakSilsilahHuluUI()"><i class='bx bx-trash'></i></button>
+            </td>
+        </tr>`;
+    document.getElementById('wadahBarisMatriks').insertAdjacentHTML('beforeend', trHtml);
+    var inserted = document.getElementById(idRow);
+    gisMatrixInitRow(inserted,[arahIn,coreIn,namaOtb,portOtb,arahOut,coreOut]);
+    if (modeRedaman === 'Ukur' && redamanUkur !== '') inserted.querySelector('.m-redaman').value = redamanUkur;
+    ubahModeRedamanGIS(inserted.querySelector('.m-mode-redaman'), true);
+}
+
+function bukaModalCabangCore() {
+    var kabelInDefault = daftarOpsiIn[0] || "";
+    var daftarKabelOutFisik = daftarOpsiOut.filter(k => !k.includes("Dropcore"));
+    if (daftarKabelOutFisik.length === 0) daftarKabelOutFisik = daftarOpsiOut;
+
+    var kabelCabangDefault = daftarKabelOutFisik.length > 1 ? daftarKabelOutFisik[1] : (daftarKabelOutFisik[0] || "");
+    var opsiKabelInHtml = daftarOpsiIn.map(k => `<option value="${k}">${k}</option>`).join('');
+    var opsiKabelOutHtml = daftarKabelOutFisik.map(k => `<option value="${k}" ${k === kabelCabangDefault ? 'selected' : ''}>${k}</option>`).join('');
+
+    gisSimpleDialog({
+        title: ' Cabangkan / Belokkan Core (Skenario A)',
+        html: `
+            <div class="text-start small">
+                <div class="alert alert-success py-1 px-2 mb-2 small">
+                    Ambil Core cadangan dari Kabel Masuk (misal Core 2) dan sambungkan ke <b>Kabel Cabang</b> tanpa mengubah Splitter ODP yang sudah ada.
+                </div>
+                <div class="mb-2">
+                    <label class="fw-bold">1. Ambil dari Kabel Masuk (IN ):</label>
+                    <select id="cbKabelIn" class="form-select form-select-sm border-primary fw-bold">${opsiKabelInHtml}</select>
+                </div>
+                <div class="row g-2 mb-2">
+                    <div class="col-6">
+                        <label class="fw-bold">Mulai dari No. Core In:</label>
+                        <input type="number" id="cbCoreInAwal" class="form-control form-control-sm fw-bold text-center" value="2">
+                    </div>
+                    <div class="col-6">
+                        <label class="fw-bold">Sampai No. Core In:</label>
+                        <input type="number" id="cbCoreInAkhir" class="form-control form-control-sm fw-bold text-center" value="2">
+                    </div>
+                </div>
+                <div class="mb-2">
+                    <label class="fw-bold">2. Jenis Sambungan di Titik Ini:</label>
+                    <select id="cbTipeSambung" class="form-select form-select-sm border-warning fw-bold">
+                        <option value="Direct Splicing (Lurus)" selected>Direct Splicing (Potong & Sambung ke Cabang: -0.2 dB)</option>
+                        <option value="Looping / Lewat Tanpa Splicing (0 dB)">Looping / Lewat Tanpa Splicing (0 dB)</option>
+                    </select>
+                </div>
+                <div class="mb-2">
+                    <label class="fw-bold text-success">3. Masukkan ke Kabel Tujuan / Cabang (OUT ):</label>
+                    <select id="cbKabelOut" class="form-select form-select-sm border-success fw-bold">${opsiKabelOutHtml}</select>
+                </div>
+                <div class="mb-1">
+                    <label class="fw-bold">Masuk ke No. Core di Kabel Cabang (Mulai dari Core):</label>
+                    <input type="number" id="cbCoreOutAwal" class="form-control form-control-sm fw-bold text-center" value="1">
+                </div>
+            </div>
+        `,
+        showCancelButton: true,
+        confirmButtonText: ' Pasang Jalur Cabang',
+        confirmButtonColor: '#198754',
+        cancelButtonText: 'Batal',
+        preConfirm: () => {
+            return {
+                kabelIn: document.getElementById('cbKabelIn').value,
+                coreInAwal: parseInt(document.getElementById('cbCoreInAwal').value) || 2,
+                coreInAkhir: parseInt(document.getElementById('cbCoreInAkhir').value) || 2,
+                tipe: document.getElementById('cbTipeSambung').value,
+                kabelOut: document.getElementById('cbKabelOut').value,
+                coreOutAwal: parseInt(document.getElementById('cbCoreOutAwal').value) || 1
+            };
+        }
+    }).then((res) => {
+        if (!res.isConfirmed) return;
+        var v = res.value;
+        var wadah = document.getElementById('wadahBarisMatriks');
+
+        var startC = Math.min(v.coreInAwal, v.coreInAkhir);
+        var endC = Math.max(v.coreInAwal, v.coreInAkhir);
+
+        wadah.querySelectorAll('.baris-matriks-item').forEach(function(tr) {
+            var cAda = parseInt(tr.querySelector('.m-core-in').value);
+            var tipeAda = (tr.querySelector('.m-tipe-otb').value || "").toUpperCase();
+            if (cAda >= startC && cAda <= endC && !tipeAda.includes("PLC") && !tipeAda.includes("FBT")) {
+                tr.remove();
+            }
+        });
+
+        var selisih = 0;
+        for (var c = startC; c <= endC; c++) {
+            var targetCoreOut = v.coreOutAwal + selisih;
+            selisih++;
+            var ketCabang = `Cabang Core ${c} ➔ ${v.kabelOut} (Core ${targetCoreOut})`;
+            tambahBarisMatriks(v.kabelIn, c, v.tipe, c, v.kabelOut, targetCoreOut, "", "Idle", ketCabang);
+        }
+        perbaruiKotakSilsilahHuluUI();
+    });
+}
+
+function ubahModeRedamanGIS(select, loading) {
+    var row=select.closest('tr'), input=row.querySelector('.m-redaman');
+    var root=(row.querySelector('.m-arah-in').value||'').toUpperCase().startsWith('OLT RAK');
+    input.readOnly=select.value!=='Ukur'&&!root;
+    input.title=input.readOnly?'Dihitung ulang oleh server saat disimpan':'Nilai dBm hasil ukur / sumber PON';
+    if (!loading && input.readOnly) sinkronBarisDariKabelIn(row.id);
+}
+// Native selects preserve IDs while exposing all valid choices without clearing text.
+function gisMatrixKey(v) { return String(v == null ? '' : v).trim().toUpperCase(); }
+function gisMatrixNode() { return (dataMasterGIS.nodes || []).find(function(n) { return gisMatrixKey(n.ID_Node) === gisMatrixKey(nodeAktifMatriks); }) || {}; }
+function gisMatrixCable(id, incoming) {
+    return (dataMasterGIS.kabel || []).find(function(k) { return gisMatrixKey(k.ID_Kabel) === gisMatrixKey(id) && gisMatrixKey(incoming ? k.Ke_Node : k.Dari_Node) === gisMatrixKey(nodeAktifMatriks); });
+}
+function gisMatrixNumbers(n, label) {
+    n = Number(n);
+    if (!Number.isInteger(n) || n < 1 || n > 1728) return [];
+    return Array.from({length:n}, function(_,i) { return {value:String(i+1), label:(label || 'Core ') + (i+1)}; });
+}
+function gisMatrixCoreOptions(id, incoming) {
+    var cable = gisMatrixCable(id, incoming);
+    if (cable) return gisMatrixNumbers(cable.Kapasitas_Core);
+    if (incoming) {
+        var slot = ambilSlotUnikPerNode(nodeAktifMatriks).find(function(s) { return id === 'OLT Rak '+s.rak+'/Slot '+s.slot+' ('+s.tipe+')'; });
+        return slot ? gisMatrixNumbers(slot.kapasitas, 'PON ') : [];
+    }
+    return id === 'Dropcore Pelanggan (ONT)' || (id === '' && /ONT/i.test(gisMatrixNode().Jenis_Node || '')) ? [{value:'1',label:'Core 1'}] : [];
+}
+function gisMatrixPortOptions(type, incoming, coreIn) {
+    var plc = type.match(/PLC\s*1\s*[:/]\s*(\d+)/i);
+    if (plc) return gisMatrixNumbers(plc[1], 'Port ');
+    var out = type.match(/Out\s*(\d+)\s*%/i);
+    if (out) return [{value:out[1],label:'Kaki '+out[1]+'%'}];
+    var fbt = type.match(/FBT\s*(\d+)\s*:\s*(\d+)/i);
+    if (fbt) return [fbt[1],fbt[2]].filter(function(v,i,a){return a.indexOf(v)===i;}).map(function(v){return {value:v,label:'Kaki '+v+'%'};});
+    if (/ONT receiver/i.test(type)) return [{value:'1',label:'Penerima ONT'}];
+    var cap = type.match(/\((\d+)\s*C\)/i);
+    if (cap) return gisMatrixNumbers(cap[1], 'Port ');
+    var otb = (dataMasterGIS.nodes || []).find(function(n){ return type === n.ID_Node || type === n.ID_Node+' ('+n.Nama_Lokasi+')'; });
+    if (otb) return gisMatrixNumbers(otb.Kapasitas_Port, 'Port ');
+    // Direct/looping numbers identify the incoming fiber, not a splitter outlet.
+    return gisMatrixCoreOptions(incoming,true).map(function(o){return {value:o.value,label:'Posisi '+o.value};});
+}
+function gisMatrixSelect(el, options, value, placeholder, preserveInvalid) {
+    value=String(value == null ? '' : value);
+    el.replaceChildren();
+    var empty=document.createElement('option'); empty.value=''; empty.disabled=true; empty.textContent=placeholder; el.appendChild(empty);
+    var seen={};
+    options.forEach(function(item) {
+        var v=String(typeof item === 'object' ? item.value : item);
+        if (seen[v]) return; seen[v]=true;
+        var option=document.createElement('option'); option.value=v; option.textContent=typeof item === 'object' ? item.label : v; el.appendChild(option);
+    });
+    if (value && !seen[value] && preserveInvalid) {
+        var legacy=document.createElement('option'); legacy.value=value; legacy.textContent='⚠ Periksa data tersimpan: '+value; legacy.dataset.invalid='1'; el.appendChild(legacy);
+    }
+    el.value=value;
+    if (el.selectedIndex<0) el.value='';
+    if (!preserveInvalid && !el.value && options.length===1 && options[0] && typeof options[0]==='object') el.value=String(options[0].value);
+    el.title=el.value || placeholder;
+    el.setCustomValidity(el.value && el.selectedOptions[0].dataset.invalid ? 'Pilihan tersimpan tidak sesuai pemetaan. Pilih ulang.' : '');
+}
+function gisMatrixRefreshRow(tr, preserveInvalid) {
+    var input=tr.querySelector('.m-arah-in'), output=tr.querySelector('.m-arah-out'), type=tr.querySelector('.m-tipe-otb');
+    var cin=tr.querySelector('.m-core-in'), cout=tr.querySelector('.m-core-out'), port=tr.querySelector('.m-port-otb');
+    gisMatrixSelect(cin,gisMatrixCoreOptions(input.value,true),cin.value,'Pilih core / PON',preserveInvalid);
+    gisMatrixSelect(cout,gisMatrixCoreOptions(output.value,false),cout.value,'Pilih core keluar',preserveInvalid);
+    gisMatrixSelect(port,gisMatrixPortOptions(type.value,input.value,cin.value),port.value,'Pilih port / kaki',preserveInvalid);
+    [input,output,type].forEach(function(el){el.title=el.value;});
+}
+function gisMatrixInitRow(tr, values) {
+    var names=['m-arah-in','m-core-in','m-tipe-otb','m-port-otb','m-arah-out','m-core-out'];
+    names.forEach(function(cls,i) {
+        var old=tr.querySelector('.'+cls), el=document.createElement('select');
+        el.className=old.className.replace('form-control','form-select'); el.setAttribute('aria-label',['Kabel masuk / modul OLT','Core masuk / PON','OTB / splitter terpasang','Port / kaki splitter','Kabel keluar / dropcore','Core keluar'][i]);
+        el.style.minWidth=i===0||i===2||i===4?'200px':'100px';
+        old.replaceWith(el);
+        if (i===0 || i===2 || i===4) {
+            var choices=i===0?daftarOpsiIn:i===2?daftarOpsiOtbSplitter:daftarOpsiOut;
+            gisMatrixSelect(el,choices,values[i],'— Pilih —',true);
+        } else { var opt=document.createElement('option'); opt.value=String(values[i] == null ? '' : values[i]); el.appendChild(opt); el.value=opt.value; }
+        el.addEventListener('change',function() {
+            el.setCustomValidity('');
+            if(i===0||i===2||i===4) gisMatrixRefreshRow(tr,false);
+            sinkronBarisDariKabelIn(tr.id);
+            ubahModeRedamanGIS(tr.querySelector('.m-mode-redaman'),true);
+        });
+    });
+    tr.querySelectorAll('datalist').forEach(function(el){el.remove();});
+    gisMatrixRefreshRow(tr,true);
+}
+function gisMatrixValidateForm() {
+    var rows=Array.from(document.querySelectorAll('#wadahBarisMatriks .baris-matriks-item'));
+    for(var i=0;i<rows.length;i++) {
+        var row=rows[i], terminal=/ONT/i.test(gisMatrixNode().Jenis_Node || '');
+        var fields=['.m-arah-in','.m-core-in','.m-tipe-otb','.m-port-otb','.m-arah-out','.m-core-out'];
+        for(var j=0;j<fields.length;j++) {
+            var el=row.querySelector(fields[j]);
+            if ((!el.value && !(terminal&&fields[j]==='.m-arah-out')) || (el.selectedOptions[0] && el.selectedOptions[0].dataset.invalid)) {
+                gisSimpleTechnical(row);
+                gisSimpleDialog('Periksa baris '+(i+1),'Pilih '+el.getAttribute('aria-label')+' sesuai pemetaan dan kapasitas.','warning'); el.focus(); return false;
+            }
+        }
+    }
+    try {
+        var pairDraft=gisMatrixPairDraft(gisMatrixDraftRows()),newRows=pairDraft.rows.map(function(row){return Object.assign({ID_Node:nodeAktifMatriks},gisVeRow(row));});
+        var oldRows=(dataMasterGIS.matriks||[]).filter(function(row){return gisMatrixKey(row.ID_Node)===gisMatrixKey(nodeAktifMatriks);});
+        gisCheckMatrixLinksV1(pairDraft.data,nodeAktifMatriks,oldRows,newRows);
+    }catch(e){gisSimpleDialog('Jalur belum cocok',e.message,'warning');return false;}
+    return true;
+}
+
+// Shared pure check: the browser gives immediate feedback; the server rechecks under lock.
+
+
+var gisSimpleBaseline='', gisSimpleObserver=null, gisSimpleTimer=null, gisSimpleScope=null;
+function gisSimpleStop(){
+    if(gisSimpleScope)gisSimpleScope.dispose();gisSimpleScope=null;
+    if(gisSimpleObserver)gisSimpleObserver.disconnect();gisSimpleObserver=null;
+    clearTimeout(gisSimpleTimer);gisSimpleTimer=null;
+}
+function gisSimpleWatch(){
+    if(gisSimpleScope&&gisSimpleScope.active())return;
+    var body=document.getElementById('wadahBarisMatriks');if(!body)return;
+    gisSimpleScope=gisResourceScope();
+    gisSimpleScope.listen(body,'change',gisSimpleSchedule);gisSimpleScope.listen(body,'input',gisSimpleSchedule);
+    gisSimpleObserver=new MutationObserver(gisSimpleSchedule);
+    gisSimpleScope.observe(gisSimpleObserver,body,{childList:true,subtree:true});
+}
+function gisSimpleDialog(options,text,icon){
+    if(typeof options==='string')options={title:options,text:text,icon:icon};
+    return Swal.fire(Object.assign({target:document.getElementById('matriksCoreModal')},options));
+}
+function gisSimpleEl(tag,text,parent,cls){var el=document.createElement(tag);if(text!==undefined)el.textContent=text;if(cls)el.className=cls;if(parent)parent.appendChild(el);return el;}
+function gisSimpleRows(){return Array.from(document.querySelectorAll('#wadahBarisMatriks .baris-matriks-item'));}
+function gisSimpleValue(row,field){return (row.querySelector('.m-'+field).value || '').trim();}
+function gisSimpleSignature(){return JSON.stringify(gisSimpleRows().map(function(row){return Array.from(row.querySelectorAll('input,select')).map(function(el){return el.value;});}));}
+function gisSimpleButton(parent,label,fn,cls){var b=gisSimpleEl('button',label,parent,cls||'btn btn-sm btn-outline-primary');b.type='button';b.onclick=fn;return b;}
+function gisSimpleSourceOptions(input){
+    var cable=gisMatrixCable(input,true);
+    if(!cable)return /^OLT Rak /i.test(input)?gisMatrixCoreOptions(input,true):[];
+    return gisMatrixCoreOptions(input,true).filter(function(option){
+        var drivers=(dataMasterGIS.matriks||[]).filter(function(m){return gisMatrixKey(m.ID_Node)===gisMatrixKey(cable.Dari_Node)&&gisMatrixKey(m.Arah_Out)===gisMatrixKey(input)&&String(m.Core_Out)===option.value&&m.Status_Core==='Aktif';});
+        return drivers.length===1;
+    });
+}
+function gisSimpleGroups(rows){
+    var map=new Map();rows.forEach(function(row){var key=gisSimpleValue(row,'arah-in')+'\n'+gisSimpleValue(row,'core-in');if(!map.has(key))map.set(key,{input:gisSimpleValue(row,'arah-in'),core:gisSimpleValue(row,'core-in'),rows:[]});map.get(key).rows.push(row);});return Array.from(map.values());
+}
+function gisSimpleMount(){
+    gisSimpleStop();
+    var panel=document.getElementById('gisMatrixSimple'), advanced=document.getElementById('gisMatrixAdvanced');
+    if(!panel||!advanced)return;
+    advanced.open=false;
+    var saved=(dataMasterGIS.matriks||[]).some(function(row){return gisMatrixKey(row.ID_Node)===gisMatrixKey(nodeAktifMatriks);});
+    if(!saved&&!/ONT/i.test(gisMatrixNode().Jenis_Node||'')&&gisSimpleRows().length===1&&gisSimpleValue(gisSimpleRows()[0],'status')==='Idle')document.getElementById('wadahBarisMatriks').replaceChildren();
+    gisSimpleBaseline=gisSimpleSignature();
+    var body=document.getElementById('wadahBarisMatriks');
+    var modal=document.getElementById('matriksCoreModal');
+    if(!modal.dataset.simpleLifecycle){
+        modal.addEventListener('shown.bs.modal',gisSimpleWatch);
+        modal.addEventListener('hidden.bs.modal',gisSimpleStop);
+        modal.dataset.simpleLifecycle='1';
+    }
+    advanced.ontoggle=function(){if(!advanced.open)gisSimpleRender();};
+    gisSimpleWatch();
+    gisSimpleRender();
+}
+function gisSimpleSchedule(){if(!gisSimpleScope||!gisSimpleScope.active())return;clearTimeout(gisSimpleTimer);gisSimpleTimer=setTimeout(function(){gisSimpleTimer=null;if(gisSimpleScope&&gisSimpleScope.active())gisSimpleRender();},60);}
+function gisSimpleRender(){
+    var panel=document.getElementById('gisMatrixSimple');if(!panel)return;panel.replaceChildren();
+    var rows=gisSimpleRows(), dirty=gisSimpleSignature()!==gisSimpleBaseline;
+    var top=gisSimpleEl('div',undefined,panel,'d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3');
+    var title=gisSimpleEl('div',undefined,top);gisSimpleEl('h6','Pemetaan core sederhana',title,'fw-bold mb-1');gisSimpleEl('div','Pilih jalur sekali. Port pelanggan ditampilkan sebagai kotak.',title,'small text-muted');
+    var actions=gisSimpleEl('div',undefined,top,'d-flex flex-wrap gap-2');
+    gisSimpleButton(actions,'+ Tambah pemetaan',gisSimpleNewPath,'btn btn-sm btn-primary');
+    gisSimpleButton(actions,'Diagram sambungan',gisDiagramFromMatrix);
+    gisSimpleButton(actions,'Titik manuver',function(){gisMvTransfer(document.getElementById('matriksCoreModal'),nodeAktifMatriks,gisSimpleSignature()!==gisSimpleBaseline);});
+    gisSimpleButton(actions,'Editor core visual',gisVeFromMatrix,'btn btn-sm btn-primary');
+    if(gisCustomerHasPorts())gisSimpleButton(actions,'Hubungkan pelanggan',function(){gisCustomerOpen();},'btn btn-sm btn-success');
+    gisSimpleButton(actions,'Ganti kabel / perangkat',function(){gisSimpleReplacement();});
+    if(dirty)gisSimpleEl('div','Ada perubahan yang belum disimpan.',panel,'alert alert-info py-2 small');
+    var groups=gisSimpleGroups(rows);
+    if(!groups.length)gisSimpleEl('p','Belum ada pemetaan. Gunakan Tambah pemetaan untuk membuat jalur.',panel,'text-muted');
+    groups.forEach(function(group,groupIndex){
+        var section=gisSimpleEl('section',undefined,panel,'card border shadow-sm mb-3');var body=gisSimpleEl('div',undefined,section,'card-body p-3');
+        var head=gisSimpleEl('div',undefined,body,'d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2');
+        var route=gisSimpleEl('div',undefined,head,'gis-simple-route');
+        gisSimpleEl('div','1. MASUK DARI HULU · Jalur '+(groupIndex+1),route,'small text-primary fw-bold');
+        var cable=gisMatrixCable(group.input,true);gisSimpleEl('strong',(cable?cable.Dari_Node:group.input||'Belum dipilih')+' → '+nodeAktifMatriks,route);
+        gisSimpleEl('div',group.input||'Pilih kabel masuk',route,'small text-muted text-break');
+        gisSimpleEl('span',(/^OLT RAK/i.test(group.input)?'PON ':'Core ')+(group.core||'?'),route,'badge bg-primary mt-1');
+        var edit=gisSimpleButton(head,'Atur sumber jalur',function(){gisSimpleEditSource(group);});edit.setAttribute('aria-label','Atur sumber jalur '+(groupIndex+1));
+        if(gisMatrixKey(gisMatrixNode().Jenis_Node)==='ODP')gisSimpleButton(head,'Pindah sumber PON',function(){gisPonTransferOpen(group);},'btn btn-sm btn-primary');
+        if(/^OLT\s+RAK/i.test(group.input)) {
+            var sourceRow=group.rows[0], power=gisSimpleValue(sourceRow,'redaman');
+            var sourceBox=gisSimpleEl('div',undefined,body,'d-flex flex-wrap gap-2 align-items-center small mb-2');
+            gisSimpleEl('span','Daya keluar OTB: '+(power!==''?power+' dBm':'belum diisi'),sourceBox,'fw-bold');
+            gisSimpleButton(sourceBox,'Atur daya PON',function(){gisSimpleRootPower(sourceRow);});
+        }
+        var sourceOk=gisSimpleSourceOptions(group.input).some(function(o){return o.value===group.core;});
+        if(!sourceOk){try{var pd=gisMatrixPairDraft(gisMatrixDraftRows());sourceOk=pd.data.veSourceMoves.some(function(m){return m.cable===group.input&&String(m.to)===group.core;});}catch(e){}}
+        if(!sourceOk)gisSimpleEl('div','Hulu belum cocok: '+(cable?cable.Dari_Node:'sumber')+' belum meneruskan core '+group.core+' ke kabel ini. Pilih sumber yang tersambung atau gunakan Ganti kabel / perangkat.',body,'alert alert-warning py-2 small mb-2');
+        var parts=new Map();group.rows.forEach(function(row){var type=gisSimpleValue(row,'tipe-otb'),out=gisSimpleValue(row,'arah-out'),customer=/PLC/i.test(type)&&(out==='Dropcore Pelanggan (ONT)'||gisCustomerIsClient(dataMasterGIS,gisCustomerCable(dataMasterGIS,nodeAktifMatriks,out))),key=type+'\n'+(customer?'pelanggan':out+'\n'+gisSimpleValue(row,'core-out'));if(!parts.has(key))parts.set(key,{type:type,out:out,customer:customer,rows:[]});parts.get(key).rows.push(row);});
+        parts.forEach(function(part){
+            var block=gisSimpleEl('div',undefined,body,'border rounded p-2 mt-2');
+            gisSimpleEl('div','2. '+(part.type||'Pilih fungsi sambungan'),block,'fw-bold small mb-2');
+            if(part.customer){
+                var used=part.rows.filter(function(row){return gisSimpleValue(row,'status')==='Aktif';}).length;
+                gisSimpleEl('div','3. PORT PELANGGAN · '+used+' terpakai / '+part.rows.length+' tercatat',block,'small fw-bold text-success mb-2');
+                var grid=gisSimpleEl('div',undefined,block,'gis-simple-ports');
+                part.rows.slice().sort(function(a,b){return Number(gisSimpleValue(a,'port-otb'))-Number(gisSimpleValue(b,'port-otb'));}).forEach(function(row){
+                    var active=gisSimpleValue(row,'status')==='Aktif',broken=gisSimpleValue(row,'kondisi')==='Rusak',port=gisSimpleValue(row,'port-otb');
+                    var b=gisSimpleButton(grid,'Port '+port+' · '+(broken?'Rusak':active?'Terpakai':'Kosong'),function(){gisSimplePort(row);},'btn btn-sm '+(broken?'btn-outline-danger':active?'btn-success':'btn-outline-secondary'));
+                    b.setAttribute('aria-label','Atur port '+port+' pada jalur '+(groupIndex+1));
+                    var targetCable=gisCustomerCable(dataMasterGIS,nodeAktifMatriks,gisSimpleValue(row,'arah-out'));if(targetCable){b.title='Terhubung ke '+targetCable.Ke_Node+' · '+targetCable.ID_Kabel;b.textContent='Port '+port+' · '+targetCable.Ke_Node;}
+                });
+            }else{
+                var first=part.rows[0], outCable=gisMatrixCable(part.out,false);
+                gisSimpleEl('div','3. KELUAR → '+(outCable?outCable.Ke_Node:part.out||'Penerima ONT')+' · Core '+gisSimpleValue(first,'core-out'),block,'small text-success fw-bold');
+                if(outCable)gisSimpleEl('div',outCable.ID_Kabel,block,'small text-muted text-break');
+                gisSimpleEl('div',part.rows.length+' sambungan · '+(gisSimpleValue(first,'status')==='Aktif'?'Dialokasikan':'Idle'),block,'small text-muted');
+                if(outCable)gisSimpleButton(block,'Ganti jalur ini',function(){gisSimpleReplacement(outCable.ID_Kabel);},'btn btn-sm btn-outline-primary mt-2');
+                gisSimpleButton(block,'Pengaturan sambungan',function(){gisSimpleTechnical(first);},'btn btn-sm btn-link mt-2');
+            }
+        });
+    });
+    gisSimpleEl('div','Sinkronisasi otomatis: perubahan core memperbarui kedua ujung kabel. Sumber mengikuti PON yang dipilih; nomor core tidak menentukan PON.',panel,'alert alert-info py-2 small');
+    gisSimpleEl('div','Kotak abu-abu = port kosong, hijau = dialokasikan, merah = rusak. Daya optik dan rincian sambungan tersedia di Rincian teknis.',panel,'small text-muted mb-2');
+}
+function gisSimpleTechnical(row){var details=document.getElementById('gisMatrixAdvanced');details.open=true;if(row){row.scrollIntoView({block:'center'});row.querySelector('.m-arah-in').focus();}}
+function gisSimpleField(parent,id,label,options,value){var wrap=gisSimpleEl('div',undefined,parent,'mb-3');var l=gisSimpleEl('label',label,wrap,'form-label fw-bold');l.htmlFor=id;var select=gisSimpleEl('select',undefined,wrap,'form-select');select.id=id;gisMatrixSelect(select,options,value,'— Pilih —',false);return select;}
+function gisSimplePickOnly(select){var options=Array.from(select.options).filter(function(o){return o.value&&!o.disabled;});if(!select.value&&options.length===1)select.value=options[0].value;}
+function gisSimpleEditSource(group){
+    var box=gisSimpleEl('div'), input=gisSimpleField(box,'gisSimpleSourceCable','1. Kabel masuk / modul OLT',daftarOpsiIn,group.input), core=gisSimpleField(box,'gisSimpleSourceCore','2. Core / PON yang tersambung dari hulu',[],''),hint=gisSimpleEl('p','',box,'small text-muted');
+    function refresh(){var options=gisSimpleSourceOptions(input.value);if(input.value===group.input&&gisMatrixCable(input.value,true))options=gisMatrixCoreOptions(input.value,true).filter(function(o){try{if(gisSimpleRows().some(function(row){return group.rows.indexOf(row)<0&&gisSimpleValue(row,'arah-in')===input.value&&gisSimpleValue(row,'core-in')===o.value;}))return false;var draft=gisMatrixDraftRows();group.rows.forEach(function(row){var i=gisSimpleRows().indexOf(row);draft[i].coreIn=o.value;});gisMatrixPairDraft(draft);return true;}catch(e){return false;}}).map(function(o){var live=gisSimpleSourceOptions(input.value).some(function(x){return x.value===o.value;});return {value:o.value,label:o.label+(live?' · sumber hulu tersedia':' · pindah kedua ujung, sumber tetap')};});gisMatrixSelect(core,options,input.value===group.input?group.core:'','Pilih core / PON',false);gisSimplePickOnly(core);hint.textContent=core.options.length>1?'Pilihan diterapkan ke '+group.rows.length+' baris. Perubahan core pada kabel yang sama disinkronkan ke kedua ujung saat disimpan; sumber PON mengikuti sambungan hulu.':'Belum ada core yang diteruskan oleh perangkat hulu. Gunakan Ganti kabel / perangkat untuk pengalihan kedua ujung.';}
+    input.onchange=refresh;refresh();
+    gisSimpleDialog({title:'Atur sumber jalur',html:box,showCancelButton:true,confirmButtonText:'Gunakan untuk seluruh jalur',cancelButtonText:'Batal',preConfirm:function(){if(!input.value||!core.value){Swal.showValidationMessage('Pilih kabel dan core yang sudah tersambung dari hulu.');return false;}return {input:input.value,core:core.value};}}).then(function(result){if(!result.isConfirmed)return;
+        group.rows.forEach(function(row){row.querySelector('.m-arah-in').value=result.value.input;var cin=row.querySelector('.m-core-in');gisMatrixSelect(cin,gisMatrixCoreOptions(result.value.input,true),result.value.core,'Pilih core',false);gisMatrixRefreshRow(row,false);sinkronBarisDariKabelIn(row.id);});
+        gisSimpleRender();
+    });
+}
+function gisSimplePort(row,manual){
+    if(!manual&&gisCustomerHasPorts())return gisCustomerOpen(row);
+    var port=gisSimpleValue(row,'port-otb'), box=gisSimpleEl('div');
+    gisSimpleEl('p','Splitter, core masuk, dan nomor port tetap mengikuti jalur ini.',box,'small text-muted');
+    var status=gisSimpleField(box,'gisSimplePortStatus','Pemakaian port',[{value:'Idle',label:'Kosong — belum dialokasikan'},{value:'Aktif',label:'Terpakai — dialokasikan'}],gisSimpleValue(row,'status'));
+    var condition=gisSimpleField(box,'gisSimplePortCondition','Kondisi port',['Baik','Rusak'],gisSimpleValue(row,'kondisi'));
+    var label=gisSimpleEl('label','Nama pelanggan / keterangan',box,'form-label fw-bold');label.htmlFor='gisSimplePortNote';var note=gisSimpleEl('input',undefined,box,'form-control');note.id='gisSimplePortNote';note.maxLength=500;note.value=gisSimpleValue(row,'ket');
+    gisSimpleDialog({title:'Port pelanggan '+port,html:box,showCancelButton:true,confirmButtonText:'Gunakan perubahan',cancelButtonText:'Batal',preConfirm:function(){if(!/^(Aktif|Idle)$/.test(status.value)||!/^(Baik|Rusak)$/.test(condition.value)){Swal.showValidationMessage('Pilih pemakaian dan kondisi port.');return false;}if(status.value==='Aktif'&&(!note.value.trim()||/^Port ODP \d+ \(Kosong\)$/.test(note.value.trim()))){Swal.showValidationMessage('Isi nama pelanggan / referensi alokasi port.');return false;}return {status:status.value,condition:condition.value,note:note.value.trim()};}}).then(function(result){if(!result.isConfirmed)return;row.querySelector('.m-status').value=result.value.status;row.querySelector('.m-kondisi').value=result.value.condition;row.querySelector('.m-ket').value=result.value.note;gisSimpleRender();});
+}
+function gisSimpleReplacementContext(cableId){
+    var cable=(dataMasterGIS.kabel||[]).find(function(k){return k.ID_Kabel===cableId;});if(!cable)return {};
+    var node=(dataMasterGIS.nodes||[]).find(function(n){return n.ID_Node===cable.Ke_Node;}),outs=(dataMasterGIS.kabel||[]).filter(function(k){return k.Dari_Node===cable.Ke_Node;}),ins=(dataMasterGIS.kabel||[]).filter(function(k){return k.Ke_Node===cable.Ke_Node;});
+    if(node&&/CLOSURE|TIANG|SLACK|HANDHOLE/i.test(node.Jenis_Node)&&ins.length===1&&outs.length===1&&!/PLC|FBT/i.test(node.Topologi_Splitter||''))return {mode:'perantara',idNode:node.ID_Node};
+    return {mode:'kabel',kabelLama:cable.ID_Kabel};
+}
+function gisSimpleReplacement(cableId){
+    function open(){var modal=document.getElementById('matriksCoreModal');modal.addEventListener('hidden.bs.modal',function(){bukaPenggantianSegmenGIS(gisSimpleReplacementContext(cableId));},{once:true});gisHubModal(modal).hide();}
+    if(gisSimpleSignature()!==gisSimpleBaseline)gisSimpleDialog({title:'Ada perubahan belum disimpan',text:'Simpan pemetaan terlebih dahulu, atau buang perubahan sebelum membuka penggantian kedua ujung.',icon:'warning',showCancelButton:true,confirmButtonText:'Buang perubahan & lanjut',cancelButtonText:'Kembali'}).then(function(r){if(r.isConfirmed)open();});else open();
+}
+function gisSimplePowerValue(value){
+    var text=String(value==null?'':value).trim().replace(/\s*dBm\s*$/i,'').replace(',','.');
+    return /^[+-]?\d+(\.\d+)?$/.test(text)&&Number.isFinite(Number(text))?String(Number(text)):null;
+}
+function gisSimpleOtbChoices(){
+    var options=String(gisMatrixNode().Topologi_Splitter||'').split(',').concat((dataMasterGIS.matriks||[]).filter(function(row){return gisMatrixKey(row.ID_Node)===gisMatrixKey(nodeAktifMatriks)&&/^OLT\s+RAK/i.test(row.Arah_In||'');}).map(function(row){return String(row.Tipe_Sambungan||'').split(/\s*\|\s*Port\s*:/i)[0];}));
+    return Array.from(new Set(options.map(function(s){return s.trim();}).filter(function(s){return s&&s!=='-'&&!/PLC|FBT|LOOPING|DIRECT|ONT receiver/i.test(s);} )));
+}
+function gisSimpleOtbPorts(type){
+    var cap=String(type||'').match(/\((\d+)\s*C\)/i), otb=(dataMasterGIS.nodes||[]).find(function(node){return /OTB/i.test(node.Jenis_Node||'')&&(type===node.ID_Node||type===node.ID_Node+' ('+node.Nama_Lokasi+')');});
+    var options=gisMatrixNumbers(cap?cap[1]:otb?otb.Kapasitas_Port:0,'Port ');
+    return options.filter(function(option){return !gisSimpleRows().some(function(row){return gisMatrixKey(gisSimpleValue(row,'tipe-otb'))===gisMatrixKey(type)&&Number(gisSimpleValue(row,'port-otb'))===Number(option.value);});});
+}
+function gisSimpleRootPower(row){
+    gisSimpleDialog({title:'Daya sumber PON '+gisSimpleValue(row,'core-in'),input:'text',inputLabel:'Daya keluar OTB (dBm)',inputValue:gisSimpleValue(row,'redaman'),text:'Isi daya pada titik keluar OTB yang digunakan sebagai sumber perhitungan jalur. Nilai 0 dBm juga sah.',showCancelButton:true,confirmButtonText:'Gunakan daya sumber',cancelButtonText:'Batal',preConfirm:function(value){var power=gisSimplePowerValue(value);if(power===null){Swal.showValidationMessage('Isi angka dBm, misalnya +6, 0, atau -2.5.');return false;}return power;}}).then(function(result){if(!result.isConfirmed)return;row.querySelector('.m-redaman').value=result.value;row.querySelector('.m-mode-redaman').value='Otomatis';ubahModeRedamanGIS(row.querySelector('.m-mode-redaman'),true);gisSimpleRender();});
+}
+function gisSimpleNewPath(mode){
+    if(mode!=='new'&&gisCustomerHasPorts())return gisCustomerOpen();
+    var box=gisSimpleEl('div');
+    var input=gisSimpleField(box,'gisSimpleNewIn','1. Pilih jalur masuk',daftarOpsiIn,''),cin=gisSimpleField(box,'gisSimpleNewCore','Core / PON masuk',[],''),node=gisMatrixNode();
+    var configured=String(node.Topologi_Splitter||'').split(',').map(function(s){return s.trim();}),combo=configured.find(function(s){return /FBT\s*\d+\s*%.*PLC\s*1[:/]\d+/i.test(s);}),plc=configured.find(function(s){return /PLC\s*1[:/]\d+/i.test(s)&&!/FBT/i.test(s);});
+    var kinds=[{value:'langsung',label:'Sambung langsung ke kabel tujuan'},{value:'lewat',label:'Lewat tanpa dipotong (looping)'}];
+    if(combo)kinds.unshift({value:'paket',label:'Paket estafet FBT + semua port pelanggan'});
+    if(plc)kinds.unshift({value:'pelanggan',label:'Splitter pelanggan '+plc});
+    if(/ONT/i.test(node.Jenis_Node))kinds=[{value:'ont',label:'Penerima ONT'}];
+    var kind=gisSimpleField(box,'gisSimpleNewKind','2. Pilih fungsi sambungan',kinds,kinds[0].value);
+    var rootBox=gisSimpleEl('section',undefined,box,'border rounded p-2 mb-3 text-start');
+    var otb=gisSimpleField(rootBox,'gisSimpleNewOtb','OTB / patch panel',gisSimpleOtbChoices(),''),port=gisSimpleField(rootBox,'gisSimpleNewOtbPort','Port OTB',[],'');gisSimplePickOnly(otb);
+    var powerLabel=gisSimpleEl('label','Daya keluar OTB (dBm)',rootBox,'form-label fw-bold');powerLabel.htmlFor='gisSimpleNewTx';
+    var power=gisSimpleEl('input',undefined,rootBox,'form-control');power.id='gisSimpleNewTx';power.type='text';power.inputMode='decimal';power.maxLength=32;power.placeholder='Isi angka sesuai data perangkat / hasil ukur';
+    gisSimpleEl('p','Daya pada titik keluar OTB menjadi sumber perhitungan. Nilai 0 dBm sah; kosong tidak diisi otomatis.',rootBox,'small text-muted mt-1 mb-0');
+    var out=gisSimpleField(box,'gisSimpleNewOut','3. Pilih kabel tujuan',(dataMasterGIS.kabel||[]).filter(function(k){return k.Dari_Node===nodeAktifMatriks;}).map(function(k){return {value:k.ID_Kabel,label:k.Ke_Node+' — '+k.ID_Kabel};}),''),cout=gisSimpleField(box,'gisSimpleNewOutCore','Core keluar',[],''),hint=gisSimpleEl('p','',box,'small text-muted');
+    function root(){return /^OLT\s+RAK/i.test(input.value);}
+    function rootPorts(){var choices=gisSimpleOtbPorts(otb.value),preferred=cout.value||cin.value;gisMatrixSelect(port,choices,preferred,'Pilih port OTB',false);gisSimplePickOnly(port);}
+    function source(){gisMatrixSelect(cin,gisSimpleSourceOptions(input.value).filter(function(o){return !gisSimpleRows().some(function(row){return gisSimpleValue(row,'arah-in')===input.value&&gisSimpleValue(row,'core-in')===o.value;});}),'','Pilih core / PON',false);gisSimplePickOnly(cin);}
+    function output(){gisMatrixSelect(cout,gisMatrixCoreOptions(out.value,false).filter(function(o){return !gisSimpleRows().some(function(row){return gisSimpleValue(row,'arah-out')===out.value&&gisSimpleValue(row,'core-out')===o.value;});}),cin.value,'Pilih core keluar',false);gisSimplePickOnly(cout);rootPorts();}
+    function change(){
+        if(root()){if(kind.value!=='otb')gisMatrixSelect(kind,[{value:'otb',label:'Sumber PON melalui OTB / patch panel'}],'otb','Pilih fungsi',false);}
+        else if(kind.value==='otb')gisMatrixSelect(kind,kinds,kinds[0].value,'Pilih fungsi',false);
+        rootBox.hidden=!root();
+        var local=kind.value==='pelanggan'||kind.value==='ont';out.parentElement.hidden=local;cout.parentElement.hidden=local;
+        hint.textContent=root()?'PON, port OTB, dan core keluar yang sudah dipetakan tidak ditawarkan lagi.':kind.value==='paket'?'Rasio mengikuti splitter perangkat. Semua port pelanggan dan satu jalur estafet dibuat sekaligus.':'Core yang sudah digunakan pada matriks ini tidak ditawarkan untuk jalur baru.';
+        output();
+    }
+    input.onchange=function(){source();change();};cin.onchange=output;kind.onchange=change;out.onchange=output;cout.onchange=rootPorts;otb.onchange=rootPorts;gisSimplePickOnly(input);gisSimplePickOnly(out);source();change();
+    gisSimpleDialog({title:'Tambah pemetaan',html:box,showCancelButton:true,confirmButtonText:'Buat pemetaan',cancelButtonText:'Batal',preConfirm:function(){
+        if(!input.value||!cin.value){Swal.showValidationMessage('Pilih core / PON yang tersedia dan belum dipetakan di perangkat ini.');return false;}
+        var local=kind.value==='pelanggan'||kind.value==='ont';if(!local&&(!out.value||!cout.value)){Swal.showValidationMessage('Pilih kabel tujuan dan core keluar.');return false;}
+        var tx=null;if(root()){
+            if(!otb.value||!port.value){Swal.showValidationMessage('Pilih OTB dan port yang belum dipakai. Jika kapasitas OTB belum tercatat, lengkapi spesifikasi OTB pada perangkat.');return false;}
+            tx=gisSimplePowerValue(power.value);if(tx===null){Swal.showValidationMessage('Isi daya keluar OTB dalam dBm. Nilai 0 sah; daya tidak boleh kosong.');return false;}
+        }
+        return {input:input.value,cin:cin.value,kind:kind.value,out:out.value,cout:cout.value,otb:otb.value,port:port.value,tx:tx};
+    }}).then(function(result){if(!result.isConfirmed)return;var v=result.value;
+        function add(type,port,outId,co,status,note,tx){tambahBarisMatriks(v.input,v.cin,type,String(port),outId,String(co),tx===undefined?'':tx,status,note);}
+        if(v.kind==='otb')add(v.otb,v.port,v.out,v.cout,'Aktif','Sumber PON '+v.cin+' melalui '+v.otb+' port '+v.port,v.tx);
+        else if(v.kind==='paket'||v.kind==='pelanggan'){
+            var type=v.kind==='paket'?combo:plc,count=Number(type.match(/PLC\s*1[:/](\d+)/i)[1]);
+            if(v.kind==='paket'){var pct=Number(type.match(/FBT\s*(\d+)\s*%/i)[1]),small=Math.min(pct,100-pct),leg=100-pct;add('FBT '+small+':'+(100-small)+' ➔ Out '+leg+'% (Terusan ODP)',leg,v.out,v.cout,'Aktif','Estafet '+leg+'% ke '+v.out);}
+            for(var p=1;p<=count;p++)add(type,p,'Dropcore Pelanggan (ONT)',1,'Idle','Port ODP '+p+' (Kosong)');
+        }else if(v.kind==='ont')add('ONT receiver',1,'',1,'Aktif','Penerima ONT');
+        else add(v.kind==='lewat'?'Looping / Lewat Tanpa Splicing (0 dB)':'Direct Splicing (Lurus)',v.cin,v.out,v.cout,'Aktif','Sambungan ke '+v.out);
+        perbaruiKotakSilsilahHuluUI();gisSimpleRender();
+    });
+}
+
+function gisPonUiFind(rows,field,id){return rows.find(function(row){return gisMatrixKey(row[field])===gisMatrixKey(id);});}
+function gisPonUiTrace(group){
+  var path=[],seen={},id=nodeAktifMatriks,input=group.input,core=group.core;
+  for(var step=0;step<128;step++){
+    var visit=id+'#'+input+'#'+core;if(seen[visit])throw new Error('Jalur hulu membentuk siklus.');seen[visit]=true;
+    var cable=gisPonUiFind(dataMasterGIS.kabel||[],'ID_Kabel',input);if(!cable||gisMatrixKey(cable.Ke_Node)!==gisMatrixKey(id))throw new Error('Kabel hulu tidak sesuai endpoint.');path.unshift(cable);
+    var drivers=(dataMasterGIS.matriks||[]).filter(function(m){return gisMatrixKey(m.ID_Node)===gisMatrixKey(cable.Dari_Node)&&gisMatrixKey(m.Arah_Out)===gisMatrixKey(cable.ID_Kabel)&&Number(m.Core_Out)===Number(core)&&/^(Aktif|Rusak)$/.test(m.Status_Core);});
+    if(drivers.length!==1)throw new Error('Pemetaan lama di '+cable.Dari_Node+' belum tersambung / ambigu. Pulihkan sumber lama sebelum pindah PON.');
+    var row=drivers[0],root=String(row.Arah_In||'').match(/^OLT\s+Rak\s*(\d+)\s*\/\s*Slot\s*(\d+)/i);
+    if(root)return {path:path,root:row,rak:Number(root[1]),slot:Number(root[2])};
+    id=row.ID_Node;input=row.Arah_In;core=row.Core_In;
+  }throw new Error('Sumber OLT belum ditemukan.');
+}
+function gisPonUiRoot(trace,choice){
+  var rows=(dataMasterGIS.matriks||[]).filter(function(m){var rt=String(m.Arah_In||'').match(/^OLT\s+Rak\s*(\d+)\s*\/\s*Slot\s*(\d+)/i);return gisMatrixKey(m.ID_Node)===gisMatrixKey(trace.root.ID_Node)&&rt&&Number(rt[1])===Number(choice.rak)&&Number(rt[2])===Number(choice.slot)&&Number(m.Core_In)===Number(choice.pon);});
+  return rows.length===1?rows[0]:null;
+}
+function gisPonUiFreeCores(trace,choice){
+  if(!choice)return [];
+  var root=gisPonUiRoot(trace,choice),max=Math.min.apply(null,trace.path.map(function(k){return Number(k.Kapasitas_Core)||0;})),matrix=dataMasterGIS.matriks||[];
+  return gisMatrixNumbers(max).filter(function(option){
+    var core=Number(option.value),allowed=new Set();if(root){if(root.Arah_Out!==trace.path[0].ID_Kabel||Number(root.Core_Out)!==core||root.Status_Core!=='Aktif'||root.Kondisi_Core==='Rusak')return false;allowed.add(root);}
+    for(var i=1;i<trace.path.length;i++){var incoming=trace.path[i-1],outgoing=trace.path[i],matches=matrix.filter(function(m){return m.ID_Node===outgoing.Dari_Node&&m.Arah_In===incoming.ID_Kabel&&m.Arah_Out===outgoing.ID_Kabel&&Number(m.Core_In)===core&&Number(m.Core_Out)===core&&/^(DIRECT SPLICING|LOOPING)/i.test(m.Tipe_Sambungan||'')&&!/PLC|FBT/i.test(m.Tipe_Sambungan||'');});if(matches.length>1||matches.some(function(m){return m.Kondisi_Core==='Rusak'||m.Status_Core==='Rusak';}))return false;matches.forEach(function(m){allowed.add(m);});}
+    return !trace.path.some(function(k){return matrix.some(function(m){return (m.Arah_In===k.ID_Kabel&&Number(m.Core_In)===core||m.Arah_Out===k.ID_Kabel&&Number(m.Core_Out)===core)&&!allowed.has(m);});});
+  });
+}
+function gisPonTransferOpen(group){
+  if(!aksesSaya||!aksesSaya.jaringan||!aksesSaya.jaringan.edit){gisSimpleDialog('Akses terbatas','Pengalihan memerlukan izin Edit jaringan.','info');return;}
+  if(gisSimpleSignature()!==gisSimpleBaseline){gisSimpleDialog('Simpan pemetaan terlebih dahulu','Ada perubahan pada matriks. Simpan, atau tutup dan buka kembali matriks sebelum pindah PON.','info');return;}
+  var trace;try{trace=gisPonUiTrace(group);}catch(e){gisSimpleDialog('Periksa jalur hulu',e.message,'warning');return;}
+  var target=nodeAktifMatriks,revision=dataMasterGIS.revision;
+  var current=document.getElementById('matriksCoreModal');current.addEventListener('hidden.bs.modal',function(){gisPonTransferModal(group,trace,target,revision);},{once:true});gisHubModal(current).hide();
+}
+function gisPonTransferModal(group,trace,target,revision){
+  var previous=document.getElementById('gisPonTransferModal');if(previous)previous.remove();
+  var modal=gisSimpleEl('div');modal.id='gisPonTransferModal';modal.className='modal fade';modal.tabIndex=-1;modal.setAttribute('aria-labelledby','gisPonTransferTitle');
+  var dialog=gisSimpleEl('div',undefined,modal,'modal-dialog modal-lg modal-dialog-scrollable'),content=gisSimpleEl('div',undefined,dialog,'modal-content'),header=gisSimpleEl('div',undefined,content,'modal-header');
+  gisSimpleEl('h5','Pindah sumber PON · '+target,header,'modal-title').id='gisPonTransferTitle';var close=gisSimpleButton(header,'',function(){gisHubModal(modal).hide();},'btn-close');close.setAttribute('aria-label','Tutup pindah PON');
+  var body=gisSimpleEl('div',undefined,content,'modal-body');
+  gisSimpleEl('p','Core cadangan membawa PON baru sampai ODP ini. Core keluar, splitter, port pelanggan, dan sambungan ODP selanjutnya tetap mengikuti pemetaan lama.',body,'small text-muted');
+  gisSimpleEl('div','Sumber lama: '+trace.root.ID_Node+' / '+trace.root.Arah_In+' / PON '+trace.root.Core_In,body,'alert alert-light small');
+  var choices=[];ambilSlotUnikPerNode(trace.root.ID_Node).forEach(function(board){for(var p=1;p<=Number(board.kapasitas);p++){if(Number(board.rak)===trace.rak&&Number(board.slot)===trace.slot&&p===Number(trace.root.Core_In))continue;choices.push({rak:Number(board.rak),slot:Number(board.slot),pon:p,label:'Rak '+board.rak+' / Slot '+board.slot+' / PON '+p});}});
+  var pon=gisSimpleField(body,'gisPonNewSource','1. PON tujuan',choices.map(function(c,i){return {value:String(i),label:c.label};}),''),fiber=gisSimpleField(body,'gisPonBypassCore','2. Core bypass sepanjang jalur hulu',[],''),hint=gisSimpleEl('p','',body,'small text-muted');
+  var rootNode=gisPonUiFind(dataMasterGIS.nodes||[],'ID_Node',trace.root.ID_Node),otbNames=String(rootNode.Topologi_Splitter||'').split(',').map(function(s){return s.trim();}).filter(function(s){return s&&s!=='-'&&!/FBT|PLC|DIRECT|LOOPING/i.test(s);});
+  var sourceBox=gisSimpleEl('section',undefined,body,'border rounded p-2 mb-3'),otb=gisSimpleField(sourceBox,'gisPonOtb','OTB sumber',otbNames,''),port=gisSimpleField(sourceBox,'gisPonOtbPort','Port OTB',[],''),label=gisSimpleEl('label','Daya keluar OTB PON baru (dBm)',sourceBox,'form-label fw-bold');label.htmlFor='gisPonTx';
+  var tx=gisSimpleEl('input',undefined,sourceBox,'form-control');tx.id='gisPonTx';tx.inputMode='decimal';tx.maxLength=32;tx.placeholder='Isi data perangkat / hasil ukur';
+  var sourceHint=gisSimpleEl('p','',sourceBox,'small text-muted mb-0 mt-1');
+  var area=gisSimpleEl('section',undefined,body);area.id='gisPonPreview';area.setAttribute('aria-live','polite');
+  var checkLabel=gisSimpleEl('label',undefined,body,'form-check mt-3');var ready=gisSimpleEl('input',undefined,checkLabel,'form-check-input');ready.id='gisPonReady';ready.type='checkbox';gisSimpleEl('span','Jalur bypass dan sambungan core sudah diverifikasi. Pratinjau sesuai pekerjaan, termasuk keluaran ODP yang tetap memakai core lama.',checkLabel,'form-check-label small');
+  var status=gisSimpleEl('p','',body,'small mt-2');status.id='gisPonStatus';status.setAttribute('role','status');var footer=gisSimpleEl('div',undefined,content,'modal-footer');
+  var inspect=gisSimpleButton(footer,'Pratinjau pengalihan',preview,'btn btn-outline-primary');inspect.id='gisPonInspect';var apply=gisSimpleButton(footer,'Terapkan pindah PON',submit,'btn btn-primary');apply.id='gisPonApply';apply.disabled=true;
+  document.body.appendChild(modal);var token=null,busy=false,previewPayload=null;
+  function invalidate(){token=null;previewPayload=null;area.replaceChildren();ready.checked=false;apply.disabled=true;status.textContent='';}
+  function selected(){return pon.value===''?null:choices[Number(pon.value)];}
+  function ports(){var choice=selected(),existing=choice&&gisPonUiRoot(trace,choice);if(existing)return;var cap=otb.value.match(/\((\d+)\s*C\)/i),otbNode=(dataMasterGIS.nodes||[]).find(function(n){return /OTB/i.test(n.Jenis_Node||'')&&(n.ID_Node===otb.value||n.ID_Node+' ('+n.Nama_Lokasi+')'===otb.value);});var options=gisMatrixNumbers(cap?cap[1]:otbNode?otbNode.Kapasitas_Port:0,'Port ').filter(function(o){return !(dataMasterGIS.matriks||[]).some(function(m){return m.ID_Node===trace.root.ID_Node&&String(m.Tipe_Sambungan||'').split(/\s*\|\s*Port\s*:/i)[0].trim()===otb.value&&Number((String(m.Tipe_Sambungan||'').match(/\|\s*Port\s*:\s*(\d+)/i)||[])[1])===Number(o.value);});});gisMatrixSelect(port,options,fiber.value,'Pilih port OTB',false);gisSimplePickOnly(port);}
+  function changeSource(){invalidate();var choice=selected(),existing=choice&&gisPonUiRoot(trace,choice);gisMatrixSelect(fiber,gisPonUiFreeCores(trace,choice),existing?existing.Core_Out:'2','Pilih core cadangan',false);gisSimplePickOnly(fiber);
+    otb.disabled=!!existing;port.disabled=!!existing;tx.readOnly=!!existing;
+    if(existing){var type=String(existing.Tipe_Sambungan||'').split(/\s*\|\s*Port\s*:/i)[0].trim(),p=(String(existing.Tipe_Sambungan||'').match(/\|\s*Port\s*:\s*(\d+)/i)||[])[1]||'';gisMatrixSelect(otb,[type],type,'OTB',true);gisMatrixSelect(port,[{value:p,label:'Port '+p}],p,'Port',true);var existingPower=existing.Mode_Redaman==='Ukur'?existing.Redaman_Ukur_dBm:existing.Tx_Sumber_dBm;tx.value=existingPower===undefined||existingPower===null?'':String(existingPower);sourceHint.textContent='Menggunakan sumber PON yang sudah dipetakan. Daya dan port sumber dipertahankan.';}
+    else{gisMatrixSelect(otb,otbNames,'','Pilih OTB',false);gisSimplePickOnly(otb);tx.value='';ports();sourceHint.textContent='Sumber PON baru akan dibuat bersama jalur bypass. Isi daya sebenarnya; 0 dBm sah.';}
+    hint.textContent=fiber.value?'Core '+fiber.value+' dibawa sampai '+target+'. Keluaran dari ODP ini tetap memakai nomor core lama.':'Belum ada core yang siap untuk pilihan ini. Core yang dipakai atau rusak tidak ditawarkan.';
+  }
+  function payload(){var choice=selected();if(!choice||!fiber.value)throw new Error('Pilih PON tujuan dan core bypass yang tersedia.');var existing=gisPonUiRoot(trace,choice);if(!existing&&(!otb.value||!port.value||gisSimplePowerValue(tx.value)===null))throw new Error('Lengkapi OTB, port, dan daya sumber PON baru.');return {revision:revision,idNode:target,arahIn:group.input,coreLama:group.core,rak:choice.rak,slot:choice.slot,pon:choice.pon,coreBypass:fiber.value,otb:otb.value,portOtb:port.value,tx:tx.value};}
+  function setBusy(value){busy=value;modal.querySelectorAll('input,select,textarea,button').forEach(function(el){el.disabled=value;});if(!value){var existing=selected()&&gisPonUiRoot(trace,selected());otb.disabled=!!existing;port.disabled=!!existing;apply.disabled=!token||!ready.checked;}}
+  function preview(){var request;try{request=payload();}catch(e){status.textContent=e.message;return;}invalidate();setBusy(true);status.textContent='Memeriksa seluruh jalur dan core cadangan…';
+    gdapRun.withSuccessHandler(function(result){setBusy(false);token=result.token;previewPayload=request;var s=result.ringkasan;area.replaceChildren();gisSimpleEl('h6','Pratinjau · '+s.sumberBaru,area,'fw-bold');gisSimpleEl('div','Masuk ODP: Core '+s.coreMasukLama+' → Core '+s.coreBypass+'. Keluaran tetap sesuai pemetaan lama.',area,'alert alert-success small py-2');
+      var table=gisSimpleEl('table',undefined,area,'table table-sm small');var head=gisSimpleEl('tr',undefined,gisSimpleEl('thead',undefined,table));['Dari','Ke','Core bypass'].forEach(function(t){gisSimpleEl('th',t,head);});var tbody=gisSimpleEl('tbody',undefined,table);s.jalur.forEach(function(path){var row=gisSimpleEl('tr',undefined,tbody);[path.dari,path.ke,String(path.core)].forEach(function(t){gisSimpleEl('td',t,row);});});
+      var outputs=Array.from(new Set(s.keluarTetap.map(function(o){return o.kabel+' · Core '+o.core;})));outputs.forEach(function(text){gisSimpleEl('p','Tetap: '+text,area,'small mb-1');});
+      gisSimpleEl('p',s.barisOdp+' baris ODP dialihkan. '+s.nodeHilir.length+' perangkat dalam pemetaan hilir mengikuti sumber baru. '+s.pengukuranDiarsip+' hasil ukur diarsipkan untuk pengukuran ulang.',area,'small mt-2');gisSimpleEl('p','Estimasi daya masuk ODP: '+s.dayaMasukOdp,area,'small');
+      status.textContent='Periksa jalur dan core keluar yang dipertahankan, lalu konfirmasi kesiapan pekerjaan.';
+    }).withFailureHandler(function(e){setBusy(false);status.textContent=e.message;}).pratinjauPindahPonGIS(request);
+  }
+  function submit(){if(!token||busy||!ready.checked)return;var request;try{request=payload();if(JSON.stringify(request)!==JSON.stringify(previewPayload))throw new Error('Isian berubah. Buat pratinjau baru.');}catch(e){invalidate();status.textContent=e.message;return;}
+    setBusy(true);Swal.fire({target:modal,title:'Terapkan pindah sumber PON?',text:'PON sumber, jalur bypass hulu, dan masukan ODP diperbarui bersama. Core keluar dan splitter lama dipertahankan.',icon:'warning',showCancelButton:true,confirmButtonText:'Terapkan pengalihan',cancelButtonText:'Kembali',focusCancel:true}).then(function(r){if(!r.isConfirmed){setBusy(false);return;}
+      status.textContent='Menyimpan pengalihan dan arsip…';gdapRun.withSuccessHandler(function(result){setBusy(false);gisHubModal(modal).hide();refreshPetaGIS();Swal.fire('Pengalihan tersimpan',result.message+'\nID operasi: '+result.idOperasi,'success');}).withFailureHandler(function(e){setBusy(false);invalidate();status.textContent=e.message+' Jika koneksi terputus, periksa riwayat dan muat ulang peta sebelum mengulang.';}).pindahPonGIS(Object.assign({},request,{previewToken:token,konfirmasi:true,jalurDiuji:true}));
+    });
+  }
+  pon.onchange=changeSource;fiber.onchange=function(){invalidate();ports();hint.textContent='Bypass memakai Core '+fiber.value+' sampai ODP peralihan; core keluar tetap.';};otb.onchange=function(){invalidate();ports();};port.onchange=invalidate;tx.oninput=invalidate;ready.onchange=function(){apply.disabled=!ready.checked||!token||busy;};
+  modal.addEventListener('hide.bs.modal',function(e){if(busy)e.preventDefault();});modal.addEventListener('hidden.bs.modal',function(){modal.remove();});
+  if(choices.length)pon.value=String(Math.max(0,choices.findIndex(function(c){return c.pon===2&&c.rak===trace.rak&&c.slot===trace.slot;})));changeSource();gisHubModal(modal).show();
+}
+
+// Read-only visual projection of the existing matrix. No second connection store.
+function gisDiagramModel(data,id,override){
+  function key(v){return String(v==null?'':v).trim().toUpperCase();}
+  var node=(data.nodes||[]).find(function(n){return key(n.ID_Node)===key(id);});
+  if(!node)return {node:null,groups:[]};
+  var rows=override|| (data.matriks||[]).filter(function(m){return key(m.ID_Node)===key(id);}),groups=new Map();
+  rows.forEach(function(m){
+    var k=JSON.stringify([key(m.Arah_In),String(m.Core_In)]);
+    if(!groups.has(k))groups.set(k,{input:m.Arah_In,core:m.Core_In,branches:[],rows:[]});
+    var g=groups.get(k),type=String(m.Tipe_Sambungan||'').split(/\s*\|\s*Port\s*:/i)[0].trim(),port=(String(m.Tipe_Sambungan||'').match(/\|\s*Port\s*:\s*(.+)$/i)||[])[1]||'',customer=key(m.Arah_Out)==='DROPCORE PELANGGAN (ONT)';
+    var cable=(data.kabel||[]).find(function(c){return key(c.ID_Kabel)===key(m.Arah_Out)&&key(c.Dari_Node)===key(id);});
+    var bkey=JSON.stringify([type,customer?'CUSTOMERS':key(m.Arah_Out),customer?'':String(m.Core_Out)]),b=g.branches.find(function(b){return b.key===bkey;});
+    if(!b){b={key:bkey,type:type,out:m.Arah_Out,core:m.Core_Out,cable:cable,customer:customer,rows:[]};g.branches.push(b);}
+    b.rows.push({row:m,port:port});g.rows.push(m);
+  });
+  groups.forEach(function(g){g.cable=(data.kabel||[]).find(function(c){return key(c.ID_Kabel)===key(g.input)&&key(c.Ke_Node)===key(id);});});
+  return {node:node,groups:Array.from(groups.values())};
+}
+function gisDiagramDraftRows(){return gisSimpleRows().map(function(r){return {ID_Node:nodeAktifMatriks,Arah_In:gisSimpleValue(r,'arah-in'),Core_In:gisSimpleValue(r,'core-in'),Tipe_Sambungan:gisSimpleValue(r,'tipe-otb')+' | Port: '+gisSimpleValue(r,'port-otb'),Arah_Out:gisSimpleValue(r,'arah-out'),Core_Out:gisSimpleValue(r,'core-out'),Status_Core:gisSimpleValue(r,'status'),Kondisi_Core:gisSimpleValue(r,'kondisi'),Redaman_dBm:gisSimpleValue(r,'redaman'),Keterangan:gisSimpleValue(r,'ket')};});}
+function gisDiagramFromMatrix(){
+  var original=nodeAktifMatriks,rows=gisDiagramDraftRows(),dirty=gisSimpleSignature()!==gisSimpleBaseline,m=document.getElementById('matriksCoreModal');
+  m.addEventListener('hidden.bs.modal',function(){bukaDiagramGIS(original,false,{id:original,rows:rows,dirty:dirty,returnModal:m});},{once:true});gisHubModal(m).hide();
+}
+function bukaDiagramGIS(id,dcOnly,context){
+  if(petaGIS)petaGIS.closePopup();tutupDetailGIS(false);
+  var old=document.getElementById('gisDiagramModal');if(old)return;
+  var modal=gisSimpleEl('div');modal.id='gisDiagramModal';modal.className='modal fade';modal.tabIndex=-1;modal.setAttribute('aria-labelledby','gisDiagramTitle');
+  var dialog=gisSimpleEl('div',undefined,modal,'modal-dialog modal-xl modal-dialog-scrollable'),content=gisSimpleEl('div',undefined,dialog,'modal-content'),head=gisSimpleEl('div',undefined,content,'modal-header');
+  gisSimpleEl('h5',dcOnly?'Data Center · Rak & PON':'Diagram sambungan',head,'modal-title').id='gisDiagramTitle';
+  var close=gisSimpleButton(head,'',function(){gisHubModal(modal).hide();},'btn-close');close.setAttribute('aria-label','Tutup diagram sambungan');
+  var body=gisSimpleEl('div',undefined,content,'modal-body');
+  gisSimpleEl('p','Telusuri hulu → sambungan → hilir. Garis menunjukkan pemetaan core, bukan jalur geografis atau status online perangkat.',body,'small text-muted');
+  if(context&&context.dirty)gisSimpleEl('div','DRAF: diagram perangkat asal mengikuti formulir yang belum disimpan. Perangkat lain mengikuti data tersimpan.',body,'alert alert-warning small py-2');
+  else gisSimpleEl('div','Data pemetaan tersimpan · Diagram hanya untuk melihat dan menelusuri sambungan.',body,'small text-muted mb-2');
+  var nav=gisSimpleEl('div',undefined,body,'d-flex flex-wrap gap-2 align-items-end mb-3'),selWrap=gisSimpleEl('div',undefined,nav,'flex-grow-1'),label=gisSimpleEl('label',dcOnly?'Pilih Data Center / OLT':'Pilih perangkat',selWrap,'form-label');label.htmlFor='gisDiagramNode';
+  var select=gisSimpleEl('select',undefined,selWrap,'form-select');select.id='gisDiagramNode';
+  var nodes=(dataMasterGIS.nodes||[]).filter(function(n){return !dcOnly||/DATA CENTER|POP|OLT/i.test(n.Jenis_Node||'');});
+  nodes.forEach(function(n){var o=gisSimpleEl('option',(n.Nama_Lokasi||n.ID_Node)+' · '+n.ID_Node,select);o.value=n.ID_Node;});
+  if(!nodes.length)gisSimpleEl('option','Belum ada perangkat terdaftar',select).value='';
+  select.value=nodes.some(function(n){return n.ID_Node===id;})?id:nodes.length?nodes[0].ID_Node:'';
+  var filterWrap=gisSimpleEl('div',undefined,nav),fl=gisSimpleEl('label','Jalur / PON',filterWrap,'form-label');fl.htmlFor='gisDiagramGroup';var filter=gisSimpleEl('select',undefined,filterWrap,'form-select');filter.id='gisDiagramGroup';
+  var area=gisSimpleEl('div',undefined,body);area.id='gisDiagramArea';
+  var footer=gisSimpleEl('div',undefined,content,'modal-footer');
+  var edit=gisSimpleButton(footer,context?'Kembali ke matriks asal':'Buka matriks perangkat',function(){
+    var target=select.value;modal.addEventListener('hidden.bs.modal',function(){if(!context&&target)bukaModalMatriksCore(target);},{once:true});gisHubModal(modal).hide();
+  },'btn btn-outline-primary');
+  if(gisInventoryAllowed('add'))gisSimpleButton(footer,'+ Tambah perangkat',function(){gisInventoryOpen(modal,select.value,'add',context);});
+  var inventoryEdit=gisSimpleButton(footer,'Perangkat / rak & slot',function(){gisInventoryOpen(modal,select.value,'edit',context);});inventoryEdit.hidden=!gisInventoryAllowed('edit');
+  gisSimpleButton(footer,'Titik manuver',function(){gisMvTransfer(modal,select.value,context&&context.dirty);});
+  gisSimpleButton(footer,'Kelola core visual',function(){gisVeFromDiagram(modal,select.value,context);},'btn btn-primary');
+  gisSimpleButton(footer,'Tutup',function(){gisHubModal(modal).hide();},'btn btn-secondary');
+  var expected=null;
+  function go(target,edge){expected=edge||null;if(!nodes.some(function(n){return n.ID_Node===target;})){dcOnly=false;label.textContent='Pilih perangkat';nodes=(dataMasterGIS.nodes||[]).slice();select.replaceChildren();nodes.forEach(function(n){var o=gisSimpleEl('option',(n.Nama_Lokasi||n.ID_Node)+' · '+n.ID_Node,select);o.value=n.ID_Node;});}select.value=target;reset();}
+  function model(){return gisDiagramModel(dataMasterGIS,select.value,context&&context.id===select.value?context.rows:null);}
+  function reset(){var m=model();filter.replaceChildren();gisSimpleEl('option','Semua jalur',filter).value='';m.groups.forEach(function(g,i){gisSimpleEl('option',g.input+' · '+(/^OLT\s+RAK/i.test(g.input)?'PON ':'Core ')+g.core,filter).value=String(i);});if(expected){var found=m.groups.findIndex(function(g){return expected.direction==='in'?g.input===expected.cable&&Number(g.core)===Number(expected.core):g.branches.some(function(b){return b.out===expected.cable&&Number(b.core)===Number(expected.core);});});if(found<0)gisSimpleEl('option','Sambungan yang ditelusuri belum dipetakan',filter).value='missing';filter.value=found<0?'missing':String(found);}render();}
+  function render(){
+    area.replaceChildren();gisMvBadge(area,select.value);var m=model();edit.disabled=!m.node;inventoryEdit.disabled=!m.node;inventoryEdit.textContent=m.node&&/DATA CENTER|POP|OLT/i.test(m.node.Jenis_Node||'')?'Kelola perangkat, rak & slot':'Edit perangkat';if(!m.node){gisSimpleEl('p','Belum ada data perangkat.',area);return;}
+    gisSimpleEl('h6',(m.node.Nama_Lokasi||m.node.ID_Node)+' · '+m.node.Jenis_Node,area,'fw-bold');
+    if(filter.value==='missing')gisSimpleEl('div','Jalur terhenti: '+expected.cable+' · Core '+expected.core+' belum memiliki pemetaan yang sesuai pada perangkat ini. Pilih Semua jalur untuk memeriksa sambungan lain.',area,'alert alert-warning small');
+    if(/DATA CENTER|POP|OLT/i.test(m.node.Jenis_Node||''))gisDiagramCenter(area,m.node,go,context&&context.id===select.value?context.rows:null);
+    if(!m.groups.length)gisSimpleEl('div','Belum ada pemetaan core pada perangkat ini. Kabel yang tergambar di peta belum tentu sudah disambungkan.',area,'alert alert-light border small');
+    m.groups.forEach(function(g,i){if(filter.value!==''&&Number(filter.value)!==i)return;gisDiagramDraw(area,m.node,g,go,!!(context&&context.id===select.value&&context.dirty));});
+  }
+  select.onchange=function(){expected=null;reset();};filter.onchange=render;document.body.appendChild(modal);
+  modal.addEventListener('hidden.bs.modal',function(){modal.remove();if(context&&context.returnModal&&!context.editorOpening&&!modal.dataset.mvOpening)gisHubModal(context.returnModal).show();},{once:true});reset();gisHubModal(modal).show();
+}
+function gisDiagramCenter(parent,node,go,override){
+  var section=gisSimpleEl('section',undefined,parent,'border rounded p-3 mb-3 bg-light');gisSimpleEl('h6','Inventaris rak & sumber PON',section,'fw-bold');
+  var boards=ambilSlotUnikPerNode(node.ID_Node);if(!boards.length)gisSimpleEl('p','Belum ada rak / slot OLT yang tercatat pada node ini.',section,'small text-muted');
+  boards.forEach(function(b){
+    gisSimpleEl('div','Rak '+b.rak+' / Slot '+b.slot+' · '+b.tipe+' · '+b.kapasitas+' PON',section,'fw-bold small mt-2');var grid=gisSimpleEl('div',undefined,section,'d-flex flex-wrap gap-2 mt-2');
+    for(var p=1;p<=Number(b.kapasitas);p++){
+      var rows=(override||dataMasterGIS.matriks||[]).filter(function(m){var r=String(m.Arah_In||'').match(/^OLT\s+Rak\s*(\d+)\s*\/\s*Slot\s*(\d+)/i);return gisMatrixKey(m.ID_Node)===gisMatrixKey(node.ID_Node)&&r&&Number(r[1])===Number(b.rak)&&Number(r[2])===Number(b.slot)&&Number(m.Core_In)===p;});
+      var broken=rows.some(function(r){return r.Kondisi_Core==='Rusak'||r.Status_Core==='Rusak';}),active=rows.some(function(r){return r.Status_Core==='Aktif';});
+      var card=gisSimpleEl('div',undefined,grid,'border rounded p-2 bg-white small');card.style.minWidth='130px';gisSimpleEl('strong','PON '+p,card);gisSimpleEl('div',broken?'Rusak':active?'Dialokasikan':rows.length?'Pemetaan Idle':'Belum dipetakan',card,broken?'text-danger':active?'text-success':'text-muted');
+      rows.forEach(function(r){var target=(dataMasterGIS.kabel||[]).find(function(c){return c.ID_Kabel===r.Arah_Out&&c.Dari_Node===node.ID_Node;}),power=r.Tx_Sumber_dBm!==''&&r.Tx_Sumber_dBm!=null?r.Tx_Sumber_dBm:r.Redaman_dBm;
+        gisSimpleEl('div',r.Tipe_Sambungan||'OTB belum diisi',card,'text-break');gisSimpleEl('div',r.Arah_Out+' · Core '+r.Core_Out,card,'text-break');if(power!==''&&power!=null)gisSimpleEl('div','Daya sumber: '+power+' dBm',card);if(target)gisSimpleButton(card,'Telusuri ke '+target.Ke_Node,function(){go(target.Ke_Node,{direction:'in',cable:target.ID_Kabel,core:r.Core_Out});},'btn btn-sm btn-link p-0');
+      });
+    }
+  });
+  var otbs=String(node.Topologi_Splitter||'').split(',').map(function(s){return s.trim();}).filter(function(s){return s&&s!=='-';});if(otbs.length)gisSimpleEl('div','Panel / komponen tercatat: '+otbs.join(' · '),section,'small mt-3');
+  gisSimpleEl('div','Dialokasikan adalah status dokumentasi; status online memerlukan integrasi NMS/OLT.',section,'small text-muted mt-2');
+}
+function gisDiagramDraw(parent,node,g,go,draft){
+  var section=gisSimpleEl('section',undefined,parent,'border rounded p-3 mb-3');gisSimpleEl('h6',g.input+' · '+(/^OLT\s+RAK/i.test(g.input)?'PON ':'Core ')+g.core,section,'small fw-bold text-primary text-break');
+  var scroll=gisSimpleEl('div',undefined,section);scroll.style.overflowX='auto';
+  var ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 1000 '+Math.max(150,g.branches.length*130));svg.style.width='100%';svg.style.minWidth='850px';svg.setAttribute('role','img');svg.setAttribute('aria-label','Diagram '+node.ID_Node+' masuk core '+g.core);scroll.appendChild(svg);
+  function el(tag,attrs,text){var e=document.createElementNS(ns,tag);Object.keys(attrs||{}).forEach(function(k){e.setAttribute(k,attrs[k]);});if(text!==undefined)e.textContent=text;if(tag==='text')e.style.pointerEvents='none';svg.appendChild(e);return e;}
+  function line(x1,y1,x2,y2,color,dash){el('path',{d:'M '+x1+' '+y1+' C '+((x1+x2)/2)+' '+y1+', '+((x1+x2)/2)+' '+y2+', '+x2+' '+y2,stroke:color,'stroke-width':3,fill:'none','stroke-dasharray':dash?'6 4':'none'});el('path',{d:'M '+(x2-8)+' '+(y2-5)+' L '+x2+' '+y2+' L '+(x2-8)+' '+(y2+5),stroke:color,'stroke-width':2,fill:'none'});}
+  function wrap(t,max){var words=String(t||'—').split(/\s+/),out=[''];words.forEach(function(w){if((out[out.length-1]+' '+w).trim().length>max&&out[out.length-1])out.push(w);else out[out.length-1]=(out[out.length-1]+' '+w).trim();});return out;}
+  function box(x,y,w,title,detail,color,target,edge){var rect=el('rect',{x:x,y:y,width:w,height:98,rx:10,fill:'#ffffff',stroke:color,'stroke-width':2});el('text',{x:x+12,y:y+22,fill:color,'font-size':13,'font-weight':700},title);wrap(detail,Math.floor(w/7)).slice(0,3).forEach(function(t,i){el('text',{x:x+12,y:y+44+i*16,fill:'#334155','font-size':12},t);});var tip=document.createElementNS(ns,'title');tip.textContent=title+' · '+detail;rect.appendChild(tip);if(target){rect.setAttribute('role','button');rect.setAttribute('tabindex','0');rect.setAttribute('aria-label','Telusuri '+target);rect.style.cursor='pointer';rect.onclick=function(){go(target,edge);};rect.onkeydown=function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();go(target,edge);}};}}
+  var cy=Math.max(75,g.branches.length*65),from=g.cable?g.cable.Dari_Node:g.input;
+  g.branches.forEach(function(b,i){var y=16+i*130,broken=b.rows.some(function(v){return v.row.Kondisi_Core==='Rusak'||v.row.Status_Core==='Rusak';}),active=b.rows.some(function(v){return v.row.Status_Core==='Aktif';}),color=broken?'#dc2626':active?'#059669':'#94a3b8';line(260,cy,350,y+49,color,!active);line(630,y+49,720,y+49,color,!active);});
+  box(0,cy-49,260,/^OLT\s+RAK/i.test(g.input)?'SUMBER · PON '+g.core:'HULU · CORE '+g.core,from,'#4f46e5',g.cable?g.cable.Dari_Node:null,{direction:'out',cable:g.input,core:g.core});
+  g.branches.forEach(function(b,i){var y=16+i*130,broken=b.rows.some(function(v){return v.row.Kondisi_Core==='Rusak'||v.row.Status_Core==='Rusak';}),active=b.rows.some(function(v){return v.row.Status_Core==='Aktif';}),color=broken?'#dc2626':active?'#059669':'#94a3b8';
+    box(350,y,280,'SAMBUNGAN',b.type||'Belum dipilih','#b7791f');
+    var desc=b.customer?b.rows.filter(function(v){return v.row.Status_Core==='Aktif';}).length+' / '+b.rows.length+' port dialokasikan':(b.cable?b.cable.Ke_Node:b.out||'Belum dipilih')+' · Core '+(b.core||'?');
+    box(720,y,280,b.customer?'PORT PELANGGAN':broken?'HILIR · RUSAK':active?'HILIR · DIALOKASIKAN':'HILIR · IDLE',desc,color,b.cable?b.cable.Ke_Node:null,{direction:'in',cable:b.out,core:b.core});
+  });
+  var links=gisSimpleEl('div',undefined,section,'d-flex flex-wrap gap-2 mt-2');if(g.cable)gisSimpleButton(links,'← Hulu: '+g.cable.Dari_Node,function(){go(g.cable.Dari_Node,{direction:'out',cable:g.input,core:g.core});});
+  g.branches.forEach(function(b){if(b.cable)gisSimpleButton(links,'Hilir: '+b.cable.Ke_Node+' · Core '+b.core+' →',function(){go(b.cable.Ke_Node,{direction:'in',cable:b.out,core:b.core});});
+    var d=gisSimpleEl('details',undefined,section,'small mt-2'),sum=gisSimpleEl('summary',(b.customer?'Port pelanggan':b.out||'Tujuan belum dipilih')+' · rincian '+b.rows.length+' sambungan',d);sum.style.cursor='pointer';
+    b.rows.forEach(function(v){var r=v.row;gisSimpleEl('div','Port/kaki '+(v.port||'—')+' → '+r.Arah_Out+' · Core '+r.Core_Out+' · '+r.Status_Core+' · '+(r.Kondisi_Core||'Baik')+(r.Status_Sinkronisasi?' · '+r.Status_Sinkronisasi:'')+(r.Keterangan?' · '+r.Keterangan:''),d,'border-bottom py-1 text-break');});
+  });
+  gisSimpleEl('div','Hijau = dialokasikan · abu-abu putus-putus = Idle · merah = rusak. Komponen bertingkat ditampilkan sesuai nama yang tercatat.'+(draft?' Data draf belum divalidasi server.':''),section,'small text-muted mt-2');
+}
+
+
+
+
+
+
+
+function gisCustomerRows(){return gisSimpleRows().map(function(r){return {ID_Node:nodeAktifMatriks,Arah_In:gisSimpleValue(r,'arah-in'),Core_In:gisSimpleValue(r,'core-in'),Tipe_Sambungan:gisSimpleValue(r,'tipe-otb')+' | Port: '+gisSimpleValue(r,'port-otb'),Arah_Out:gisSimpleValue(r,'arah-out'),Core_Out:gisSimpleValue(r,'core-out'),Status_Core:gisSimpleValue(r,'status'),Kondisi_Core:gisSimpleValue(r,'kondisi'),Keterangan:gisSimpleValue(r,'ket')};});}
+function gisCustomerHasPorts(){return gisCustomerKey(gisMatrixNode().Jenis_Node)==='ODP'&&gisCustomerRows().some(function(r){return /PLC\s*1\s*[:/]\s*\d+/i.test(r.Tipe_Sambungan);});}
+function gisCustomerOpen(selectedRow){
+  var elements=gisSimpleRows(),rows=gisCustomerRows(),index=selectedRow?elements.indexOf(selectedRow):-1;
+  var box=gisSimpleEl('div');gisSimpleEl('p','Gunakan port splitter yang sudah tersedia. Core masuk dan jalur estafet mengikuti pemetaan ODP; tidak perlu membuat jalur feeder baru.',box,'small text-muted');
+  var options=rows.map(function(r,i){return {r:r,i:i};}).filter(function(v){return index>=0?v.i===index:gisCustomerPortFree(v.r)||/PLC/i.test(v.r.Tipe_Sambungan)&&gisCustomerKey(v.r.Arah_Out)==='DROPCORE PELANGGAN (ONT)'&&v.r.Status_Core==='Aktif'&&v.r.Kondisi_Core!=='Rusak';}).map(function(v){return {value:String(v.i),label:'Port '+(String(v.r.Tipe_Sambungan).split(/\|\s*Port\s*:/i)[1]||'?').trim()+' · '+(v.r.Status_Core==='Aktif'?'Lengkapi kabel: '+v.r.Keterangan:'Kosong · '+String(v.r.Tipe_Sambungan).split('|')[0].trim())+' · masuk Core '+v.r.Core_In};});
+  var port=gisSimpleField(box,'gisCustomerPort','1. Port splitter ODP',options,index>=0?String(index):''),source=gisSimpleEl('div','',box,'alert alert-light border small text-start');
+  var cables=(dataMasterGIS.kabel||[]).filter(function(k){return gisCustomerKey(k.Dari_Node)===gisCustomerKey(nodeAktifMatriks)&&gisCustomerIsClient(dataMasterGIS,k)&&!/PUTUS|RUSAK|GAMAS|NONAKTIF/.test(gisCustomerKey(k.Status_Jalur));});
+  var cable=gisSimpleField(box,'gisCustomerCable','2. Kabel dropcore ke pelanggan / ONT',[],''),core=gisSimpleField(box,'gisCustomerCore','3. Core pada kabel dropcore',[],''),hint=gisSimpleEl('p','',box,'small text-muted');
+  function selected(){return port.value===''?-1:Number(port.value);}
+  function coreOptions(){var k=gisCustomerCable(dataMasterGIS,nodeAktifMatriks,cable.value),i=selected(),choices=[];if(k)for(var n=1;n<=Math.min(1728,Number(k.Kapasitas_Core));n++){if(!rows.some(function(r,j){return j!==i&&gisCustomerKey(r.Arah_Out)===gisCustomerKey(k.ID_Kabel)&&Number(r.Core_Out)===n;}))choices.push({value:String(n),label:'Core '+n});}var preferred=i>=0&&rows[i].Arah_Out===cable.value?String(rows[i].Core_Out):'1';gisMatrixSelect(core,choices,preferred,'Pilih core dropcore',false);gisSimplePickOnly(core);review();}
+  function changePort(){var i=selected(),r=rows[i];source.textContent=r?'Sumber otomatis: '+r.Arah_In+' · Core '+r.Core_In+' → '+r.Tipe_Sambungan+(r.Status_Core==='Aktif'?' · Alokasi lama: '+r.Keterangan:''):options.length?'Pilih port untuk melihat sumber hulu otomatis.':'Belum ada port kosong. Periksa alokasi port atau buat paket splitter terlebih dahulu.';
+    var available=cables.filter(function(k){return Array.from({length:Math.min(1728,Number(k.Kapasitas_Core)||0)},function(_,n){return n+1;}).some(function(n){try{gisCustomerPlan(dataMasterGIS,nodeAktifMatriks,rows,i,k.ID_Kabel,n,index>=0);return true;}catch(e){return false;}});});
+    gisMatrixSelect(cable,available.map(function(k){var n=(dataMasterGIS.nodes||[]).find(function(n){return n.ID_Node===k.Ke_Node;});return {value:k.ID_Kabel,label:(n&&n.Nama_Lokasi||k.Ke_Node)+' · '+k.Ke_Node+' — '+k.ID_Kabel};}),r?r.Arah_Out:'','Pilih kabel pelanggan',false);gisSimplePickOnly(cable);coreOptions();
+  }
+  function review(){hint.textContent=!options.length?'Tidak ada port splitter kosong yang dapat dipakai.':selected()<0?'Pilih port kosong untuk pelanggan baru, atau Lengkapi kabel untuk alokasi pelanggan yang sudah tercatat.':!cables.length?'Tarik kabel dari ODP ini ke titik ONT / CPE pelanggan terlebih dahulu.':!cable.value?'Belum ada kabel pelanggan yang siap: periksa sumber hulu, kondisi kabel, dan apakah pelanggan sudah terhubung.':'Port splitter akan dihubungkan ke '+cable.value+' · Core '+(core.value||'?')+'. Perubahan baru tersimpan setelah Simpan Matriks.';}
+  port.onchange=changePort;cable.onchange=coreOptions;core.onchange=review;gisSimplePickOnly(port);changePort();
+  gisSimpleDialog({title:'Hubungkan pelanggan / ONT',html:box,showCancelButton:true,showDenyButton:true,confirmButtonText:'Gunakan pemetaan',cancelButtonText:'Batal',denyButtonText:selectedRow?'Alokasi / kondisi port':'Jalur baru (lanjutan)',preConfirm:function(){try{return gisCustomerPlan(dataMasterGIS,nodeAktifMatriks,rows,selected(),cable.value,core.value,index>=0);}catch(e){Swal.showValidationMessage(e.message);return false;}}}).then(function(result){
+    if(result.isDenied){if(selectedRow)gisSimplePort(selectedRow,true);else gisSimpleNewPath('new');return;}if(!result.isConfirmed)return;
+    var target=elements[selected()],patch=result.value;target.querySelector('.m-arah-out').value=patch.Arah_Out;gisMatrixRefreshRow(target,true);target.querySelector('.m-core-out').value=patch.Core_Out;target.querySelector('.m-status').value='Aktif';target.querySelector('.m-ket').value=patch.Keterangan;updateBadgeWarnaBaris(target.id);perbaruiKotakSilsilahHuluUI();gisSimpleRender();
+  });
+}
+
+// Shared pure validation of physical fibers. Idle means reserved/planned, not absent.
+
+
+
+
+
+
+
+
+
+
+
+
+
+// A panel is physical inventory, independent of how many PONs have been allocated.
+
+
+// Fixed 1:1 termination for root OTBs. PON numbers remain freely patchable.
+
+
+
+
+
+// One physical cable, both ends. The saved matrix remains the only connection store.
+
+
+
+
+
+
+
+function gisVeCapture(){return gisSimpleRows().map(function(r){var v=function(k){return gisSimpleValue(r,k);};return {arahIn:v('arah-in'),coreIn:v('core-in'),tipe:v('tipe-otb')+' | Port: '+v('port-otb'),arahOut:v('arah-out'),coreOut:v('core-out'),redaman:v('redaman'),status:v('status'),keterangan:v('ket'),modeRedaman:v('mode-redaman'),redamanUkur:v('mode-redaman')==='Ukur'?v('redaman'):'',kondisi:v('kondisi'),lossUp:v('loss-up')};});}
+function gisVeFromMatrix(){var el=document.getElementById('matriksCoreModal'),context={id:nodeAktifMatriks,rows:gisVeCapture(),returnModal:el,dirty:gisSimpleSignature()!==gisSimpleBaseline};el.addEventListener('hidden.bs.modal',function(){bukaEditorCoreGIS(context.id,context);},{once:true});gisHubModal(el).hide();}
+function gisVeFromDiagram(modal,id,context){
+  if(context&&context.dirty&&context.id!==id){Swal.fire({target:modal,title:'Simpan draf asal terlebih dahulu',text:'Ada perubahan pada matriks perangkat asal. Kembali ke matriks sebelum mengedit perangkat lain.',icon:'info'});return;}
+  var c=context?Object.assign({},context,{rows:context.id===id?gisVeCapture():null}):null;if(context)context.editorOpening=true;
+  modal.addEventListener('hidden.bs.modal',function(){bukaEditorCoreGIS(id,c);},{once:true});gisHubModal(modal).hide();
+}
+function bukaEditorCoreGIS(id,context){return gisFrontendModules.openCoreEditor(id,context); }
+
+
+
+
+
+
+// Infer only a unique relocation of an existing connection on the same cable.
+// PON identity always follows the actual upstream driver, never the fiber number.
+function gisMatrixAutoPairV1(data,node,rows){
+  var key=function(v){return String(v==null?'':v).trim().toUpperCase();};
+  var next=JSON.parse(JSON.stringify(rows)),old=(data.matriks||[]).filter(function(m){return key(m.ID_Node)===key(node);});
+  function anchor(r){return JSON.stringify([key(r.tipe),key(r.arahOut),Number(r.coreOut),key(r.status),key(r.kondisi||'Baik')]);}
+  function payload(m){return {arahIn:m.Arah_In,coreIn:m.Core_In,tipe:m.Tipe_Sambungan,arahOut:m.Arah_Out,coreOut:m.Core_Out,status:m.Status_Core,kondisi:m.Kondisi_Core||'Baik'};}
+  var groups={};old.forEach(function(m){var k=key(m.Arah_In)+'#'+Number(m.Core_In);(groups[k]||(groups[k]=[])).push(m);});
+  Object.keys(groups).forEach(function(k){
+    var group=groups[k],first=group[0],cable=(data.kabel||[]).find(function(c){return key(c.ID_Kabel)===key(first.Arah_In)&&key(c.Ke_Node)===key(node);});
+    if(!cable||next.some(function(r){return key(r.arahIn)===key(first.Arah_In)&&Number(r.coreIn)===Number(first.Core_In);}))return;
+    var signatures=group.map(function(m){return anchor(payload(m));}).sort().join('\n');
+    var targets={};next.forEach(function(r){if(key(r.arahIn)===key(first.Arah_In)){var c=String(Number(r.coreIn));(targets[c]||(targets[c]=[])).push(r);}});
+    var candidates=Object.keys(targets).filter(function(c){return targets[c].length===group.length&&targets[c].map(anchor).sort().join('\n')===signatures;});
+    if(candidates.length!==1)return;
+    var to=Number(candidates[0]),drivers=(data.matriks||[]).filter(function(m){return key(m.ID_Node)===key(cable.Dari_Node)&&key(m.Arah_Out)===key(cable.ID_Kabel)&&Number(m.Core_Out)===to&&key(m.Status_Core)==='AKTIF';});
+    // An already supplied destination is an explicit choice of that source.
+    if(drivers.length===1)return;
+    targets[candidates[0]].forEach(function(r){if(!r._veSourceMove)r._veSourceMove={cable:cable.ID_Kabel,from:Number(first.Core_In),to:to};});
+  });
+  next.forEach(function(r){
+    if(r._veOutputMove)return;
+    var cable=(data.kabel||[]).find(function(c){return key(c.ID_Kabel)===key(r.arahOut)&&key(c.Dari_Node)===key(node);});if(!cable)return;
+    var matches=old.filter(function(m){return key(m.Arah_In)===key(r.arahIn)&&Number(m.Core_In)===Number(r.coreIn)&&key(m.Tipe_Sambungan)===key(r.tipe)&&key(m.Arah_Out)===key(r.arahOut)&&key(m.Status_Core)===key(r.status)&&key(m.Kondisi_Core||'Baik')===key(r.kondisi||'Baik');});
+    if(matches.length===1&&Number(matches[0].Core_Out)!==Number(r.coreOut))r._veOutputMove={cable:cable.ID_Kabel,from:Number(matches[0].Core_Out),to:Number(r.coreOut)};
+  });
+  return next;
+}
+
+function gisMatrixDraftRows(){return gisSimpleRows().map(function(tr){var get=function(k){return gisSimpleValue(tr,k);};return {arahIn:get('arah-in'),coreIn:get('core-in'),tipe:get('tipe-otb')+' | Port: '+get('port-otb'),arahOut:get('arah-out'),coreOut:get('core-out'),redaman:get('redaman'),modeRedaman:get('mode-redaman'),redamanUkur:get('mode-redaman')==='Ukur'?get('redaman'):'',status:get('status'),kondisi:get('kondisi'),lossUp:get('loss-up'),keterangan:get('ket')};});}
+function gisMatrixPairDraft(rows){var paired=gisMatrixAutoPairV1(dataMasterGIS,nodeAktifMatriks,rows);return {rows:paired,data:gisVeSourceMoveData(dataMasterGIS,nodeAktifMatriks,paired)};}
+// Use the same reviewed, archived operation as the visual editor for paired saves.
+function gisMatrixSavePaired(payload){
+  var paired=gisMatrixPairDraft(payload.barisMatriks),moves=paired.data.veSourceMoves.concat(paired.data.veOutputMoves);if(!moves.length)return false;
+  var req={idNode:payload.idNode,revision:payload.revision,barisMatriks:paired.rows,alasan:'Sinkronisasi kedua ujung kabel dari matriks '+payload.idNode},btn=document.getElementById('btnSimpanMatriks');
+  function busy(on){if(btn){btn.disabled=on;btn.textContent=on?'Memeriksa sinkronisasi…':'Simpan Matriks & Sinkronkan Port';}}
+  function fail(e){busy(false);gisSimpleDialog('Sinkronisasi belum tersimpan',e.message+' Isian matriks tetap tersedia.','error');}
+  busy(true);gdapRun.withSuccessHandler(function(result){busy(false);var s=result.ringkasan,box=gisSimpleEl('div');
+    moves.forEach(function(m){gisSimpleEl('p',m.upstream+' → '+m.node+': Core '+m.from+' → '+m.to+'. Kedua ujung kabel diperbarui bersama.',box,'small text-start');});
+    gisSimpleEl('p',s.hilir.length+' perangkat hilir dihitung ulang. Sumber mengikuti sambungan PON yang dipilih. '+s.pengukuranDilepas+' hasil ukur pada jalur berubah akan diarsipkan dan perlu diukur ulang.',box,'small text-start');
+    gisSimpleDialog({title:'Sinkronkan kedua ujung kabel?',html:box,showCancelButton:true,confirmButtonText:'Simpan & sinkronkan',cancelButtonText:'Kembali ke matriks'}).then(function(x){if(!x.isConfirmed)return;busy(true);gdapRun.withSuccessHandler(function(res){busy(false);gisHubModal(document.getElementById('matriksCoreModal')).hide();refreshPetaGIS();Swal.fire('Sinkronisasi tersimpan',res.message+'\nID operasi: '+res.idOperasi,'success');}).withFailureHandler(fail).simpanMatriksVisualGIS(Object.assign({},req,{previewToken:result.token,konfirmasi:true}));});
+  }).withFailureHandler(fail).pratinjauMatriksVisualGIS(req);return true;
+}
+
+// Inventory uses the existing device transaction and its revision, backup and slot guards.
+function gisInventoryAllowed(action){var p=aksesSaya&&aksesSaya.jaringan;return !!(p&&p[action==='add'?'tambah':'edit']);}
+function gisInventoryOpen(modal,id,action,context){
+  if(!gisInventoryAllowed(action)){Swal.fire({target:modal,title:'Akses terbatas',text:'Anda belum memiliki izin '+(action==='add'?'Tambah':'Edit')+' jaringan.',icon:'info'});return false;}
+  if(!dataMasterGIS.revision){Swal.fire({target:modal,title:'Tunggu data selesai dimuat',icon:'info'});return false;}
+  if(context&&context.dirty){Swal.fire({target:modal,title:'Simpan draf matriks dahulu',text:'Simpan atau batalkan draf matriks sebelum mengubah inventaris perangkat.',icon:'info'});return false;}
+  var n=(dataMasterGIS.nodes||[]).find(function(n){return n.ID_Node===id;});if(action!=='add'&&!n)return false;
+  if(context)context.editorOpening=true;
+  modal.addEventListener('hidden.bs.modal',function(){
+    if(action==='add'){bukaModalTambahNode();return;}
+    bukaModalEditNode(id);
+    var el=document.getElementById('editNodeModal');
+    el.addEventListener('shown.bs.modal',function(){var target=/DATA CENTER|POP|OLT/i.test(n.Jenis_Node||'')?document.getElementById('formKhususEditOLT'):document.getElementById('editNodeNamaLokasi');if(target&&target.style.display!=='none'){target.scrollIntoView({block:'start',behavior:'smooth'});var input=target.matches('input')?target:target.querySelector('.edit-input-rak');if(input)input.focus({preventScroll:true});}},{once:true});
+  },{once:true});gisHubModal(modal).hide();return true;
+}
+function gisInventorySlotAddress(items,newRack){
+  var valid=items.filter(function(x){return Number.isInteger(Number(x.rak))&&Number(x.rak)>0&&Number(x.rak)<=1000;}),rack=newRack?valid.reduce(function(a,x){return Math.max(a,Number(x.rak));},0)+1:valid.length?Number(valid[valid.length-1].rak):1,used={};
+  if(rack>1000)throw new Error('Nomor rak maksimum 1000.');
+  valid.forEach(function(x){if(Number(x.rak)===rack)used[Number(x.slot)]=true;});var slot=1;while(used[slot]&&slot<=1000)slot++;if(slot>1000)throw new Error('Rak ini tidak memiliki nomor slot kosong. Pilih rak lain.');return {rak:rack,slot:slot};
+}
+function gisInventorySlotRows(edit){var prefix=edit?'edit-input-':'input-',container=document.getElementById(edit?'wadahEditSlotOlt':'wadahSlotOlt');return Array.from(container.children).map(function(row){return {rak:row.querySelector('.'+prefix+'rak').value,slot:row.querySelector('.'+prefix+'slot').value};});}
+function gisInventorySlotRow(edit,rak,slot,tipe,cap,newRack){
+  var wrap=document.getElementById(edit?'wadahEditSlotOlt':'wadahSlotOlt');if(!wrap)return;
+  var items=gisInventorySlotRows(edit),automatic=slot===undefined||slot==='';
+  if(automatic){var address=gisInventorySlotAddress(items,!!newRack);rak=address.rak;slot=address.slot;}
+  var serial=edit?++jumlahEditSlot:++jumlahSlot,id=(edit?'editSlotRow_':'slotRow_')+serial,prefix=edit?'edit-input-':'input-',row=gisSimpleEl('div',undefined,wrap,'row g-1 mb-1 align-items-center bg-white p-1 border rounded shadow-sm');row.id=id;
+  [['rak','Rak',rak,2,1000],['slot','Slot',slot,2,1000],['board','Tipe board / model OLT',tipe||'',4,0],['kapasitas','Jumlah port PON',cap||'8',2,256]].forEach(function(f){var col=gisSimpleEl('div',undefined,row,'col-'+f[3]),input=gisSimpleEl('input',undefined,col,'form-control form-control-sm '+prefix+f[0]);input.type=f[4]?'number':'text';input.value=String(f[2]);input.setAttribute('aria-label',f[1]+' · konfigurasi '+serial);if(f[4]){input.min='1';input.max=String(f[4]);input.step='1';}else{input.maxLength=120;input.placeholder='Sesuai board fisik';}input.required=true;});
+  var col=gisSimpleEl('div',undefined,row,'col-2 text-center');var del=gisSimpleButton(col,'×',function(){row.remove();},'btn btn-sm btn-outline-danger');del.setAttribute('aria-label','Hapus konfigurasi rak '+rak+' slot '+slot+' dari formulir');
+  if(automatic){row.querySelector('.'+prefix+'board').focus();row.scrollIntoView({block:'nearest'});}return row;
+}
+function gisInventoryAddRack(edit){try{gisInventorySlotRow(edit,undefined,undefined,'','8',true);}catch(e){Swal.fire({target:document.getElementById(edit?'editNodeModal':'tambahNodeModal'),title:'Periksa konfigurasi',text:e.message,icon:'warning'});}}
+function gisInventorySlotTools(edit){
+  var block=document.getElementById(edit?'formKhususEditOLT':'formKhususOLT');if(!block||block.querySelector('.gis-rack-tools'))return;
+  var slots=document.getElementById(edit?'wadahEditSlotOlt':'wadahSlotOlt'),toolbar=gisSimpleEl('div',undefined,undefined,'gis-rack-tools mb-2');
+  gisSimpleButton(toolbar,'+ Tambah rak baru',function(){gisInventoryAddRack(edit);},'btn btn-sm btn-outline-primary mb-1');
+  gisSimpleEl('div','Rak baru dicatat bersama slot/board pertamanya. Tambah slot memakai rak pada baris terakhir dan memilih nomor slot kosong. Isi tipe board sesuai perangkat, lalu Simpan Perubahan / Simpan Perangkat.',toolbar,'small text-muted');block.insertBefore(toolbar,slots);
+}
+
+
+
+function gisMvTransfer(modal,id,dirty){if(gisHubState){gisHubNavigate('manuver',id);return;}if(dirty){Swal.fire({target:modal,icon:'info',title:'Simpan draf terlebih dahulu',text:'Titik manuver menggunakan pemetaan tersimpan. Simpan atau batalkan draf editor sebelum melanjutkan.'});return;}modal.dataset.mvOpening='1';modal.addEventListener('hidden.bs.modal',function(){bukaTitikManuverGIS(id);},{once:true});gisHubModal(modal).hide();}
+function gisMvBadge(parent,id){var n=(dataMasterGIS.nodes||[]).find(function(n){return n.ID_Node===id;});if(!n)return;var a=gisMvUiList(n).filter(function(e){return e.status!=='Diarsipkan';});if(!a.length)return;var box=gisSimpleEl('div',undefined,parent,'border rounded p-2 mb-2');gisSimpleEl('strong','Titik manuver · '+a.length+' pasangan',box);a.forEach(function(e){gisSimpleEl('div',(e.status==='Terbuka'?'○ Terbuka — belum tersambung':'● Tersambung')+': '+e.kabelA+' C'+e.coreA+' ↔ '+e.kabelB+' C'+e.coreB,box,'small');});}
+function bukaTitikManuverGIS(id){
+ if(typeof dataMasterGIS==='undefined'||!dataMasterGIS.revision||!(dataMasterGIS.nodes||[]).length){Swal.fire({icon:'info',title:'Data jaringan masih dimuat',text:'Tunggu sampai aset tampil pada peta, lalu buka Titik manuver kembali.'});return;}
+ var existing=document.getElementById('gisMvModal');if(existing)return;
+ var modal=gisSimpleEl('div');modal.id='gisMvModal';modal.className='modal fade';modal.tabIndex=-1;modal.setAttribute('aria-labelledby','gisMvTitle');var dialog=gisSimpleEl('div',undefined,modal,'modal-dialog modal-xl modal-dialog-scrollable'),content=gisSimpleEl('div',undefined,dialog,'modal-content'),head=gisSimpleEl('div',undefined,content,'modal-header');gisSimpleEl('h5','Titik manuver · sambungan normal terbuka',head,'modal-title').id='gisMvTitle';var close=gisSimpleButton(head,'',hide,'btn-close');close.setAttribute('aria-label','Tutup titik manuver');var body=gisSimpleEl('div',undefined,content,'modal-body');
+ gisSimpleEl('p','Dua kabel bertemu secara fisik; pasangan core tetap terpisah sampai sambungan diterapkan. Rencana terbuka tidak meneruskan sinyal atau menggabungkan sumber PON.',body,'small text-muted');
+ var note=gisSimpleEl('div','Ini pencatatan GIS. Patching / splicing dilakukan teknisi di lapangan. Sambungan memakai estimasi loss 0,2 dB; ukur ulang setelah manuver.',body,'alert alert-info small py-2');
+ var label=gisSimpleEl('label','Pilih titik pertemuan',body,'form-label');label.htmlFor='gisMvNode';var node=gisSimpleEl('select',undefined,body,'form-select mb-3');node.id='gisMvNode';
+ var nodes=(dataMasterGIS.nodes||[]).filter(function(n){return !/ONT|CPE|ROUTER|SWITCH|ACCESS POINT|DATA CENTER|POP|OLT/i.test(n.Jenis_Node||'');});nodes.forEach(function(n){gisSimpleEl('option',(n.Nama_Lokasi||n.ID_Node)+' · '+n.ID_Node,node).value=n.ID_Node;});if(nodes.some(function(n){return n.ID_Node===id;}))node.value=id;
+ var list=gisSimpleEl('section',undefined,body),form=gisSimpleEl('section',undefined,body,'border rounded p-3 mt-3'),title=gisSimpleEl('h6','Tambah pasangan cadangan',form),fields=gisSimpleEl('div',undefined,form,'row g-2'),cables={},cores={};
+ ['A','B'].forEach(function(side){var wrap=gisSimpleEl('div',undefined,fields,'col-12 col-md-6'),l=gisSimpleEl('label','Kabel sisi '+side,wrap,'form-label');l.htmlFor='gisMvCable'+side;var k=gisSimpleEl('select',undefined,wrap,'form-select');k.id=l.htmlFor;cables[side]=k;var cl=gisSimpleEl('label','Core sisi '+side,wrap,'form-label mt-2');cl.htmlFor='gisMvCore'+side;var c=gisSimpleEl('select',undefined,wrap,'form-select');c.id=cl.htmlFor;cores[side]=c;k.onchange=function(){fillCores(side);invalidate();};c.onchange=invalidate;});
+ var add=gisSimpleButton(form,'Pratinjau pasangan terbuka',function(){var rid='MV-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,12);inspect({action:'buat',id:rid,idNode:node.value,kabelA:cables.A.value,coreA:cores.A.value,kabelB:cables.B.value,coreB:cores.B.value});},'btn btn-outline-primary mt-3');
+ var status=gisSimpleEl('div','',body,'small mt-3');status.setAttribute('role','status');var preview=gisSimpleEl('section',undefined,body,'mt-3');preview.id='gisMvPreview';preview.setAttribute('aria-live','polite');var checkWrap=gisSimpleEl('label',undefined,body,'d-none border rounded p-2 mt-2 small'),ready=gisSimpleEl('input',undefined,checkWrap,'form-check-input me-2');ready.type='checkbox';ready.id='gisMvReady';checkWrap.appendChild(document.createTextNode('Patching lapangan sudah diverifikasi; hanya satu sumber PON terhubung ke jalur distribusi.'));
+ var footer=gisSimpleEl('div',undefined,content,'modal-footer'),save=gisSimpleButton(footer,'Simpan perubahan manuver',submit,'btn btn-primary');save.disabled=true;gisSimpleButton(footer,'Tutup',hide,'btn btn-secondary');document.body.appendChild(modal);var busy=false,pending=null,token=null,editable=gisInventoryAllowed('edit'),revision=dataMasterGIS.revision;ready.onchange=function(){save.disabled=busy||!token||((pending.action==='sambung'||pending.action==='buka')&&!ready.checked);};node.onchange=render;
+ function hide(){if(!busy)gisHubModal(modal).hide();}
+ function invalidate(){token=null;pending=null;save.disabled=true;preview.replaceChildren();ready.checked=false;checkWrap.classList.add('d-none');}
+ function setBusy(on){busy=on;modal.querySelectorAll('button,select').forEach(function(b){b.disabled=on;});if(!on){save.disabled=!editable||!token||((pending&&['sambung','buka'].includes(pending.action))&&!ready.checked);add.disabled=!editable||!cables.A.value||!cables.B.value;}close.disabled=on;}
+ function fillCores(side){var k=(dataMasterGIS.kabel||[]).find(function(k){return k.ID_Kabel===cables[side].value;});cores[side].replaceChildren();if(k){var chosen=false;for(var i=1;i<=Number(k.Kapasitas_Core);i++){var identity=gisVeFiberLabel(i),mapped=(dataMasterGIS.matriks||[]).some(function(m){return m.ID_Node===node.value&&((m.Arah_In===k.ID_Kabel&&Number(m.Core_In)===i)||(m.Arah_Out===k.ID_Kabel&&Number(m.Core_Out)===i));}),o=gisSimpleEl('option','Core '+i+' '+identity.fiberColor+' · T'+identity.tube+' '+identity.tubeColor+(mapped?' · dipetakan':''),cores[side]);o.value=String(i);if(!mapped&&!chosen){o.selected=true;chosen=true;}}}}
+ function drawPair(parent,e,readOnly){var box=gisSimpleEl('article',undefined,parent,'border rounded p-3 mb-2'),top=gisSimpleEl('div',undefined,box,'d-flex justify-content-between gap-2 flex-wrap');gisSimpleEl('strong',e.status==='Terbuka'?'○ Terbuka — cadangan manuver':'● Tersambung',top,e.status==='Terbuka'?'text-warning':'text-success');gisSimpleEl('span',e.id,top,'small text-muted');var diagram=gisSimpleEl('div',undefined,box,'d-flex align-items-center gap-2 my-3');diagram.style.flexWrap='wrap';['A','B'].forEach(function(side,i){if(i){var line=gisSimpleEl('div',e.status==='Terbuka'?'belum tersambung':'tersambung',diagram,'small text-center flex-grow-1');line.style.minWidth='90px';line.style.borderBottom='3px '+(e.status==='Terbuka'?'dashed #d68a00':'solid #13845c');line.style.paddingBottom='6px';}var block=gisSimpleEl('div',undefined,diagram,'border rounded p-2 small');block.style.flex='1 1 180px';gisSimpleEl('div',e['kabel'+side],block,'fw-bold');gisSimpleEl('div',gisVeFiberLabel(e['core'+side]).title,block);});if(e.sumberDilepas)gisSimpleEl('div','Sumber lama dilepas: '+e.sumberDilepas.node+' / PON '+e.sumberDilepas.pon+'. Membuka manuver tidak otomatis mengaktifkan sumber tersebut.',box,'small text-muted mb-2');if(e.diperbaruiOleh)gisSimpleEl('div','Diperbarui '+e.diperbaruiOleh+' · '+e.diperbaruiPada,box,'small text-muted mb-2');if(editable&&!readOnly){var isolation=null;if(e.status==='Terbuka'){var details=gisSimpleEl('details',undefined,box,'mb-2'),sum=gisSimpleEl('summary','Pengalihan sumber (opsional)',details,'small');gisSimpleEl('p','Pilih hanya bila sumber PON lama memang akan dilepas. Seluruh layanan pada PON tersebut diperiksa sebelum pengalihan. Membuka kembali manuver tidak otomatis mengaktifkan sumber lama.',details,'small text-muted');var isoLabel=gisSimpleEl('label','Sumber PON yang dilepas',details,'small form-label');isoLabel.htmlFor='gisMvIsolate-'+e.id;isolation=gisSimpleEl('select',undefined,details,'form-select form-select-sm');isolation.id=isoLabel.htmlFor;gisSimpleEl('option','Tanpa melepas sumber PON',isolation).value='';(dataMasterGIS.matriks||[]).filter(function(m){return /^OLT\s+RAK/i.test(m.Arah_In||'')&&m.Status_Core==='Aktif';}).forEach(function(m){gisSimpleEl('option',m.ID_Node+' / '+m.Arah_In+' / PON '+m.Core_In,isolation).value=JSON.stringify([m.ID_Node,m.Arah_In,String(m.Core_In)]);});isolation.onchange=invalidate;}gisSimpleButton(box,e.status==='Terbuka'?'Pratinjau sambungkan':'Pratinjau buka sambungan',function(){inspect({action:e.status==='Terbuka'?'sambung':'buka',idNode:node.value,id:e.id,isolateSource:isolation&&isolation.value||''});},'btn btn-sm btn-outline-primary me-2');if(e.status==='Terbuka')gisSimpleButton(box,'Arsipkan rencana',function(){inspect({action:'arsip',idNode:node.value,id:e.id});},'btn btn-sm btn-outline-secondary');}}
+ function render(){invalidate();list.replaceChildren();var n=(dataMasterGIS.nodes||[]).find(function(n){return n.ID_Node===node.value;}),items;try{items=gisMvUiList(n).filter(function(e){return e.status!=='Diarsipkan';});}catch(e){status.textContent=e.message;add.disabled=true;return;}if(items.length)items.forEach(function(e){drawPair(list,e);});else gisSimpleEl('div','Belum ada pasangan manuver pada titik ini.',list,'alert alert-light border small');var available=(dataMasterGIS.kabel||[]).filter(function(k){return k.Dari_Node===node.value||k.Ke_Node===node.value;});['A','B'].forEach(function(side,index){var k=cables[side];k.replaceChildren();gisSimpleEl('option','Pilih kabel sisi '+side,k).value='';available.forEach(function(c){gisSimpleEl('option',c.ID_Kabel+' · '+c.Kapasitas_Core+'C',k).value=c.ID_Kabel;});if(available[index])k.value=available[index].ID_Kabel;fillCores(side);});status.textContent=available.length<2?'Titik ini memerlukan dua kabel yang berujung pada perangkat yang sama. Jalur yang hanya bersilangan di peta belum menjadi titik sambungan.':'';add.disabled=!editable||available.length<2;save.disabled=true;}
+ function inspect(p){if(busy||!editable)return;invalidate();pending=Object.assign({},p,{revision:revision});setBusy(true);status.textContent='Memeriksa pasangan core, sumber PON dan dampak sambungan…';gdapRun.withSuccessHandler(function(r){if(!r||!r.token||!r.ringkasan){fail({message:'Respons pratinjau tidak lengkap.'});return;}token=r.token;var s=r.ringkasan;gisSimpleEl('h6','Pratinjau · '+s.node+' · '+s.status,preview);if(p.action==='buat')drawPair(preview,Object.assign({},p,{status:'Terbuka'}),true);gisSimpleEl('p',s.sisi.map(function(x){return x.kabel+' C'+x.core;}).join(' ↔ '),preview,'small');gisSimpleEl('p',s.status==='Terbuka'?'Pasangan tetap terbuka. Tidak ada sinyal yang diteruskan melalui pasangan ini.':s.status==='Diarsipkan'?'Rencana diarsipkan; riwayat tetap tersimpan.':'Sambungan dicatat terhubung. Sumber dan estimasi optik dihitung melalui jalur yang tersambung.',preview,'small');gisSimpleEl('p',s.hilir.length+' perangkat ditelusuri · '+s.pengukuranDilepas+' hasil ukur terdampak diarsipkan.',preview,'small');if(s.sumberDilepas)gisSimpleEl('div','SUMBER DILEPAS: '+s.sumberDilepas.node+' / '+s.sumberDilepas.modul+' / PON '+s.sumberDilepas.pon+'. Patching lama harus dilepas sebelum jalur pengganti dihubungkan.',preview,'alert alert-warning small');if(s.warnings.length)gisSimpleEl('div',s.warnings.slice(0,5).join('\n'),preview,'alert alert-warning small');if(p.action==='sambung'||p.action==='buka')checkWrap.classList.remove('d-none');setBusy(false);status.textContent='Pratinjau siap. Periksa sebelum menyimpan.';}).withFailureHandler(fail).pratinjauManuverGIS(pending);}
+ function fail(e){token=null;setBusy(false);status.textContent=e&&e.message||String(e);}
+ function submit(){if(busy||!pending||!token)return;var req=Object.assign({},pending,{previewToken:token,konfirmasi:true,lapanganDiverifikasi:ready.checked});if(['sambung','buka'].includes(req.action)&&!ready.checked)return;setBusy(true);status.textContent='Menyimpan perubahan dan riwayat…';gdapRun.withSuccessHandler(function(r){token=null;gisDataRequests.runner().withSuccessHandler(function(data){dataMasterGIS=data;revision=data.revision;setBusy(false);terapkanFilterGIS();render();status.textContent='Tersimpan · '+r.idOperasi;}).withFailureHandler(function(e){token=null;setBusy(false);save.disabled=true;add.disabled=true;status.textContent='Perubahan tersimpan, tetapi data terbaru belum termuat. Tutup dialog dan muat ulang peta. '+e.message;}).getInfrastrukturGIS({fresh:true});}).withFailureHandler(fail).simpanManuverGIS(req);}
+ render();modal.addEventListener('hide.bs.modal',function(e){if(busy)e.preventDefault();});modal.addEventListener('hidden.bs.modal',function(){modal.remove();});gisHubModal(modal,{backdrop:'static',keyboard:false}).show();
+}
+var gisMvInitBefore=inisialisasiPetaGIS;
+inisialisasiPetaGIS=function(){gisMvInitBefore.apply(this,arguments);if(!document.getElementById('gisMvButton')){var anchor=document.getElementById('gisReplacementButton');if(anchor){var btn=gisSimpleButton(anchor.parentNode,'Titik manuver',function(){bukaTitikManuverGIS();},'btn btn-sm btn-outline-primary');btn.id='gisMvButton';anchor.insertAdjacentElement('beforebegin',btn);}}};
+
+// Client defers maneuver-fed source validation to the authoritative server preview.
+
+
+function gisMvCanvasWires(svg,node,model,coord,ns,open){
+ var entries=gisMvUiList(node).filter(function(e){return e.status!=='Diarsipkan';});
+ function endpoint(k,c){var found=null;model.inputs.concat(model.outputs).some(function(group){return group.ports.some(function(port){if(port.cable===k&&Number(port.core)===Number(c)){found=port;return true;}return false;});});return found;}
+ entries.forEach(function(e,index){var a=endpoint(e.kabelA,e.coreA),b=endpoint(e.kabelB,e.coreB);a=a&&coord(a);b=b&&coord(b);if(!a||!b)return;var bend=Math.abs(a.x-b.x)<10?Math.max(a.x,b.x)+140+index*14:(a.x+b.x)/2,d='M '+a.x+' '+a.y+' C '+bend+' '+a.y+', '+bend+' '+b.y+', '+b.x+' '+b.y,line=document.createElementNS(ns,'path');line.setAttribute('d',d);line.setAttribute('fill','none');line.setAttribute('stroke',e.status==='Terbuka'?'#d68a00':'#13845c');line.setAttribute('stroke-width','3');if(e.status==='Terbuka')line.setAttribute('stroke-dasharray','8 6');var title=document.createElementNS(ns,'title');title.textContent='Manuver '+e.id+' · '+e.status;line.appendChild(title);svg.appendChild(line);var hit=document.createElementNS(ns,'path');hit.setAttribute('d',d);hit.setAttribute('fill','none');hit.setAttribute('stroke','transparent');hit.setAttribute('stroke-width','14');hit.style.pointerEvents='stroke';hit.classList.add('ve-wire');hit.setAttribute('role','button');hit.setAttribute('tabindex','0');hit.setAttribute('aria-label','Kelola manuver '+e.id+' · '+e.status);hit.onclick=open;hit.onkeydown=function(event){if(event.key==='Enter')open();};svg.appendChild(hit);});
+}
+
+</script>
+
+<script>
+/* Central GIS workspace: the saved network remains the only connection store. */
+var gisHubState=null,gisHubEarthAction=null,gisHubPositionAction=null;
+var gisHubManaged=['gisVeModal','gisPonTransferModal','gisMvModal','gisReplacementModal','gisReplaceModal','tambahNodeModal','editNodeModal','tarikKabelModal','editKabelModal','gisHubScreen'];
+function gisHubCanDiscard(dirty,busy){return !busy&&!dirty;}
+function gisHubFormSignature(el){return JSON.stringify(Array.from(el.querySelectorAll('input,select,textarea')).map(function(f){return [f.id||f.name||f.className,f.type==='checkbox'||f.type==='radio'?f.checked:f.value,f.files?Array.from(f.files).map(function(x){return [x.name,x.size,x.lastModified];}):null];}));}
+function gisHubModal(el,options){
+ if(typeof el==='string')el=document.querySelector(el);
+ if(!gisHubState||!el||gisHubManaged.indexOf(el.id)<0)return bootstrap.Modal.getOrCreateInstance(el,options);
+ var h=gisHubState,record=h.records.get(el);if(record)return record.api;
+ var old=bootstrap.Modal.getInstance(el);if(old){if(el.classList.contains('show'))throw Error('Tutup dialog lama sebelum membuka pusat jaringan.');old.dispose();}
+ var place=document.createComment('gis-workspace-position');if(el.parentNode)el.before(place);
+ record={element:el,place:place,baseline:'',visible:false,api:null};h.records.set(el,record);
+ record.api={show:function(){if(record.visible)return;var before=new Event('show.bs.modal',{bubbles:true,cancelable:true});if(!el.dispatchEvent(before))return;h.stage.appendChild(el);el.classList.add('gis-hub-pane');el.classList.remove('fade');el.style.display='block';el.removeAttribute('aria-hidden');el.setAttribute('role','region');el.classList.add('show');record.visible=true;h.current=record;record.baseline=gisHubFormSignature(el);el.dispatchEvent(new Event('shown.bs.modal',{bubbles:true}));gisHubMarkView(el.id);},hide:function(){if(!record.visible)return;var before=new Event('hide.bs.modal',{bubbles:true,cancelable:true});if(!el.dispatchEvent(before))return;record.visible=false;el.classList.remove('show');el.style.display='none';el.setAttribute('aria-hidden','true');if(h.current===record)h.current=null;el.dispatchEvent(new Event('hidden.bs.modal',{bubbles:true}));
+ // Dynamic panes remove themselves in hidden handlers. Do not retain their draft,
+ // DOM tree or insertion placeholder until the entire workspace is closed.
+ if(!record.visible&&!el.isConnected&&h.records.get(el)===record){h.records.delete(el);place.remove();}
+ setTimeout(function(){if(gisHubState!==h||h.current)return;if(h.next){var next=h.next;h.next=null;next();}else if(!h.closing&&!h.loading)gisHubOpenView('diagram');},0);},dispose:function(){record.api.hide();if(record.visible)return;h.records.delete(el);if(!el.isConnected)place.remove();}};
+ return record.api;
+}
+function gisHubMarkView(id){var h=gisHubState;if(!h)return;h.notice.textContent='Pengaturan di ruang kerja ini menggunakan data jaringan tersimpan yang sama. Periksa pratinjau sebelum menyimpan perubahan sambungan.';h.nav.querySelectorAll('button').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.view===h.view));});}
+function gisHubBusy(){if(typeof gisGeserBusy!=='undefined'&&gisGeserBusy)return true;var h=gisHubState,r=h&&h.current;if(!r)return false;if(r.element.gisWorkspace)return r.element.gisWorkspace.busy();if(typeof gisReplacementSession!=='undefined'&&gisReplacementSession&&gisReplacementSession.modal===r.element)return gisReplacementSession.busy;var btn=r.element.querySelector('#btnSimpanNode,#btnSimpanEditNode,#btnSimpanEditKabel');if(btn&&btn.disabled)return true;var controls=Array.from(r.element.querySelectorAll('button,input,select,textarea'));return controls.length>0&&controls.every(function(x){return x.disabled;});}
+function gisHubDirty(){var h=gisHubState,r=h&&h.current;if(!r)return false;if(r.element.gisWorkspace)return r.element.gisWorkspace.dirty();return r.baseline!==gisHubFormSignature(r.element);}
+function gisHubNavigate(view,id,extra){var h=gisHubState;if(!h)return;if(typeof modeGambarKabel!=='undefined'&&modeGambarKabel&&view!=='map'){h.notice.textContent='Selesaikan atau batalkan gambar rute sebelum berpindah.';return;}if(gisHubBusy()){h.notice.textContent='Tunggu operasi jaringan selesai sebelum berpindah.';return;}function go(){if(gisHubState!==h)return;var run=function(){if(id)h.node=id;h.picker.value=h.node;gisHubOpenView(view,extra);};if(h.current){h.next=run;h.current.api.hide();}else run();}if(gisHubDirty()){Swal.fire({target:h.root,title:'Ada draf belum disimpan',text:'Simpan draf dari formulir yang sedang terbuka, atau buang draf untuk berpindah. Data tersimpan tidak berubah.',icon:'warning',showCancelButton:true,confirmButtonText:'Buang draf & lanjut',cancelButtonText:'Kembali ke draf',focusCancel:true}).then(function(x){if(x.isConfirmed)go();});}else go();}
+function gisHubRows(id){return (dataMasterGIS.matriks||[]).filter(function(m){return m.ID_Node===id;});}
+function gisHubScreen(title,build){var modal=gisSimpleEl('div');modal.id='gisHubScreen';modal.className='modal';var dialog=gisSimpleEl('div',undefined,modal,'modal-dialog'),content=gisSimpleEl('div',undefined,dialog,'modal-content'),header=gisSimpleEl('div',undefined,content,'modal-header');gisSimpleEl('h5',title,header,'modal-title');var body=gisSimpleEl('div',undefined,content,'modal-body');document.body.appendChild(modal);build(body,modal);modal.addEventListener('hidden.bs.modal',function(){modal.remove();},{once:true});gisHubModal(modal).show();return modal;}
+function gisHubReadMatrix(body){
+ gisSimpleEl('p','Rincian baca saja. Pilih Edit di diagram untuk mengubah sambungan yang dituju.',body,'small text-muted');var wrap=gisSimpleEl('div',undefined,body,'table-responsive'),table=gisSimpleEl('table',undefined,wrap,'table table-sm small'),head=gisSimpleEl('tr',undefined,gisSimpleEl('thead',undefined,table));['Masuk','Sambungan / port','Keluar','Alokasi / kondisi','Optik','Tindakan'].forEach(function(s){gisSimpleEl('th',s,head);});var tb=gisSimpleEl('tbody',undefined,table),rows=gisHubRows(gisHubState.node);rows.forEach(function(r,i){var tr=gisSimpleEl('tr',undefined,tb);[r.Arah_In+' · '+r.Core_In,r.Tipe_Sambungan,r.Arah_Out+' · '+r.Core_Out,r.Status_Core+' / '+r.Kondisi_Core,(r.Redaman_dBm===undefined?'':r.Redaman_dBm)+' dBm · '+(r.Status_Sinkronisasi||'')].forEach(function(s){gisSimpleEl('td',s,tr,'text-break');});gisSimpleButton(gisSimpleEl('td',undefined,tr),'Edit di diagram',function(){gisHubNavigate('diagram',null,{row:i});});});if(!rows.length)gisSimpleEl('p','Belum ada pemetaan pada perangkat ini. Tambahkan sambungan di diagram.',body,'small');
+}
+function gisHubCableList(body){var id=gisHubState.node;gisSimpleButton(body,'+ Tarik kabel dari perangkat ini',function(){gisHubNavigate('cable-add');},'btn btn-sm btn-primary mb-3');var cables=(dataMasterGIS.kabel||[]).filter(function(k){return k.Dari_Node===id||k.Ke_Node===id;});cables.forEach(function(k){var card=gisSimpleEl('div',undefined,body,'border rounded p-3 mb-2');gisSimpleEl('strong',k.ID_Kabel,card,'text-break');gisSimpleEl('p',k.Dari_Node+' → '+k.Ke_Node+' · '+k.Kapasitas_Core+' core · '+k.Status_Jalur,card,'small mb-2');gisSimpleButton(card,'Edit kabel',function(){gisHubNavigate('cable-edit',null,{cable:k.ID_Kabel});},'btn btn-sm btn-outline-primary me-2');gisSimpleButton(card,'Gambar rute',function(){gisHubNavigate('map',null,{redraw:k.ID_Kabel});},'btn btn-sm btn-outline-primary me-2');gisSimpleButton(card,'Ganti segmen / perangkat',function(){gisHubNavigate('replacement',null,{cable:k.ID_Kabel});},'btn btn-sm btn-outline-primary me-2');if(aksesSaya.jaringan.hapus)gisSimpleButton(card,'Hapus kabel',function(){gisHubLegacy.hapusKabel(k.ID_Kabel);},'btn btn-sm btn-outline-danger');});if(!cables.length)gisSimpleEl('p','Belum ada kabel terhubung. Buat jalur kabel sebelum memetakan core.',body,'small');}
+function gisHubPickPon(){var id=gisHubState.node,groups={},options=[];gisHubRows(id).forEach(function(r){if(!/^OLT\s+RAK/i.test(r.Arah_In||'')){var key=JSON.stringify([r.Arah_In,r.Core_In]);if(!groups[key]){groups[key]=true;options.push({input:r.Arah_In,core:String(r.Core_In)});}}});if(!options.length){gisHubState.notice.textContent='Perangkat ini belum memiliki jalur masuk yang dapat dialihkan. Sumber OLT diatur langsung melalui PON → port OTB di diagram.';return;}gisHubScreen('Pindah sumber PON',function(body){gisSimpleEl('p','Pilih jalur masuk yang akan dialihkan. Jalur hulu ditelusuri dari sumber tersimpan; core keluaran hilir dipertahankan.',body,'small');var pick=gisSimpleField(body,'gisHubPonGroup','Jalur masuk',options.map(function(o,i){return {value:String(i),label:o.input+' · Core '+o.core};}),'0');gisSimpleButton(body,'Atur sumber PON tujuan',function(){var group=options[Number(pick.value)],trace;try{var prev=nodeAktifMatriks;try{nodeAktifMatriks=id;trace=gisPonUiTrace(group);}finally{nodeAktifMatriks=prev;}}catch(e){gisHubState.notice.textContent=e.message;return;}var h=gisHubState;h.next=function(){gisPonTransferModal(group,trace,id,dataMasterGIS.revision);};h.current.api.hide();},'btn btn-primary');});}
+function gisHubOpenView(view,extra){var h=gisHubState;if(!h)return;if(['device','cable-edit','customer','pon','manuver','replacement'].indexOf(view)>=0&&!gisInventoryAllowed('edit')){h.notice.textContent='Pengaturan ini memerlukan izin Edit jaringan.';return;}if(['device-add','cable-add'].indexOf(view)>=0&&!gisInventoryAllowed('add')){h.notice.textContent='Pengaturan ini memerlukan izin Tambah jaringan.';return;}if(h.loading){h.next=function(){gisHubOpenView(view,extra);};h.notice.textContent='Memuat data jaringan terbaru…';return;}h.view=view;var id=h.node,n=(dataMasterGIS.nodes||[]).find(function(n){return n.ID_Node===id;});if(!n&&view!=='device-add'){h.notice.textContent='Pilih perangkat yang masih tersedia.';return;}extra=extra||{};try{
+ if(view==='diagram'||view==='customer'){
+   var editorRequest=h.editorRequest=(h.editorRequest||0)+1;
+   function afterEditor(opened){if(opened===false||gisHubState!==h||h.editorRequest!==editorRequest||h.node!==id||h.view!==view)return;var m=document.getElementById('gisVeModal');if(m&&m.gisWorkspace){if(extra.row!==undefined)m.gisWorkspace.selectRow(extra.row);if(view==='customer')m.gisWorkspace.customer();}}
+   var opened=gisHubLegacy.bukaEditorCoreGIS(id);
+   if(opened&&typeof opened.then==='function')opened.then(afterEditor).catch(function(){if(gisHubState===h&&h.editorRequest===editorRequest)h.notice.textContent='Editor core belum dapat dibuka. Tutup dan buka kembali setelah memuat ulang halaman.';});else afterEditor(opened);
+   return;
+ }
+ if(view==='matrix'){gisHubOpenView('diagram');return;}
+ if(view==='device'){gisHubLegacy.bukaModalEditNode(id);return;}
+ if(view==='device-add'){gisHubLegacy.bukaModalTambahNode();return;}
+ if(view==='cables'){gisHubScreen('Kabel · '+id,gisHubCableList);return;}
+ if(view==='cable-edit'){gisHubLegacy.bukaModalEditKabel(extra.cable);return;}
+ if(view==='cable-add'){gisHubLegacy.bukaModalTarikKabel(id);return;}
+ if(view==='pon'){gisHubPickPon();return;}
+ if(view==='manuver'){gisHubLegacy.bukaTitikManuverGIS(id);return;}
+ if(view==='replacement'){gisHubLegacy.bukaPenggantianSegmenGIS(extra.cable?{kabelLama:extra.cable}:undefined);return;}
+ if(view==='delete'){gisHubScreen('Perangkat · '+id,function(body){gisSimpleEl('p','Penghapusan tetap memeriksa kabel, pemetaan, dan referensi yang tersimpan.',body,'small');gisSimpleButton(body,'Hapus perangkat ini',function(){gisHubLegacy.hapusNode(id);},'btn btn-outline-danger');});return;}
+ if(view==='earth'){gisHubOpenView('map',{earth:true});return;}if(view==='positions'){gisHubOpenView('map',{positions:true});return;}
+ if(view==='map'){gisHubScreen('Peta rute kabel',function(body,modal){var map=document.getElementById('mapGIS'),place=document.createComment('gis-map-position');map.before(place);body.appendChild(map);map.classList.add('gis-hub-map');modal.addEventListener('hidden.bs.modal',function(){if(typeof gisModeGeser!=='undefined'&&gisModeGeser&&h.positionsToggle)h.positionsToggle();if(place.parentNode){place.replaceWith(map);map.classList.remove('gis-hub-map');}requestAnimationFrame(function(){if(petaGIS)petaGIS.invalidateSize();});},{once:true});requestAnimationFrame(function(){petaGIS.invalidateSize();if(extra.redraw)gisHubLegacy.gambarUlangKabel(extra.redraw);if(extra.earth&&h.earthOpen)h.earthOpen();if(extra.positions&&h.positionsToggle)h.positionsToggle();if(extra.cut&&gisHubLegacy.prosesPotongKabel)gisHubLegacy.prosesPotongKabel.apply(window,extra.cut);});});return;}
+ }catch(e){h.notice.textContent=e.message;}
+}
+function bukaPusatJaringanGIS(id,view,extra){
+ if(!dataMasterGIS||!dataMasterGIS.revision){Swal.fire('Tunggu data jaringan','Muat data jaringan terlebih dahulu.','info');return;}
+ if(gisHubState){gisHubNavigate(view||'diagram',id,extra);return;}
+ if(document.querySelector('.modal.show')){Swal.fire('Tutup pengaturan yang sedang terbuka','Simpan atau tutup draf yang sedang terbuka sebelum beralih ke pusat jaringan.','info');return;}
+ var nodes=dataMasterGIS.nodes||[];if(!nodes.length)return;id=id&&nodes.some(function(n){return n.ID_Node===id;})?id:nodes[0].ID_Node;
+ if(!document.getElementById('gisHubStyle')){var style=gisSimpleEl('style');style.id='gisHubStyle';style.textContent='.gis-hub-shade{position:fixed;inset:0;background:#0006;z-index:1056}#gisNetworkWorkspace{position:fixed;inset:12px;z-index:1057;display:flex;flex-direction:column;background:var(--bs-body-bg,#fff);color:var(--bs-body-color,#23354d);border:1px solid #c9d4e9;border-radius:12px;box-shadow:0 12px 45px #0003;overflow:hidden}#gisNetworkWorkspace .gis-hub-head{padding:10px 14px;border-bottom:1px solid #d7dfeb;display:flex;gap:10px;align-items:center;flex-wrap:wrap}#gisNetworkWorkspace .gis-hub-title{font-size:16px;font-weight:600;margin:0}#gisHubNodePicker{flex:1;min-width:150px;max-width:420px}#gisNetworkWorkspace .gis-hub-nav{display:flex;flex-wrap:wrap;gap:5px;padding:8px 12px}#gisNetworkWorkspace .gis-hub-nav button{font-size:12px}#gisNetworkWorkspace .gis-hub-nav button[aria-pressed=true]{background:#5755df;color:white}#gisHubNotice{font-size:12px;padding:4px 12px;min-height:26px}#gisHubStage{position:relative;flex:1;min-height:0;overflow:hidden}#gisHubStage>.gis-hub-pane{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;padding:0!important;overflow:hidden!important;background:var(--bs-body-bg,#fff)}#gisHubStage>.gis-hub-pane>.modal-dialog{width:100%!important;max-width:none!important;height:100%!important;max-height:none!important;margin:0!important;transform:none!important}#gisHubStage>.gis-hub-pane>.modal-dialog>.modal-content{height:100%!important;max-height:none!important;border:0!important;border-radius:0!important;overflow:hidden}#gisHubStage .modal-header{padding:8px 12px}#gisHubStage .modal-title{font-size:15px}#gisHubStage .modal-body{min-height:0;overflow:auto}#gisHubStage #gisVeModal .ve-canvas{height:clamp(280px,53vh,850px)}#gisHubStage #gisVeModal.ve-full .ve-canvas{height:auto}#gisHubStage #gisVeModal .modal-header .btn-close{display:none}#gisHubStage #gisVeModal .modal-footer{display:flex;max-height:25vh;overflow:auto;padding:8px}#gisHubStage .gis-hub-map{height:100%!important;min-height:300px!important;width:100%}#gisHubStage #gisHubScreen .modal-body:has(.gis-hub-map){padding:0;overflow:hidden;flex:1}#gisNetworkWorkspace .gis-hub-stage-placeholder{padding:24px;font-size:13px}@media(max-width:700px){#gisNetworkWorkspace{inset:0;border-radius:0}#gisNetworkWorkspace .gis-hub-head{padding:7px}#gisNetworkWorkspace .gis-hub-nav{padding:5px;gap:4px;max-height:112px;overflow:auto}#gisNetworkWorkspace .gis-hub-nav button{padding:6px;min-height:34px}#gisHubNotice{max-height:45px;overflow:auto}#gisHubStage #gisVeModal .modal-header{display:none}#gisHubStage #gisVeModal .ve-tools{margin-bottom:5px!important}}';document.head.appendChild(style);}
+ var shade=gisSimpleEl('div',undefined,document.body,'gis-hub-shade'),root=gisSimpleEl('section',undefined,document.body);root.id='gisNetworkWorkspace';root.setAttribute('role','dialog');root.setAttribute('aria-modal','true');root.setAttribute('aria-labelledby','gisHubTitle');var head=gisSimpleEl('div',undefined,root,'gis-hub-head');gisSimpleEl('h2','Kelola perangkat & sambungan',head,'gis-hub-title').id='gisHubTitle';var picker=gisSimpleEl('select',undefined,head,'form-select form-select-sm');picker.id='gisHubNodePicker';picker.setAttribute('aria-label','Perangkat yang dikelola');nodes.forEach(function(n){gisSimpleEl('option',n.ID_Node+' · '+(n.Nama_Lokasi||n.Jenis_Node),picker).value=n.ID_Node;});picker.value=id;var close=gisSimpleButton(head,'Tutup',gisHubClose,'btn btn-sm btn-outline-secondary');var nav=gisSimpleEl('nav',undefined,root,'gis-hub-nav');nav.setAttribute('aria-label','Pengelolaan jaringan');var notice=gisSimpleEl('div','',root);notice.id='gisHubNotice';notice.setAttribute('role','status');var stage=gisSimpleEl('div',undefined,root);stage.id='gisHubStage';gisSimpleEl('div','Pilih pengaturan jaringan di atas.',stage,'gis-hub-stage-placeholder');gisHubState={root:root,shade:shade,picker:picker,nav:nav,notice:notice,stage:stage,node:id,current:null,records:new Map(),next:null,loading:false,closing:false,focus:document.activeElement,earthOpen:gisHubEarthAction,positionsToggle:gisHubPositionAction,bodyOverflow:document.body.style.overflow};document.body.style.overflow='hidden';
+ var advanced=gisSimpleEl('details',undefined,nav,'gis-hub-advanced');gisSimpleEl('summary','Pengaturan lanjutan',advanced,'btn btn-sm btn-outline-secondary');var advancedItems=gisSimpleEl('div',undefined,advanced,'d-flex gap-1 flex-wrap mt-2');
+ [['diagram','Diagram','gisVeModal'],['device','Data aset','editNodeModal'],['cables','Kabel','gisHubScreen'],['customer','Pelanggan','gisVeModal'],['pon','Pindah PON','gisPonTransferModal'],['manuver','Manuver','gisMvModal'],['replacement','Ganti segmen','gisReplacementModal'],['map','Peta rute','gisHubScreen'],['earth','Google Earth','gisHubScreen'],['positions','Posisi titik','gisHubScreen']].forEach(function(item){var parent=['diagram','device','cables'].indexOf(item[0])>=0?nav:advancedItems;var b=gisSimpleButton(parent,item[1],function(){gisHubNavigate(item[0]);});b.dataset.modal=item[2];b.dataset.view=item[0];if(parent===nav)nav.insertBefore(b,advanced);});if(gisInventoryAllowed('add'))gisSimpleButton(advancedItems,'+ Perangkat',function(){gisHubNavigate('device-add');});if(aksesSaya.jaringan.hapus)gisSimpleButton(advancedItems,'Hapus perangkat',function(){gisHubNavigate('delete');},'btn btn-sm btn-outline-danger');picker.onchange=function(){var next=picker.value;picker.value=gisHubState.node;gisHubNavigate('diagram',next);};gisHubOpenView(view||'diagram',extra);picker.focus();
+}
+function gisHubClose(){var h=gisHubState;if(!h)return;if(typeof modeGambarKabel!=='undefined'&&modeGambarKabel){h.notice.textContent='Selesaikan atau batalkan gambar rute sebelum menutup ruang kerja.';return;}if(gisHubBusy()){h.notice.textContent='Tunggu penyimpanan selesai.';return;}function close(){h.closing=true;h.next=null;function finish(){if(typeof gisFrontendModules!=='undefined')gisFrontendModules.cancelEditor(h);h.records.forEach(function(r){if(r.place.parentNode){if(r.element.isConnected){r.place.replaceWith(r.element);r.element.classList.remove('gis-hub-pane');}else r.place.remove();}});h.records.clear();h.root.remove();h.shade.remove();document.body.style.overflow=h.bodyOverflow;gisHubState=null;if(h.focus&&h.focus.isConnected)h.focus.focus();}if(h.current){h.next=finish;h.current.api.hide();}else finish();}if(gisHubDirty())Swal.fire({target:h.root,title:'Tutup draf yang belum disimpan?',text:'Perubahan draf dibuang; data tersimpan tetap tersedia.',showCancelButton:true,confirmButtonText:'Buang draf & tutup',cancelButtonText:'Kembali',focusCancel:true}).then(function(x){if(x.isConfirmed)close();});else close();}
+var gisHubLegacy={};
+function gisHubInstall(){
+ ['bukaEditorCoreGIS','bukaDiagramGIS','bukaModalMatriksCore','bukaModalTambahNode','bukaModalEditNode','bukaModalTarikKabel','bukaModalEditKabel','bukaTitikManuverGIS','bukaPenggantianSegmenGIS','hapusNode','hapusKabel','gambarUlangKabel','prosesPotongKabel'].forEach(function(name){gisHubLegacy[name]=window[name];});
+ bukaEditorCoreGIS=function(id){bukaPusatJaringanGIS(id,'diagram');};bukaDiagramGIS=function(id,dc){if(!id&&dc){var n=(dataMasterGIS.nodes||[]).find(function(n){return /DATA CENTER|POP|OLT/i.test(n.Jenis_Node||'');});id=n&&n.ID_Node;}bukaPusatJaringanGIS(id,'diagram');};bukaModalMatriksCore=function(id){bukaPusatJaringanGIS(id,'diagram');};
+ bukaModalTambahNode=function(){bukaPusatJaringanGIS(null,'device-add');};bukaModalEditNode=function(id){bukaPusatJaringanGIS(id,'device');};bukaModalTarikKabel=function(id){bukaPusatJaringanGIS(id,'cable-add');};bukaModalEditKabel=function(id){var k=(dataMasterGIS.kabel||[]).find(function(k){return k.ID_Kabel===id;});bukaPusatJaringanGIS(k&&k.Dari_Node,'cable-edit',{cable:id});};bukaTitikManuverGIS=function(id){bukaPusatJaringanGIS(id,'manuver');};bukaPenggantianSegmenGIS=function(context){bukaPusatJaringanGIS(null,'replacement',{cable:context&&(context.kabelLama||context.kabelA)});};
+ hapusNode=function(id){bukaPusatJaringanGIS(id,'delete');};hapusKabel=function(id){var k=(dataMasterGIS.kabel||[]).find(function(k){return k.ID_Kabel===id;});bukaPusatJaringanGIS(k&&k.Dari_Node,'cables');};gambarUlangKabel=function(id){var k=(dataMasterGIS.kabel||[]).find(function(k){return k.ID_Kabel===id;});bukaPusatJaringanGIS(k&&k.Dari_Node,'map',{redraw:id});};
+ if(typeof gisHubLegacy.prosesPotongKabel==='function')prosesPotongKabel=function(id,lat,lon){bukaPusatJaringanGIS(null,'map',{cut:[id,lat,lon]});};
+ var oldStart=mulaiGambarKabel;mulaiGambarKabel=function(){oldStart.apply(this,arguments);if(gisHubState&&modeGambarKabel)gisHubNavigate('map');};
+ var oldInit=inisialisasiPetaGIS;inisialisasiPetaGIS=function(){oldInit.apply(this,arguments);var anchor=document.getElementById('gisReplacementButton');if(anchor&&!document.getElementById('gisHubButton')){var b=gisSimpleButton(anchor.parentNode,'Manajemen Jaringan',function(){navigasiAman('networkManagementView',document.getElementById('menuNetworkManagement'));},'btn btn-sm btn-primary');b.id='gisHubButton';anchor.before(b);}if(anchor)anchor.hidden=true;var earth=document.getElementById('geImportButton');if(earth&&!earth.dataset.hubRouted){gisHubEarthAction=earth.onclick;earth.dataset.hubRouted='1';earth.onclick=function(){bukaPusatJaringanGIS(null,'earth');};}var move=document.getElementById('gisMoveToggle');if(move&&!move.dataset.hubRouted){gisHubPositionAction=move.onclick;move.dataset.hubRouted='1';move.onclick=function(){bukaPusatJaringanGIS(null,'positions');};}['gisMvButton'].forEach(function(id){var el=document.getElementById(id);if(el)el.hidden=true;});};
+ window.addEventListener('gis:load-start',function(){if(gisHubState){gisHubState.loading=true;gisHubState.notice.textContent='Memuat ulang data jaringan setelah perubahan…';}});
+ window.addEventListener('gis:load-end',function(e){var h=gisHubState;if(!h)return;h.loading=false;if(e.detail&&e.detail.error){h.notice.textContent='Data terbaru belum termuat. Tutup ruang kerja dan muat ulang peta sebelum melanjutkan.';return;}var exists=(dataMasterGIS.nodes||[]).some(function(n){return n.ID_Node===h.node;});h.picker.replaceChildren();(dataMasterGIS.nodes||[]).forEach(function(n){gisSimpleEl('option',n.ID_Node+' · '+(n.Nama_Lokasi||n.Jenis_Node),h.picker).value=n.ID_Node;});if(!exists&&dataMasterGIS.nodes.length)h.node=dataMasterGIS.nodes[0].ID_Node;h.picker.value=h.node;if(!h.current){if(h.next){var next=h.next;h.next=null;next();}else gisHubOpenView('diagram');}else h.notice.textContent='Data jaringan terbaru sudah dimuat. Formulir terbuka dipertahankan; pratinjau server memeriksa revisi sebelum simpan.';});
+}
+document.addEventListener('click',function(e){if(!gisHubState)return;var b=e.target.closest('[data-bs-dismiss="modal"]');if(!b)return;var modal=b.closest('.gis-hub-pane');if(!modal)return;e.preventDefault();e.stopImmediatePropagation();gisHubNavigate('diagram');},true);
+gisHubInstall();
+
+</script>
+
+<script>
+var gisAssetCatalog={areas:[],revision:null,loaded:false,pending:null},gisAssetLastArea='';
+function gisAssetPrefix(kind){return {'DATA CENTER / POP':'POP',OLT:'OLT',OTB:'OTB',ODC:'ODC',ODP:'ODP','CLOSURE / SPLICING':'JC',ONT:'ONT',CPE:'CPE',ROUTER:'RTR',SWITCH:'SW',AP:'AP',HTB:'HTB',TIANG:'PL',SLACK:'SLK',HANDHOLE:'HH'}[kind]||'ASET';}
+function gisAssetSuggest(name){var words=String(name||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().match(/[A-Z0-9]+/g)||[];var joined=words.length>=3?words.map(function(w){return w[0];}).join(''):words.join('');return joined.replace(/^[^A-Z]+/,'').slice(0,3);}
+function gisAssetLoadAreas(force){if(gisAssetCatalog.pending)return gisAssetCatalog.pending;if(gisAssetCatalog.loaded&&!force)return Promise.resolve(gisAssetCatalog);gisAssetCatalog.pending=new Promise(function(resolve,reject){gdapRun.withSuccessHandler(function(r){if(!r||!Array.isArray(r.areas)){reject(Error('Respons daftar area tidak lengkap.'));return;}gisAssetCatalog.areas=r.areas;gisAssetCatalog.revision=r.revision;gisAssetCatalog.loaded=true;resolve(gisAssetCatalog);}).withFailureHandler(reject).getAreaGIS();}).finally(function(){gisAssetCatalog.pending=null;});return gisAssetCatalog.pending;}
+function gisAssetFillArea(select,current,edit){select.replaceChildren();gisSimpleEl('option',gisAssetCatalog.areas.length?'Pilih area aset':'Belum ada area. Klik + Tambah area.',select).value='';gisAssetCatalog.areas.filter(function(a){return a.status==='Aktif'||edit&&a.kode===current;}).forEach(function(a){gisSimpleEl('option',a.kode+' · '+a.nama+(a.status==='Nonaktif'?' (nonaktif)':''),select).value=a.kode;});select.value=current||'';}
+function gisAssetManageArea(select,target){if(target.dataset.assetManaging==='1')return;target.dataset.assetManaging='1';gisAssetLoadAreas(true).then(function(){if(!target.isConnected||!target.classList.contains('show')){target.dataset.assetManaging='0';return;}var box=gisSimpleEl('div'),choice=gisSimpleField(box,'gisAreaManageChoice','Tambah / kelola area',[{value:'',label:'+ Tambah area baru'}].concat(gisAssetCatalog.areas.map(function(a){return {value:a.kode,label:a.kode+' · '+a.nama+' · '+a.status};})),''),nameLabel=gisSimpleEl('label','Nama area',box,'form-label'),name=gisSimpleEl('input',undefined,box,'form-control mb-3');name.id='gisAreaManageName';nameLabel.htmlFor=name.id;name.maxLength=80;var codeLabel=gisSimpleEl('label','Kode area (3–6 huruf/angka)',box,'form-label'),code=gisSimpleEl('input',undefined,box,'form-control mb-3');code.id='gisAreaManageCode';codeLabel.htmlFor=code.id;code.maxLength=6;code.autocapitalize='characters';var status=gisSimpleField(box,'gisAreaManageStatus','Status',['Aktif','Nonaktif'],'Aktif'),hint=gisSimpleEl('p','Kode disarankan dari nama; periksa sebelum menyimpan. Kode area tidak diubah setelah dibuat.',box,'small text-muted'),typed=false;
+ function mode(){var a=gisAssetCatalog.areas.find(function(a){return a.kode===choice.value;});name.value=a?a.nama:'';code.value=a?a.kode:'';code.readOnly=!!a;status.value=a?a.status:'Aktif';status.parentElement.hidden=!a;typed=false;}choice.onchange=mode;name.oninput=function(){if(!choice.value&&!typed)code.value=gisAssetSuggest(name.value);};code.oninput=function(){typed=true;code.value=code.value.toUpperCase().replace(/[^A-Z0-9]/g,'');};mode();
+ Swal.fire({target:target,title:'Area jaringan',html:box,showCancelButton:true,confirmButtonText:'Simpan area',cancelButtonText:'Batal',showLoaderOnConfirm:true,allowOutsideClick:function(){return !Swal.isLoading();},preConfirm:function(){var editing=!!choice.value,permission=aksesSaya&&aksesSaya.jaringan;if(!permission||!permission[editing?'edit':'tambah']){Swal.showValidationMessage('Izin '+(editing?'Edit':'Tambah')+' jaringan diperlukan.');return false;}var p={kode:code.value.trim(),nama:name.value.trim(),status:status.value,revision:gisAssetCatalog.revision};if(!/^[A-Z][A-Z0-9]{2,5}$/.test(p.kode)||p.nama.length<2){Swal.showValidationMessage('Isi nama dan kode area yang valid.');return false;}target.dataset.assetAreaBusy='1';return new Promise(function(resolve){var run=gdapRun.withSuccessHandler(function(r){target.dataset.assetAreaBusy='0';resolve(r);}).withFailureHandler(function(e){target.dataset.assetAreaBusy='0';Swal.showValidationMessage(e.message);resolve(false);});if(editing)run.updateAreaGIS(p);else run.tambahAreaGIS(p);});}}).then(function(x){target.dataset.assetManaging='0';if(!x.isConfirmed||!x.value)return;gisAssetCatalog.areas=x.value.areas;gisAssetCatalog.revision=x.value.revision;gisAssetCatalog.loaded=true;var active=gisAssetCatalog.areas.find(function(a){return a.kode===x.value.selected&&a.status==='Aktif';}),previous=select.value;var editingAsset=select.id==='gisAssetArea-edit';gisAssetFillArea(select,active?active.kode:editingAsset?previous:'',editingAsset);select.dispatchEvent(new Event('change',{bubbles:true}));});
+ }).catch(function(e){target.dataset.assetManaging='0';Swal.fire({target:target,title:'Daftar area belum tersedia',text:e.message,icon:'error'});});}
+function gisAssetMount(modal){var cable=modal.id==='tarikKabelModal',edit=modal.id==='editNodeModal',key=cable?'cable':edit?'edit':'add',idInput=document.getElementById(cable?'kabelId':edit?'editNodeId':'nodeId');if(!idInput)return;var node=edit?(dataMasterGIS.nodes||[]).find(function(n){return n.ID_Node===idInput.value;}):null,section=modal.querySelector('.gis-asset-code-tools');if(!section){section=gisSimpleEl('section',undefined,undefined,'gis-asset-code-tools mb-3');var label=gisSimpleEl('label','Area aset'+(edit?'':' *'),section,'form-label small fw-bold');label.htmlFor='gisAssetArea-'+key;var row=gisSimpleEl('div',undefined,section,'d-flex gap-2 flex-wrap'),select=gisSimpleEl('select',undefined,row,'form-select');select.id=label.htmlFor;select.style.flex='1 1 160px';var add=gisSimpleButton(row,'+ Tambah area',function(){gisAssetManageArea(select,modal);},'btn btn-outline-primary btn-sm');add.hidden=!gisInventoryAllowed('add')&&!gisInventoryAllowed('edit');var help=gisSimpleEl('div','',section,'small text-muted mt-1');help.id='gisAssetAreaHelp-'+key;idInput.parentElement.before(section);if(cable){var nameLabel=gisSimpleEl('label','Nama jalur (opsional)',section,'form-label small fw-bold mt-2');nameLabel.htmlFor='gisAssetCableName';var name=gisSimpleEl('input',undefined,section,'form-control');name.id=nameLabel.htmlFor;name.maxLength=160;name.placeholder='Contoh: Distribusi ODP 4 → ODP 5';}select.addEventListener('change',function(){gisAssetLastArea=select.value;gisAssetPreview(modal);});}
+ var pick=section.querySelector('select'),from=cable?(dataMasterGIS.nodes||[]).find(function(n){return n.ID_Node===document.getElementById('kabelDari').value;}):null,current=node&&node.Kode_Area||from&&from.Kode_Area||(!edit?gisAssetLastArea:'');pick.disabled=true;idInput.readOnly=true;if(!edit){var labelOld=idInput.parentElement.querySelector('label');if(labelOld)labelOld.textContent='Kode aset · otomatis';idInput.value='Dibuat otomatis saat disimpan';}var before=typeof gisHubFormSignature==='function'?gisHubFormSignature(modal):null,epoch=String(Date.now())+'-'+Math.random();modal.dataset.assetEpoch=epoch;
+ gisAssetLoadAreas(true).then(function(){if(!modal.isConnected||modal.dataset.assetEpoch!==epoch)return;var unchanged=before===gisHubFormSignature(modal);gisAssetFillArea(pick,current,edit);pick.disabled=false;gisAssetPreview(modal);if(unchanged&&typeof gisHubState!=='undefined'&&gisHubState){var record=gisHubState.records.get(modal);if(record)record.baseline=gisHubFormSignature(modal);}}).catch(function(e){document.getElementById('gisAssetAreaHelp-'+key).textContent='Daftar area gagal dimuat: '+e.message;});
+ var kind=document.getElementById(edit?'editNodeJenis':'nodeJenis');if(!cable&&kind&&!kind.dataset.assetCodeListener){kind.addEventListener('change',function(){gisAssetPreview(modal);});kind.dataset.assetCodeListener='1';}gisAssetPreview(modal);
+}
+function gisAssetPreview(modal){var cable=modal.id==='tarikKabelModal',edit=modal.id==='editNodeModal',key=cable?'cable':edit?'edit':'add',area=document.getElementById('gisAssetArea-'+key),input=document.getElementById(cable?'kabelId':edit?'editNodeId':'nodeId'),help=document.getElementById('gisAssetAreaHelp-'+key);if(!area||!input)return;if(!edit)input.value=(cable?'FO':gisAssetPrefix(document.getElementById('nodeJenis').value))+'-'+(area.value||'AREA')+'-(otomatis)';help.textContent=edit?'Kode aset lama tetap. Mengubah area tidak mengganti ID sambungan.':'Nomor final diberikan server saat disimpan. Kapasitas dan sumber PON dicatat terpisah.';}
+function gisAssetSelectedArea(key){var el=document.getElementById('gisAssetArea-'+key);if(!el||el.disabled||!el.value)throw Error('Pilih area aktif, atau tambahkan area terlebih dahulu.');return el.value;}
+var gisAssetCollectBefore=gisCollectDevice;
+gisCollectDevice=function(edit){var data=gisAssetCollectBefore(edit);if(!edit){data.autoKode=true;data.kodeArea=gisAssetSelectedArea('add');data.id='';}else{var area=document.getElementById('gisAssetArea-edit');if(area&&area.value)data.kodeArea=area.value;}return data;};
+var gisAssetStartBefore=mulaiGambarKabel;
+mulaiGambarKabel=function(){var area;try{area=gisAssetSelectedArea('cable');}catch(e){Swal.fire({target:document.getElementById('tarikKabelModal'),title:'Pilih area kabel',text:e.message,icon:'warning'});return;}gisAssetStartBefore.apply(this,arguments);if(modeGambarKabel&&dataKabelSementara){dataKabelSementara.autoKode=true;dataKabelSementara.kodeArea=area;dataKabelSementara.namaKabel=document.getElementById('gisAssetCableName').value.trim();}};
+document.addEventListener('show.bs.modal',function(e){if(['tambahNodeModal','editNodeModal','tarikKabelModal'].indexOf(e.target.id)>=0)gisAssetMount(e.target);});
+
+if(typeof gisHubBusy==='function'){var gisAssetHubBusyBefore=gisHubBusy;gisHubBusy=function(){return !!document.querySelector('[data-asset-area-busy="1"]')||gisAssetHubBusyBefore();};}
+
+
+</script>

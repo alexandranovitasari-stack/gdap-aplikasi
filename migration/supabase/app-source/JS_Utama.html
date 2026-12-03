@@ -1,0 +1,427 @@
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+// 1. VARIABEL GLOBAL (Diakses oleh semua kamar)
+var petaAdmin, petaTeknisi; var globalAdminData = []; var globalUsersData = []; var globalTechData = [];
+var modalTech, adminModal, editModal, editUserModal, editProyekModalObj, fotoAdminModal, waTemplateModal, sosModalObj, kalkulatorModalObj, riwayatModalObj;
+setInterval(function(){if(sesiAksesSiap)perbaruiSesiAkses();},60000);
+var userLogin = { nama: "", role: "" }; var currentAdminTab = 'Aktif'; var idTiketDipilih = ""; var html5QrcodeScanner = null;
+var androidWebLoginChallenge = '';
+var androidEmbeddedMode = false;
+var androidStartWorkMode = false;
+var masterTimerInterval; var chartWOInstance = null; var chartSLAInstance = null;
+
+window.onload = function() {
+  if(document.getElementById('closeTicketModal')) modalTech = new bootstrap.Modal(document.getElementById('closeTicketModal'));
+  if(document.getElementById('adminDetailModal')) adminModal = new bootstrap.Modal(document.getElementById('adminDetailModal'));
+  if(document.getElementById('waTemplateModal')) waTemplateModal = new bootstrap.Modal(document.getElementById('waTemplateModal'));
+  if(document.getElementById('sosModal')) sosModalObj = new bootstrap.Modal(document.getElementById('sosModal'));
+  editModal=bootstrap.Modal.getOrCreateInstance(document.getElementById('editModal'));
+  editProyekModalObj=bootstrap.Modal.getOrCreateInstance(document.getElementById('editProyekModal'));
+  fotoAdminModal=bootstrap.Modal.getOrCreateInstance(document.getElementById('fotoAdminModal'));
+  kalkulatorModalObj=bootstrap.Modal.getOrCreateInstance(document.getElementById('kalkulatorModal'));
+  riwayatModalObj=bootstrap.Modal.getOrCreateInstance(document.getElementById('riwayatModal'));
+  try{var cache=JSON.parse(localStorage.getItem('gdap_settings')||'{}');['token_telegram','chatid_noc','chatid_teknisi'].forEach(k=>delete cache[k]);localStorage.setItem('gdap_settings',JSON.stringify(cache));}catch(e){localStorage.removeItem('gdap_settings');}
+  initDarkMode();
+
+  if (google.script.url && google.script.url.getLocation) {
+    google.script.url.getLocation(function(loc) {
+      androidEmbeddedMode = /(?:^|&)embedded=1(?:&|$)/.test(loc.hash || '') || sessionStorage.getItem('gdap_embedded') === '1';
+      if (androidEmbeddedMode) sessionStorage.setItem('gdap_embedded','1');
+      var loginMatch = /^gdap_android_login=([a-f0-9]{64})(?:&embedded=1)?(?:&start_work=1)?$/i.exec(loc.hash || '');
+      if (loginMatch) {
+        androidStartWorkMode = /(?:^|&)start_work=1(?:&|$)/.test(loc.hash || '');
+        sessionStorage.setItem('gdap_start_work',androidStartWorkMode?'1':'0');
+        var startButton=document.getElementById('btnLogin');if(startButton&&androidStartWorkMode)startButton.innerText='MASUK & MULAI KERJA';
+        androidWebLoginChallenge = loginMatch[1].toLowerCase();
+        google.script.history.replace({}, {}, '');
+        hentikanRadarTeknisi();
+        sessionStorage.setItem('gdap_android_login', androidWebLoginChallenge);
+        localStorage.setItem('gdap_android', '1');
+        if (androidEmbeddedMode) { localStorage.removeItem('gdap_nama'); localStorage.removeItem('gdap_role'); }
+        // A remembered display name is not proof of login for the Android API.
+        userLogin = {nama:'',role:''};
+        var app = document.getElementById('mainApp'); if (app) app.style.display = 'none';
+        var form = document.getElementById('loginScreen'); if (form) form.style.display = 'flex';
+        aturLayarLoginQr();
+        return;
+      }
+      androidWebLoginChallenge = sessionStorage.getItem('gdap_android_login') || '';
+      androidStartWorkMode = sessionStorage.getItem('gdap_start_work')==='1';
+      if(androidWebLoginChallenge&&androidStartWorkMode){var startButton=document.getElementById('btnLogin');if(startButton)startButton.innerText='MASUK & MULAI KERJA';}
+      var match = /^gdap_android=([a-f0-9]{64})(?:&embedded=1)?$/i.exec(loc.hash || '');
+      if (match) {
+        sessionStorage.removeItem('gdap_android_login'); androidWebLoginChallenge = '';
+        google.script.history.replace({}, {}, '');
+        gdapRun.withSuccessHandler(function(res) {
+          hentikanRadarTeknisi();
+          localStorage.setItem('gdap_android', '1');
+          localStorage.setItem('gdap_nama', res.nama); localStorage.setItem('gdap_role', res.role);
+          localStorage.setItem('gdap_web_token',res.token); userLogin = {nama: res.nama, role: res.role}; jalankanSesiSistem();
+        }).withFailureHandler(function() {
+          if(androidEmbeddedMode){if(window.GDAP_ANDROID_SHELL)GDAP_ANDROID_SHELL.failed();return;}
+          pulihkanSesiWeb();
+          Swal.fire({icon: 'info', title: 'Buka kembali dari APK', text: 'Tautan masuk sudah digunakan atau kedaluwarsa. Tekan Buka Work Order & Absensi di APK untuk mendapatkan tautan baru.'});
+        }).masukWebDariAndroid(match[1]);
+      } else pulihkanSesiWeb();
+    });
+  } else pulihkanSesiWeb();
+};
+
+function pulihkanSesiWeb() {
+  aturLayarLoginQr();
+  var savedNama = localStorage.getItem('gdap_nama');
+  var savedRole = localStorage.getItem('gdap_role');
+  if(!localStorage.getItem('gdap_web_token')){savedNama=null;savedRole=null;}
+  if (androidWebLoginChallenge) { savedNama = null; savedRole = null; }
+  
+  if (savedNama && savedRole) { 
+      // JIKA SUDAH LOGIN: Masukkan data memori dan jalankan sistem utama
+      userLogin.nama = savedNama; 
+      userLogin.role = savedRole; 
+      jalankanSesiSistem(); 
+  } else {
+      if(androidEmbeddedMode&&!androidWebLoginChallenge&&window.GDAP_ANDROID_SHELL){GDAP_ANDROID_SHELL.failed();return;}
+      // JIKA BELUM LOGIN: Paksa hanya layar login yang muncul, sembunyikan semua aplikasi
+      var mainApp = document.getElementById('mainApp'); 
+      var loginScreen = document.getElementById('loginScreen');
+      
+      if(mainApp) mainApp.style.display = "none"; 
+      if(loginScreen) loginScreen.style.display = "flex";
+      
+      // Matikan popup error dengan mendefinisikan variabel kosong untuk mencegah trigger di background
+      userLogin.nama = ""; 
+      userLogin.role = "";
+  }
+}
+
+// 2. MODUL LOGIN & SATPAM NAVIGASI (Router)
+function prosesLogin() {
+  hentikanQrLoginWeb(true);
+  if(androidEmbeddedMode && !androidWebLoginChallenge){window.location.href='gdapwo://logout';return;}
+  var u = document.getElementById('loginUser').value.trim().toLowerCase(); var p = document.getElementById('loginPass').value;
+  if (!u || !p) { Swal.fire({icon: 'warning', title: 'Perhatian', text: 'Username dan Password wajib diisi!'}); return; }
+  var btn = document.getElementById('btnLogin'); if(btn) { btn.innerText = "Mengecek Database..."; btn.disabled = true; }
+  var loginRunner = gdapRun.withSuccessHandler(function(res) {
+    if (androidWebLoginChallenge) {
+      document.getElementById('loginUser').value = ''; document.getElementById('loginPass').value = '';
+      if (/^[a-f0-9]{64}$/.test(res.code || '')) {
+        tampilkanKembaliKeAndroid(res.code,androidWebLoginChallenge);
+        sessionStorage.removeItem('gdap_android_login');androidWebLoginChallenge = '';
+      } else {
+        Swal.fire({icon:'error',title:'Login belum tersambung',text:'Tutup lalu buka login kembali dari APK.'});
+        if(btn){btn.disabled=false;btn.innerText='MASUK SISTEM';}
+      }
+      return;
+    }
+    if (androidWebLoginChallenge) localStorage.setItem('gdap_android', '1'); else localStorage.removeItem('gdap_android');
+    localStorage.setItem('gdap_web_token',res.token); userLogin.nama = res.nama; userLogin.role = res.role; localStorage.setItem('gdap_nama', res.nama); localStorage.setItem('gdap_role', res.role);
+    document.getElementById('loginUser').value = ""; document.getElementById('loginPass').value = "";
+    if(btn) { btn.innerText = "MASUK SISTEM"; btn.disabled = false; }
+    jalankanSesiSistem();
+  }).withFailureHandler(function(err) {
+    Swal.fire({icon: 'error', title: 'Login Gagal', text: err.message}); if(btn) { btn.innerText = androidStartWorkMode?'MASUK & MULAI KERJA':"MASUK SISTEM"; btn.disabled = false; }
+  });
+  if (androidWebLoginChallenge) loginRunner.loginWebAndroid(u, p, androidWebLoginChallenge);
+  else loginRunner.prosesLogin(u, p);
+}
+
+function tampilkanKembaliKeAndroid(code, challenge) {
+  if (!/^[a-f0-9]{64}$/.test(code) || !/^[a-f0-9]{64}$/.test(challenge)) return;
+  var old = document.getElementById('androidReturnCard'); if (old) old.remove();
+  var card = document.createElement('div'); card.id = 'androidReturnCard';
+  var app = document.getElementById('mainApp'); if(app) app.style.display='none';
+  var login = document.getElementById('loginScreen'); if(login) login.style.display='none';
+  card.style.cssText = 'position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:2000;background:white;color:#17243b;padding:14px;border:1px solid #dbe4f0;border-radius:12px;box-shadow:0 4px 24px #0002;max-width:92vw;width:340px;text-align:center';
+  if(androidEmbeddedMode) card.style.cssText='position:fixed;inset:0;z-index:2000;background:#f5f8fc;padding:28px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center';
+  var label = document.createElement('p'); label.textContent = androidEmbeddedMode ? 'Login berhasil. Menyiapkan GPS di APK…' : 'Login berhasil. Kembali ke APK untuk menyiapkan GPS sebelum membuka halaman kerja.'; card.appendChild(label);
+  var link = document.createElement('a'); link.textContent = 'Kembali ke APK'; link.className = 'btn btn-primary'; link.target = '_top';
+  link.href = 'gdapwo://login?code=' + code + '&state=' + challenge; card.appendChild(link);
+  document.body.appendChild(card);
+  if(androidEmbeddedMode){link.target='_self';window.location.href=link.href;}
+}
+
+function logout() {
+  Swal.fire({ title: 'Keluar dari sistem?', icon: 'question', showCancelButton: true, confirmButtonText: 'Ya, Keluar' }).then(async (result) => {
+    if (result.isConfirmed) {
+      var lokasiRef = radarGps.ref;
+      hentikanRadarTeknisi();
+      if (lokasiRef) {
+        try { await Promise.race([lokasiRef.remove().then(function() { return lokasiRef.onDisconnect().cancel(); }), new Promise(function(resolve) { setTimeout(resolve, 2000); })]); }
+        catch (error) { console.warn('Pembersihan lokasi saat logout:', error.message); }
+      }
+      window.GDAP_VOICE_ROOMS?.suspend();
+      window.GDAP_WALKIE_ROOMS?.suspend();
+      google.script.run.logoutSesiWeb(localStorage.getItem('gdap_web_token')||'');localStorage.removeItem('gdap_web_token');
+      userLogin = { nama: "", role: "" }; localStorage.removeItem('gdap_nama'); localStorage.removeItem('gdap_role'); localStorage.removeItem('gdap_android');
+      sessionStorage.removeItem('gdap_android_login'); androidWebLoginChallenge = '';
+      if(masterTimerInterval) clearInterval(masterTimerInterval);
+      if(androidEmbeddedMode){window.location.href='gdapwo://logout';return;}
+      location.reload();
+    }
+  });
+}
+
+function jalankanSesiSistem(sudahDicek) {
+  hentikanQrLoginWeb(true);
+  if(!sudahDicek){perbaruiSesiAkses(function(){jalankanSesiSistem(true);});return;}
+  if(typeof muatIdentitasPerusahaan==='function')muatIdentitasPerusahaan();
+  var loginScreen = document.getElementById('loginScreen'); if(loginScreen) loginScreen.style.display = "none";
+  var mainApp = document.getElementById('mainApp'); if(mainApp) mainApp.style.display = "block";
+  if(window.GDAP_ANDROID_SHELL)GDAP_ANDROID_SHELL.ready();
+  var elAdminNama = document.getElementById('namaAdminTop'); if (elAdminNama) elAdminNama.innerText = userLogin.nama;
+  var elAdminRole = document.getElementById('roleAdminTop'); if (elAdminRole) elAdminRole.innerText = userLogin.role;
+
+  if (userLogin.role!=='Sales Utama' && localStorage.getItem('gdap_android') !== '1' && String(userLogin.role).trim().toUpperCase() !== "ADMINISTRATOR") { if(typeof mulaiRadarTeknisi === 'function') mulaiRadarTeknisi(); }
+  terapkanMenuAkses();
+  if(window.GDAP_INBOX)GDAP_INBOX.sync();
+  var first=window.GDAP_ANDROID_SHELL?GDAP_ANDROID_SHELL.firstView(bolehMenu,aksesRute):(bolehMenu('technicianHomeView')?'technicianHomeView':bolehMenu('dashboardView')?'dashboardView':bolehMenu('techView')?'techView':Object.keys(aksesRute).find(bolehMenu));if(first)switchView(first);else Swal.fire('Belum ada akses','Hubungi Administrator untuk mengaktifkan akses fitur.','info');
+  if(userLogin.role!=='Sales Utama'&&typeof startUniversalTimer === 'function') startUniversalTimer(); // Fungsi ini sekarang dipanggil dari JS_Absensi
+  if (userLogin.role === "Administrator") {
+              var btnSettings = document.getElementById('menuSettings');
+              if(btnSettings) btnSettings.classList.remove('d-none');
+          }
+}
+
+function switchView(viewId) {
+ if(viewId!=='komandoView'){window.GDAP_VOICE_ROOMS?.suspend();window.GDAP_WALKIE_ROOMS?.suspend();}
+ if(viewId==='dashboardView'&&bolehMenu('technicianHomeView'))viewId='technicianHomeView';
+ if(!bolehMenu(viewId))return;
+ if(typeof gisFrontendModules!=='undefined'&&!gisFrontendModules.beforeView(viewId))return;
+ const target = document.getElementById(viewId); if (!target) return;
+ gisDataRequests.enterView(viewId);
+ document.querySelectorAll('.view-section').forEach(el => {el.classList.remove('active-view'); el.style.removeProperty('display');});
+ target.classList.add('active-view');
+ if(window.GDAP_MAP_LOCATION)GDAP_MAP_LOCATION.refresh();
+ const titles={technicianHomeView:'Beranda Teknisi',komandoView:'Pusat Komando',dashboardView:'Dashboard Operasional',techView:'Tugas & Peta Rute',adminView:'Manajemen Work Order',buatTiketView:'Buat Tiket WO',buatProyekView:'Buat WO Proyek',pelangganView:'Data PSB',absensiView:'Mesin Absensi',lemburView:'Validasi Lembur',radarView:'Radar Teknisi',odcView:'Peta Jaringan',networkManagementView:'Data Center & Inventaris',userView:'Manajemen Akun',settingsView:'Pengaturan Sistem',jadwalAbsensiView:'Jadwal & Aturan Absensi'};
+ document.getElementById('headerTitle').textContent=titles[viewId] || 'GDAP';
+ if(viewId==='deviceSettingsView')document.getElementById('headerTitle').textContent='Pengaturan perangkat';
+ document.querySelectorAll('.menu-item,.nav-item').forEach(el=>{const active=(el.getAttribute('onclick')||'').includes("'"+viewId+"'");el.classList.toggle('active',active);if(active)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current');});
+ toggleSidebar(false); document.querySelector('.content-area').scrollTop=0;
+ const loaders={technicianHomeView:'loadTechnicianHome',komandoView:'loadKomando',dashboardView:'loadDataDashboard',userView:'loadUsersData',pelangganView:'loadDataPelanggan',absensiView:'inisialisasiFormAbsensi',adminView:'loadAdminData',techView:'loadTechData',radarView:'inisialisasiRadarAdministrator',settingsView:'loadSettingsData',jadwalAbsensiView:'loadJadwalAbsensi',lemburView:'muatDataLembur',odcView:'inisialisasiPetaGIS',networkManagementView:'initManajemenJaringan',buatProyekView:'loadTeknisiBuatProyek',buatTiketView:'loadTeknisiBuatTiket'};
+ const fn=window[loaders[viewId]]; if(typeof fn==='function') fn();
+ if(viewId==='deviceSettingsView'&&typeof window.loadDeviceSettings==='function')window.loadDeviceSettings();
+ if(viewId==='odcView'&&typeof gisManagementFitRadar==='function')gisManagementFitRadar();
+ setTimeout(function(){['petaAdmin','petaTeknisi','petaGIS','petaRadarAdministrator'].forEach(function(key){if(window[key]&&window[key].invalidateSize)window[key].invalidateSize();});},250);
+}
+function toggleSidebar(force){const side=document.querySelector('.sidebar');const open=typeof force==='boolean'?force:!side.classList.contains('show');side.classList.toggle('show',open);document.body.classList.toggle('menu-open',open);document.getElementById('btnMenu').setAttribute('aria-expanded',String(open));}
+function toggleDarkMode(){document.body.classList.toggle('dark-mode');localStorage.setItem('gdap_darkmode',String(document.body.classList.contains('dark-mode')));updateThemeButton();}
+function updateThemeButton(){const b=document.getElementById('btnDarkMode');if(b)b.innerHTML='<i class="bx '+(document.body.classList.contains('dark-mode')?'bx-sun':'bx-moon')+'"></i>';}
+document.addEventListener('keydown',function(e){if(e.key==='Escape')toggleSidebar(false);if(e.key==='Enter'&&document.activeElement&&document.activeElement.id==='loginPass')prosesLogin();});
+// 3. FUNGSI ALAT / UTILITIES KECIL
+function initDarkMode(){const saved=localStorage.getItem('gdap_darkmode');document.body.classList.toggle('dark-mode',saved!=='false');updateThemeButton();}
+function switchAdminTab(tabName) { currentAdminTab = tabName; var tabAktif = document.getElementById('tabAktif'); var tabSelesai = document.getElementById('tabSelesai'); if(tabAktif && tabSelesai) { if (tabName === 'Aktif') { tabAktif.classList.replace('btn-light', 'btn-primary'); tabAktif.classList.add('active'); tabSelesai.classList.replace('btn-primary', 'btn-light'); tabSelesai.classList.remove('active'); } else { tabSelesai.classList.replace('btn-light', 'btn-primary'); tabSelesai.classList.add('active'); tabAktif.classList.replace('btn-primary', 'btn-light'); tabAktif.classList.remove('active'); } } var searchBox = document.getElementById('searchBox'); if(searchBox) searchBox.value = ''; gantiJenisTabel(); }
+function getIkonStatus(st) { if (st === 'Selesai') return '<span class=woi-check aria-hidden=true></span> Selesai'; if (st === 'Pending') return '<span class=woi-clock aria-hidden=true></span> Pending'; if (st === 'Batal') return '<span class=woi-close aria-hidden=true></span> Batal'; if (st === 'Darurat') return '<span class=woi-alert aria-hidden=true></span> Bursa Darurat'; return '<span class=woi-plus aria-hidden=true></span> Baru'; }
+function hitungJarak(lat1, lon1, lat2, lon2) { var R = 6371e3; var radLat1 = lat1 * Math.PI/180; var radLat2 = lat2 * Math.PI/180; var diffLat = (lat2-lat1) * Math.PI/180; var diffLon = (lon2-lon1) * Math.PI/180; var a = Math.sin(diffLat/2) * Math.sin(diffLat/2) + Math.cos(radLat1) * Math.cos(radLat2) * Math.sin(diffLon/2) * Math.sin(diffLon/2); return R * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a))); }
+function compressImageAsync(file) { return new Promise(function(resolve, reject) { if (!file) return resolve(""); var imgUrl = URL.createObjectURL(file); var img = new Image(); img.onload = function() { try { var canvas = document.createElement('canvas'); var MAX_WIDTH = 700; var scaleSize = MAX_WIDTH / img.width; if (scaleSize >= 1) { scaleSize = 1; } canvas.width = img.width * scaleSize; canvas.height = img.height * scaleSize; var ctx = canvas.getContext('2d'); ctx.drawImage(img, 0, 0, canvas.width, canvas.height); var resultBase64 = canvas.toDataURL('image/jpeg', 0.5); URL.revokeObjectURL(imgUrl); resolve(resultBase64); } catch(e) { reject(new Error("RAM Penuh.")); } }; img.onerror=function(){URL.revokeObjectURL(imgUrl);reject(new Error("Gambar tidak dapat dibaca."));}; img.src = imgUrl; }); }
+function isOverdue(dateVal) { if (!dateVal) return false; var woDate; var str = dateVal.toString(); if (str.includes('T')) { woDate = new Date(str); } else { var parts = str.split(' '); if (parts.length < 2) return false; var dParts = parts[0].split('/'); var tParts = parts[1].split(':'); if (dParts.length < 3 || tParts.length < 2) return false; woDate = new Date(dParts[2], dParts[1] - 1, dParts[0], tParts[0], tParts[1]); } if (isNaN(woDate.getTime())) return false; return ((new Date() - woDate) / 36e5) > (window.dashboardSlaHours || 24); }
+function konversiLinkDrive(url) { if (!url) return ''; var match = url.match(/\/d\/([a-zA-Z0-9_-]+)/); if (match && match[1]) { return 'https://drive.google.com/thumbnail?id=' + match[1] + '&sz=w800'; } return url; }
+
+// =========================================================================
+    // MODUL SOS & WHATSAPP (Fasilitas Umum / Lintas Divisi)
+    // =========================================================================
+    function bukaModalWA(role, nama, waRaw, idWo, masalah, teknisi, catatan) { 
+      if(!waRaw) { Swal.fire('Gagal', 'Nomor WA tidak valid!', 'error'); return; } 
+      var body = document.getElementById('waTemplateBody'); var html = '<p class="small text-muted mb-3 text-center">Chat WhatsApp ke:<br><b class="text-dark">' + nama + '</b></p>'; 
+      if (role === 'Teknisi') { 
+        var txtOtw = encodeURIComponent("Halo Bapak/Ibu "+nama+", saya "+userLogin.nama+" dari tim teknisi internet sedang meluncur ke lokasi untuk penanganan tiket "+idWo+". Mohon dipastikan ada orang di rumah ya. Terima kasih."); var txtTiba = encodeURIComponent("Halo Bapak/Ibu "+nama+", kami dari tim teknisi sudah sampai di depan lokasi Anda. Mohon dibukakan pintu/pagar. Terima kasih."); var txtLokasi = encodeURIComponent("Halo Bapak/Ibu "+nama+", tim teknisi sedang mencari alamat Anda. Boleh minta Share Location WA atau patokan rumah terdekat? Terima kasih."); 
+        html += '<a href="https://wa.me/' + waRaw + '?text=' + txtOtw + '" target="_blank" class="btn btn-primary w-100 mb-2 fw-bold text-start"><span class=woi-car aria-hidden=true></span> Teknisi menuju lokasi</a><a href="https://wa.me/' + waRaw + '?text=' + txtTiba + '" target="_blank" class="btn btn-warning w-100 mb-2 fw-bold text-start text-dark"><span class=woi-pin aria-hidden=true></span> Sudah tiba di lokasi</a><a href="https://wa.me/' + waRaw + '?text=' + txtLokasi + '" target="_blank" class="btn btn-info w-100 mb-3 fw-bold text-start text-dark"><span class=woi-info aria-hidden=true></span> Minta titik lokasi</a>'; 
+      } else { 
+        var tim = teknisi || "Tim Lapangan"; var txtInfo = encodeURIComponent("Halo Bapak/Ibu "+nama+", dari Admin PT Global Data Akses Persada. Tim teknisi ("+tim+") sedang menuju lokasi Anda untuk penanganan tiket "+idWo+" ("+masalah+"). Terima kasih."); var txtPending = encodeURIComponent("Halo Bapak/Ibu "+nama+". Jadwal kunjungan teknisi kami saat ini tertunda (Pending) karena: *"+(catatan||"Tidak ada orang di rumah")+"*. Kira-kira kapan bisa dijadwalkan ulang?"); var txtSelesai = encodeURIComponent("Halo Bapak/Ibu "+nama+", pemasangan/perbaikan internet Anda (Tiket: "+idWo+") sudah SELESAI. Jika ada kendala lagi, silakan hubungi kami."); 
+        html += '<a href="https://wa.me/' + waRaw + '?text=' + txtInfo + '" target="_blank" class="btn btn-primary w-100 mb-2 fw-bold text-start"><span class=woi-send aria-hidden=true></span> Info Berangkat</a><a href="https://wa.me/' + waRaw + '?text=' + txtPending + '" target="_blank" class="btn btn-danger w-100 mb-2 fw-bold text-start"><span class=woi-clock aria-hidden=true></span> Follow Up (Pending)</a><a href="https://wa.me/' + waRaw + '?text=' + txtSelesai + '" target="_blank" class="btn btn-success w-100 mb-3 fw-bold text-start"><span class=woi-check aria-hidden=true></span> Konfirmasi Selesai</a>'; 
+      } 
+      html += '<a href="https://wa.me/' + waRaw + '" target="_blank" class="btn btn-outline-success w-100 fw-bold border-2"><span class=woi-chat aria-hidden=true></span> Buka chat WhatsApp</a>'; body.innerHTML = html; waTemplateModal.show(); 
+    }
+    
+    function bukaModalSOS(){Swal.fire('Tidak tersedia','Pengiriman bantuan melalui Telegram sudah dinonaktifkan.','info');}
+    function kirimSOS(){bukaModalSOS();}
+
+    // =========================================================================
+    // MODUL PEMANCAR RADAR GPS (FIREBASE LIVE TRACKING UNTUK TEKNISI)
+    // =========================================================================
+var radarGps = { watchId: null, timer: null, ref: null, connectionRef: null, connectionHandler: null, generation: 0, lastSent: 0, pending: false };
+
+function statusRadarGPS(teks, gagal) {
+  var el = document.getElementById('statusRadarGPS');
+  if (!el) {
+    el = document.createElement('div'); el.id = 'statusRadarGPS';
+    el.setAttribute('role', 'status');
+    el.style.cssText = 'position:fixed;bottom:78px;right:12px;z-index:1080;max-width:310px;padding:8px 12px;border-radius:8px;background:#fff;box-shadow:0 2px 12px #0002;font-size:12px;';
+    document.body.appendChild(el);
+  }
+  el.replaceChildren(document.createTextNode(teks));
+  el.style.color = gagal ? '#b42318' : '#166534';
+  if (gagal) {
+    var btn = document.createElement('button'); btn.type = 'button'; btn.textContent = 'Coba GPS lagi';
+    btn.className = 'btn btn-sm btn-outline-primary ms-2'; btn.onclick = mulaiRadarTeknisi; el.appendChild(btn);
+  }
+}
+
+function hentikanRadarTeknisi() {
+  radarGps.generation++;
+  if (radarGps.watchId !== null && navigator.geolocation) navigator.geolocation.clearWatch(radarGps.watchId);
+  if (radarGps.timer !== null) clearInterval(radarGps.timer);
+  if (radarGps.connectionRef && radarGps.connectionHandler) radarGps.connectionRef.off('value', radarGps.connectionHandler);
+  radarGps.watchId = null; window.gpsWatchId = null; radarGps.timer = null;
+  radarGps.connectionRef = null; radarGps.connectionHandler = null; radarGps.ref = null;
+  radarGps.lastSent = 0; radarGps.pending = false;
+  var el = document.getElementById('statusRadarGPS'); if (el) el.remove();
+}
+
+function mulaiRadarTeknisi() {
+  // Live tracking is handled by the attendance-gated Android API only.
+  // The web still requests one-time coordinates for attendance where needed.
+  hentikanRadarTeknisi();
+}
+
+    function loadUsersDropdown() { 
+      gdapRun.withSuccessHandler(function(users) { 
+        var html2Kolom = ''; 
+        if (!users || users.length === 0) { html2Kolom = '<small class="text-danger">Tidak ada data teknisi.</small>'; } else {
+            users.forEach(function(u, idx) { 
+              if (u.role !== 'Administrator') { html2Kolom += '<div class="col-4 mb-1"><div class="form-check"><input class="form-check-input assign-cb" type="checkbox" value="' + u.nama + '" id="cb_' + idx + '"><label class="form-check-label text-dark small" style="cursor: pointer;" for="cb_' + idx + '">' + u.nama + '</label></div></div>'; }
+            }); html2Kolom = '<div class="row g-1">' + html2Kolom + '</div>';
+        }
+        var boxBuat = document.getElementById('assignToContainer'); if (boxBuat) { boxBuat.innerHTML = html2Kolom; boxBuat.style.maxHeight = 'none'; boxBuat.style.overflowY = 'visible'; boxBuat.style.height = 'auto'; }
+        var boxEdit = document.getElementById('editAssignToContainer'); if (boxEdit) { boxEdit.innerHTML = html2Kolom.replace(/assign-cb/g, 'edit-assign-cb').replace(/cb_/g, 'editCb_'); boxEdit.style.maxHeight = 'none'; boxEdit.style.overflowY = 'visible'; boxEdit.style.height = 'auto'; }
+      }).withFailureHandler(function(err){ console.error("Gagal memuat dropdown user: ", err.message); }).getUsersListForDropdown(); 
+    }
+
+
+
+function loadTeknisiBuatTiket(){loadAssignmentList('wadahTeknisiStatis','assign-cb-cepat');}
+function loadTeknisiBuatProyek(){loadAssignmentList('wadahTeknisiProyek','teknisi-cb-proyek');}
+function loadAssignmentList(id,cls){const box=document.getElementById(id);if(!box)return;const selected=Array.from(box.querySelectorAll('input:checked')).map(el=>el.value);gdapRun.withSuccessHandler(function(users){box.innerHTML='<div class="row g-2">'+users.map((u,i)=>'<div class="col-6 col-lg-4"><div class="form-check"><input type="checkbox" class="form-check-input '+cls+'" id="'+id+i+'" value="'+escapeUI(u.nama)+'" '+(selected.includes(u.nama)?'checked':'')+'><label class="form-check-label small" for="'+id+i+'">'+escapeUI(u.nama)+'</label></div></div>').join('')+'</div>';}).withFailureHandler(function(e){box.textContent='Gagal memuat daftar tim: '+e.message;}).getUsersListForDropdown();}
+var webQrFlow={generation:0,id:'',proof:'',timer:null,countdown:null,expiresAt:0};
+function aturLayarLoginQr(){
+  var apk=!!androidWebLoginChallenge||androidEmbeddedMode;
+  var panel=document.getElementById('webQrPanel'),admin=document.getElementById('webAdminLogin');
+  if(panel)panel.hidden=apk;
+  if(admin){admin.open=apk;var summary=admin.querySelector('summary');if(summary)summary.hidden=apk;}
+  var subtitle=document.getElementById('loginSubtitle');
+  if(subtitle)subtitle.textContent=apk?'Masuk melalui aplikasi HP Anda':'Scan QR dari APK yang sudah login';
+}
+function hentikanQrLoginWeb(cancel){
+  var old={id:webQrFlow.id,proof:webQrFlow.proof};
+  webQrFlow.generation++;clearTimeout(webQrFlow.timer);clearInterval(webQrFlow.countdown);
+  webQrFlow.id='';webQrFlow.proof='';
+  if(cancel&&old.id)google.script.run.withFailureHandler(function(){}).batalQrLoginWeb(old.id,old.proof);
+}
+function pesanQrWeb(message){var el=document.getElementById('webQrStatus');if(el)el.textContent=message;}
+async function mulaiQrLoginWeb(){
+  if(androidEmbeddedMode||androidWebLoginChallenge)return;
+  hentikanQrLoginWeb(true);var run=webQrFlow.generation;
+  var button=document.getElementById('webQrButton'),box=document.getElementById('webQrImage'),code=document.getElementById('webQrCode');
+  button.disabled=true;box.textContent='';code.textContent='';pesanQrWeb('Menyiapkan QR…');
+  try{
+    if(typeof qrcode!=='function')throw new Error('Pembuat QR belum dimuat. Muat ulang halaman.');
+    var bytes=new Uint8Array(32);crypto.getRandomValues(bytes);
+    var proof=Array.from(bytes,function(b){return b.toString(16).padStart(2,'0');}).join('');
+    var digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(proof));
+    var challenge=Array.from(new Uint8Array(digest),function(b){return b.toString(16).padStart(2,'0');}).join('');
+    if(run!==webQrFlow.generation)return;
+    var agent=navigator.userAgent;
+    var browser=/Edg\//.test(agent)?'Edge':/Chrome\//.test(agent)?'Chrome':/Firefox\//.test(agent)?'Firefox':/Safari\//.test(agent)?'Safari':'Browser';
+    var os=/Windows/.test(agent)?'Windows':/Android/.test(agent)?'Android':/iPhone|iPad/.test(agent)?'iOS':/Macintosh/.test(agent)?'macOS':'Perangkat';
+    google.script.run.withSuccessHandler(function(res){
+      if(run!==webQrFlow.generation){google.script.run.withFailureHandler(function(){}).batalQrLoginWeb(res.id,proof);return;}
+      webQrFlow.id=res.id;webQrFlow.proof=proof;webQrFlow.expiresAt=res.expiresAt;
+      try{var qr=qrcode(0,'M');qr.addData(res.payload);qr.make();box.innerHTML=qr.createSvgTag(5,20);}
+      catch(error){hentikanQrLoginWeb(true);button.disabled=false;pesanQrWeb('QR belum dapat ditampilkan. Coba lagi.');return;}
+      code.textContent='Kode konfirmasi: '+res.matchCode;button.disabled=false;button.textContent='Buat QR baru';
+      function countdown(){
+        if(run!==webQrFlow.generation)return;
+        var seconds=Math.max(0,Math.ceil((webQrFlow.expiresAt-Date.now())/1000));
+        if(!seconds){hentikanQrLoginWeb(true);box.textContent='QR kedaluwarsa';code.textContent='';pesanQrWeb('Tekan Buat QR baru untuk mencoba kembali.');return;}
+        pesanQrWeb('Buka APK → Scan Login Web. Berlaku '+seconds+' detik.');
+      }
+      countdown();webQrFlow.countdown=setInterval(countdown,1000);pollQrLoginWeb(run);
+    }).withFailureHandler(function(error){if(run!==webQrFlow.generation)return;button.disabled=false;pesanQrWeb(error.message||'QR belum dapat dibuat. Coba lagi.');}).buatQrLoginWeb(challenge,browser+' · '+os);
+  }catch(error){if(run!==webQrFlow.generation)return;button.disabled=false;pesanQrWeb(error.message);}
+}
+function pollQrLoginWeb(run){
+  if(run!==webQrFlow.generation||!webQrFlow.id)return;
+  google.script.run.withSuccessHandler(function(res){
+    if(run!==webQrFlow.generation)return;
+    if(res.state==='APPROVED'){
+      var session=res.session;hentikanQrLoginWeb(false);localStorage.removeItem('gdap_android');
+      localStorage.setItem('gdap_web_token',session.token);localStorage.setItem('gdap_nama',session.nama);localStorage.setItem('gdap_role',session.role);
+      userLogin={nama:session.nama,role:session.role};pesanQrWeb('Login disetujui. Membuka halaman…');jalankanSesiSistem();return;
+    }
+    webQrFlow.timer=setTimeout(function(){pollQrLoginWeb(run);},4000);
+  }).withFailureHandler(function(error){
+    if(run!==webQrFlow.generation)return;
+    if(Date.now()<webQrFlow.expiresAt&&!/kedaluwarsa|bukan|berakhir|berubah|dihapus/i.test(error.message||'')){
+      webQrFlow.timer=setTimeout(function(){pollQrLoginWeb(run);},5000);return;
+    }
+    hentikanQrLoginWeb(false);document.getElementById('webQrImage').textContent='QR tidak berlaku';document.getElementById('webQrCode').textContent='';pesanQrWeb(error.message||'Buat QR baru untuk mencoba kembali.');
+  }).cekQrLoginWeb(webQrFlow.id,webQrFlow.proof);
+}
+window.addEventListener('pagehide',function(){hentikanQrLoginWeb(false);});
+
+</script>
+
+<script>
+// Management and Radar share dataMasterGIS and the same revision-checked editors.
+var gisManagementState={busy:false,tab:'dc',node:'',loadedAt:null,error:null,mapStartedHidden:false};
+function gisManagementAllowed(){return typeof bolehMenu==='function'&&bolehMenu('networkManagementView');}
+function gisManagementBoardGroups(data,node){var groups={},seen={};(data.slots||[]).filter(function(s){return String(s.Lokasi||'').trim().toUpperCase()===String(node).trim().toUpperCase();}).forEach(function(s){var rack=String(s.Rak_Shelf||''),slot=String(s.Nomor_Slot||''),key=rack+'|'+slot,cap=Number(s.Kapasitas_Port)||0,pon=Number(s.PON)||0;if(!rack||!slot)return;if(!seen[key]){seen[key]={slot:slot,board:s.Tipe_Board||'Belum tercatat',ports:0};(groups[rack]||(groups[rack]=[])).push(seen[key]);}seen[key].ports=Math.max(seen[key].ports,cap,pon);});return Object.keys(groups).sort(function(a,b){return Number(a)-Number(b)||a.localeCompare(b);}).map(function(r){return {rack:r,boards:groups[r].sort(function(a,b){return Number(a.slot)-Number(b.slot)||a.slot.localeCompare(b.slot);})};});}
+function gisManagementGps(node){var p=String(node&&node.Koordinat_GPS||'').split(',');if(p.length!==2||p.some(function(x){return !x.trim();}))return null;p=p.map(Number);return p.every(Number.isFinite)&&Math.abs(p[0])<=90&&Math.abs(p[1])<=180?p:null;}
+function gisManagementGoRadar(node){if(!bolehMenu('odcView'))return;navigasiAman('odcView',document.getElementById('menuOdcOdp'));if(node){var n=(dataMasterGIS.nodes||[]).find(function(n){return n.ID_Node===node;}),gps=gisManagementGps(n);if(gps)requestAnimationFrame(function(){if(petaGIS){petaGIS.invalidateSize();petaGIS.setView(gps,18);}});}}
+function gisManagementOpen(id,view,extra){if(!gisManagementAllowed()||gisManagementState.busy)return;if(!dataMasterGIS.revision){document.getElementById('mgStatus').textContent='Muat data jaringan terlebih dahulu.';return;}if(view==='device-add'&&!(dataMasterGIS.nodes||[]).length){if(gisInventoryAllowed('add'))gisHubLegacy.bukaModalTambahNode();return;}bukaPusatJaringanGIS(id,view||'diagram',extra);}
+function gisManagementSelectTab(tab){var names={dc:['mgPanelDc','mgTabDc'],diagram:['mgPanelDiagram','mgTabDiagram'],assets:['mgPanelAssets','mgTabAssets'],ipam:['mgPanelIpam','mgTabIpam'],vlan:['mgPanelVlan','mgTabVlan'],topology:['mgPanelTopology','mgTabTopology']};if(!names[tab])return;gisManagementState.tab=tab;Object.keys(names).forEach(function(k){document.getElementById(names[k][0]).hidden=k!==tab;document.getElementById(names[k][1]).setAttribute('aria-selected',String(k===tab));});if(typeof mjOnTab==='function')mjOnTab(tab);}
+function gisManagementSummary(){var pick=document.getElementById('mgNode'),box=document.getElementById('mgNodeSummary'),node=(dataMasterGIS.nodes||[]).find(function(n){return n.ID_Node===pick.value;});box.replaceChildren();if(!node){gisSimpleEl('p','Belum ada perangkat. Tambahkan perangkat terlebih dahulu.',box);return;}gisManagementState.node=node.ID_Node;gisSimpleEl('strong',node.Nama_Lokasi||node.ID_Node,box);gisSimpleEl('p',node.ID_Node+' · '+node.Jenis_Node,box,'small mt-1 mb-2');var rows=(dataMasterGIS.matriks||[]).filter(function(m){return m.ID_Node===node.ID_Node;}),cables=(dataMasterGIS.kabel||[]).filter(function(k){return k.Dari_Node===node.ID_Node||k.Ke_Node===node.ID_Node;});gisSimpleEl('p',rows.length+' baris sambungan · '+cables.length+' kabel terhubung',box);}
+function gisManagementRender(){var root=document.getElementById('networkManagementView');if(!root||!gisManagementAllowed())return;var data=dataMasterGIS||{},nodes=data.nodes||[],cables=data.kabel||[],ready=!!data.revision,busy=gisManagementState.busy,status=document.getElementById('mgStatus');document.getElementById('mgReload').disabled=busy;document.getElementById('mgAdd').hidden=!gisInventoryAllowed('add');document.getElementById('mgAdd').disabled=busy||!ready;['mgOpenDiagram','mgLocate','mgNode'].forEach(function(id){document.getElementById(id).disabled=busy||!ready||!nodes.length;});
+ status.textContent=busy?'Memuat data jaringan…':gisManagementState.error?'Data terbaru belum termuat. '+gisManagementState.error:ready?'Data tersimpan · '+nodes.length+' aset · '+cables.length+' kabel'+(gisManagementState.loadedAt?' · Dimuat '+gisManagementState.loadedAt:''):'Data jaringan belum dimuat.';
+ var centers=document.getElementById('mgDataCenters');centers.replaceChildren();var list=nodes.filter(function(n){return /DATA CENTER|POP|OLT/i.test(n.Jenis_Node||'');});list.forEach(function(n){var card=gisSimpleEl('article',undefined,centers,'mg-asset');card.dataset.assetId=n.ID_Node;gisSimpleEl('h3',n.Nama_Lokasi||n.ID_Node,card);gisSimpleEl('p',n.ID_Node+' · '+n.Jenis_Node,card,'mg-note');var racks=gisManagementBoardGroups(data,n.ID_Node);if(racks.length){if(/DATA CENTER|POP/i.test(n.Jenis_Node||''))gisSimpleEl('p','Konfigurasi OLT gabungan yang tercatat pada POP.',card,'mg-note');racks.forEach(function(r){var rack=gisSimpleEl('div',undefined,card,'mg-rack');gisSimpleEl('strong','Rak '+r.rack,rack);r.boards.forEach(function(b){gisSimpleEl('div','Slot '+b.slot+' · '+b.board+' · '+b.ports+' port PON',rack);});});}else gisSimpleEl('p','Belum ada konfigurasi rak/slot tercatat pada aset ini.',card,'mg-note');var actions=gisSimpleEl('div',undefined,card,'mg-actions');gisSimpleButton(actions,'Diagram port / PON',function(){gisManagementOpen(n.ID_Node,'diagram');},'btn btn-sm btn-primary').disabled=busy;if(gisInventoryAllowed('edit'))gisSimpleButton(actions,'Perangkat / rak / slot',function(){gisManagementOpen(n.ID_Node,'device');}).disabled=busy;gisSimpleButton(actions,'Lihat di Radar',function(){gisManagementGoRadar(n.ID_Node);},'btn btn-sm btn-outline-secondary').disabled=busy;});if(!list.length)gisSimpleEl('p',busy?'Memuat Data Center / POP…':'Belum ada Data Center / POP atau OLT yang terdaftar.',centers,'mg-empty');
+ var pick=document.getElementById('mgNode'),selected=gisManagementState.node;pick.replaceChildren();nodes.forEach(function(n){gisSimpleEl('option',n.ID_Node+' · '+(n.Nama_Lokasi||n.Jenis_Node),pick).value=n.ID_Node;});if(nodes.some(function(n){return n.ID_Node===selected;}))pick.value=selected;gisManagementSummary();
+ document.getElementById('mgAssetsSummary').textContent=nodes.length+' aset dan '+cables.length+' kabel memakai inventaris yang sama dengan Radar Jaringan.';var tbody=document.getElementById('mgAssetsRows');tbody.replaceChildren();nodes.forEach(function(n){var tr=gisSimpleEl('tr',undefined,tbody);[n.ID_Node,n.Nama_Lokasi||'—',n.Jenis_Node].forEach(function(t){gisSimpleEl('td',t,tr);});var cell=gisSimpleEl('td',undefined,tr),actions=gisSimpleEl('div',undefined,cell,'mg-actions');gisSimpleButton(actions,'Diagram',function(){gisManagementOpen(n.ID_Node,'diagram');}).disabled=busy;gisSimpleButton(actions,'Kabel',function(){gisManagementOpen(n.ID_Node,'cables');}).disabled=busy;if(gisInventoryAllowed('edit'))gisSimpleButton(actions,'Edit aset',function(){gisManagementOpen(n.ID_Node,'device');}).disabled=busy;});if(!nodes.length){var tr=gisSimpleEl('tr',undefined,tbody),td=gisSimpleEl('td','Belum ada aset.',tr);td.colSpan=4;}gisManagementSelectTab(gisManagementState.tab);
+}
+function gisManagementInit(force){if(!gisManagementAllowed())return;if(gisManagementState.busy){gisManagementRender();return;}if(!petaGIS){gisManagementState.mapStartedHidden=true;gisManagementState.error=null;gisManagementState.busy=true;gisManagementRender();try{inisialisasiPetaGIS();}catch(e){gisManagementState.busy=false;gisManagementState.mapStartedHidden=false;gisManagementState.error=e.message;gisManagementRender();}return;}if(force||!dataMasterGIS.revision){gisManagementState.error=null;refreshPetaGIS();}else gisManagementRender();}
+function gisManagementFitRadar(){if(!gisManagementState.mapStartedHidden||!petaGIS)return;gisManagementState.mapStartedHidden=false;requestAnimationFrame(function(){if(!petaGIS)return;var points=typeof ossGISVisiblePoints==='function'?ossGISVisiblePoints():(dataMasterGIS.nodes||[]).map(gisManagementGps).filter(Boolean);petaGIS.invalidateSize();if(points.length)petaGIS.fitBounds(points,{padding:[35,35],maxZoom:18});});}
+(function(){var root=document.getElementById('networkManagementView');if(!root)return;root.querySelectorAll('[data-mg-tab]:not([hidden])').forEach(function(b){b.onclick=function(){gisManagementSelectTab(b.dataset.mgTab);};});document.getElementById('mgRadar').onclick=function(){gisManagementGoRadar();};document.getElementById('mgReload').onclick=function(){gisManagementInit(true);};document.getElementById('mgAdd').onclick=function(){gisManagementOpen(null,'device-add');};document.getElementById('mgNode').onchange=gisManagementSummary;document.getElementById('mgOpenDiagram').onclick=function(){gisManagementOpen(gisManagementState.node,'diagram');};document.getElementById('mgLocate').onclick=function(){gisManagementGoRadar(gisManagementState.node);};
+ window.addEventListener('gis:load-start',function(){gisManagementState.busy=true;gisManagementState.error=null;gisManagementRender();});window.addEventListener('gis:load-end',function(e){gisManagementState.busy=false;if(e.detail&&e.detail.error)gisManagementState.error='Gunakan Muat ulang data untuk mencoba lagi.';else{gisManagementState.error=null;gisManagementState.loadedAt=new Date().toLocaleString('id-ID',{timeZone:'Asia/Jakarta'});}gisManagementRender();});
+})();
+
+</script>
+
+<script>
+var GIS_POP_TYPES={RUANG:'RM',RAK:'RCK',SERVER:'SRV',STORAGE:'STG',UPS:'UPS',BATERAI:'BAT',PDU:'PDU',PENDINGIN:'AC'};
+(function(){Object.keys(GIS_POP_TYPES).forEach(function(kind){var fields=[{key:'merek',label:'Merek / produsen',type:'text',maxLength:240},{key:'model',label:'Model / tipe',type:'text',maxLength:240},{key:'serial',label:'Nomor seri',type:'text',maxLength:240}];if(kind==='RAK')fields.push({key:'rackUnits',label:'Kapasitas rak (U)',type:'number',min:1,max:100,integer:true,required:true});GIS_DEVICE_SPECS[kind]={label:kind,fields:fields,help:'Aset internal POP. Ruangan dan rak adalah tempat penempatan, bukan sambungan optik.'};});})();
+Object.keys(GIS_DEVICE_SPECS).forEach(function(k){if(!GIS_DEVICE_SPECS[k].fields.some(function(f){return f.key==='serial';}))GIS_DEVICE_SPECS[k].fields.push({key:'serial',label:'Nomor seri (jika tersedia)',type:'text',maxLength:240});});
+
+// Shared inventory records; no second connection database.
+var gisPopAddParent='';
+function gisPopPlacement(n){try{var p=JSON.parse(n&&n.Penempatan_Aset||'{}');return p&&typeof p==='object'&&!Array.isArray(p)?p:{parent:''};}catch(e){return {parent:''};}}
+function gisPopMapNode(n){var seen={},nodes=dataMasterGIS.nodes||[];while(n&&gisPopPlacement(n).parent){if(seen[n.ID_Node])return n;seen[n.ID_Node]=true;var parent=nodes.find(function(x){return x.ID_Node===gisPopPlacement(n).parent;});if(!parent)return n;n=parent;}return n;}
+function gisPopDescendant(n,id){var seen={},nodes=dataMasterGIS.nodes||[];while(n){var p=gisPopPlacement(n);if(!p.parent)return false;if(p.parent===id)return true;if(seen[n.ID_Node])return false;seen[n.ID_Node]=true;n=nodes.find(function(x){return x.ID_Node===p.parent;});}return false;}
+function gisPopParents(n,kind){return (dataMasterGIS.nodes||[]).filter(function(p){if(p.ID_Node===(n&&n.ID_Node)||n&&gisPopDescendant(p,n.ID_Node))return false;if(kind==='DATA CENTER / POP')return false;if(kind==='RUANG')return p.Jenis_Node==='DATA CENTER / POP';if(kind==='RAK')return /^(DATA CENTER \/ POP|RUANG)$/.test(p.Jenis_Node);return /^(DATA CENTER \/ POP|RUANG|RAK)$/.test(p.Jenis_Node);});}
+function gisPopControls(box,n,kind,defaults){var p=defaults||gisPopPlacement(n),prefix='popPlace'+(n?'Edit':'Add')+'-';function field(label,tag,key){var wrap=gisSimpleEl('div',undefined,box,'mb-2'),l=gisSimpleEl('label',label,wrap,'form-label small fw-bold'),el=gisSimpleEl(tag,undefined,wrap,tag==='select'?'form-select':'form-control');el.id=prefix+key;l.htmlFor=el.id;return el;}
+ var parent=field('Lokasi induk','select','parent');gisSimpleEl('option','Di lapangan / lokasi mandiri',parent).value='';gisPopParents(n,kind).forEach(function(a){gisSimpleEl('option',a.ID_Node+' · '+(a.Nama_Lokasi||a.Jenis_Node)+' ('+a.Jenis_Node+')',parent).value=a.ID_Node;});parent.value=p.parent||'';if(p.parent&&parent.value!==p.parent){gisSimpleEl('option','Penempatan lama tidak sesuai — pilih ulang: '+p.parent,parent).value=p.parent;parent.value=p.parent;}
+ var u=field('Posisi U awal (opsional)','input','u'),height=field('Tinggi perangkat (U)','input','height');[u,height].forEach(function(e){e.type='number';e.min='1';e.max='100';e.step='1';});u.value=p.u||'';height.value=p.height||'';function update(){var node=(dataMasterGIS.nodes||[]).find(function(n){return n.ID_Node===parent.value;}),rack=node&&node.Jenis_Node==='RAK';u.parentElement.hidden=height.parentElement.hidden=!rack;if(!rack){u.value='';height.value='';}if(box._gps){var input=box._gps;input.readOnly=!!node;input.required=!node;if(node){var root=gisPopMapNode(node);input.value=root.Koordinat_GPS||'';}}}parent.onchange=update;update();return {parent:parent,u:u,height:height,read:function(){return {parent:parent.value,u:u.value,height:height.value};},update:update};}
+function gisPopMount(modal){var edit=modal.id==='editNodeModal',prefix=edit?'editNode':'node',node=edit?(dataMasterGIS.nodes||[]).find(function(n){return n.ID_Node===document.getElementById('editNodeId').value;}):null,kind=document.getElementById(prefix+'Jenis'),old=modal.querySelector('.gis-pop-placement');if(old)old.remove();var box=gisSimpleEl('section',undefined,undefined,'gis-pop-placement border rounded p-2 mb-3');modal.querySelector('.modal-body').prepend(box);gisSimpleEl('h6','Penempatan aset',box);gisSimpleEl('p','Perangkat internal mengikuti titik POP di peta. Sambungan tetap dikelola di diagram.',box,'small text-muted');box._gps=document.getElementById(prefix+'Gps');var defaults=edit?gisPopPlacement(node):{parent:gisPopAddParent};gisPopAddParent='';box._controls=gisPopControls(box,node,kind.value,defaults);var listener=function(){var draft=box._controls.read();box.replaceChildren();gisSimpleEl('h6','Penempatan aset',box);box._controls=gisPopControls(box,node,kind.value,draft);};if(modal._popKindListener)kind.removeEventListener('change',modal._popKindListener);kind.addEventListener('change',listener);modal._popKindListener=listener;}
+function gisPopAdd(parent,kind){if(!gisInventoryAllowed('add'))return;gisPopAddParent=parent||'';document.getElementById('nodeJenis').value=kind||'SWITCH';gisManagementOpen(parent||null,'device-add');}
+function gisPopSetPlacement(n){if(!gisInventoryAllowed('edit')||gisManagementState.busy)return;var controls,revision=dataMasterGIS.revision;Swal.fire({html:'<div></div>',title:'Penempatan · '+(n.Nama_Lokasi||n.ID_Node),showCancelButton:true,confirmButtonText:'Simpan penempatan',cancelButtonText:'Batal',showLoaderOnConfirm:true,allowOutsideClick:function(){return !Swal.isLoading();},didOpen:function(){controls=gisPopControls(Swal.getHtmlContainer(),n,n.Jenis_Node);gisSimpleEl('p','Penempatan tidak memindahkan sambungan core/port. Kosongkan induk untuk menampilkan aset di titik GPS lamanya.',Swal.getHtmlContainer(),'small text-muted');},preConfirm:function(){return new Promise(function(resolve){gdapRun.withSuccessHandler(function(res){refreshPetaGIS();resolve(res);}).withFailureHandler(function(e){Swal.showValidationMessage(e.message||String(e));resolve(false);}).updateDataNode({id:n.ID_Node,revision:revision,penempatanOnly:true,penempatan:controls.read()});});}});}
+function gisPopTree(root,card){var nodes=dataMasterGIS.nodes||[],edit=gisInventoryAllowed('edit');gisSimpleEl('h4','Inventaris di dalam POP',card,'h6 mt-3');var children=nodes.filter(function(n){return gisPopDescendant(n,root.ID_Node);});if(!children.length)gisSimpleEl('p','Belum ada aset internal yang ditempatkan. Pilih Penempatan pada aset yang sudah tercatat, atau tambahkan aset baru.',card,'small text-muted');function draw(parent,depth){nodes.filter(function(n){return gisPopPlacement(n).parent===parent;}).sort(function(a,b){var rank={RUANG:0,RAK:1};return (rank[a.Jenis_Node]===undefined?2:rank[a.Jenis_Node])-(rank[b.Jenis_Node]===undefined?2:rank[b.Jenis_Node])||a.ID_Node.localeCompare(b.ID_Node);}).forEach(function(n){var row=gisSimpleEl('div',undefined,card,'border rounded p-2 mt-2');row.style.marginLeft=Math.min(depth*14,56)+'px';gisSimpleEl('strong',(n.Nama_Lokasi||n.ID_Node)+' · '+n.Jenis_Node,row);var p=gisPopPlacement(n),spec=gisSpecFromNode(n);gisSimpleEl('div',n.ID_Node+(p.u?' · U'+p.u+'–'+(Number(p.u)+Number(p.height)-1):n.Jenis_Node==='RAK'?' · '+(spec.rackUnits||'?')+'U':'')+(spec.model?' · '+spec.model:'')+(spec.serial?' · SN '+spec.serial:''),row,'small text-muted');var actions=gisSimpleEl('div',undefined,row,'mg-actions mt-1');if(edit){gisSimpleButton(actions,'Penempatan',function(){gisPopSetPlacement(n);});gisSimpleButton(actions,'Edit aset',function(){gisManagementOpen(n.ID_Node,'device');});}if(!/^(RUANG|RAK|UPS|BATERAI|PDU|PENDINGIN)$/.test(n.Jenis_Node))gisSimpleButton(actions,'Diagram',function(){gisManagementOpen(n.ID_Node,'diagram');});if(gisInventoryAllowed('add')&&/^(RUANG|RAK)$/.test(n.Jenis_Node))gisSimpleButton(actions,'+ Isi '+n.Jenis_Node.toLowerCase(),function(){gisPopAdd(n.ID_Node,n.Jenis_Node==='RUANG'?'RAK':'SWITCH');});draw(n.ID_Node,depth+1);});}draw(root.ID_Node,0);if(gisInventoryAllowed('add')){var actions=gisSimpleEl('div',undefined,card,'mg-actions mt-3');[['+ Ruangan','RUANG'],['+ Rak','RAK'],['+ Perangkat internal','SWITCH']].forEach(function(pair){gisSimpleButton(actions,pair[0],function(){gisPopAdd(root.ID_Node,pair[1]);});});}}
+(function(){var specSource=GIS_POP_TYPES;Object.keys(specSource).forEach(function(kind){['nodeJenis','editNodeJenis'].forEach(function(id){var select=document.getElementById(id);if(select&&!Array.from(select.options).some(function(o){return o.value===kind;}))gisSimpleEl('option',kind,select).value=kind;});});var oldPrefix=gisAssetPrefix;gisAssetPrefix=function(kind){return specSource[kind]||oldPrefix(kind);};
+var oldCollect=gisCollectDevice;gisCollectDevice=function(edit){var modal=document.getElementById(edit?'editNodeModal':'tambahNodeModal'),box=modal.querySelector('.gis-pop-placement');if(!box||!box._controls)throw Error('Buka ulang formulir untuk memuat penempatan.');box._controls.update();var data=oldCollect(edit);data.penempatan=box._controls.read();return data;};
+document.addEventListener('show.bs.modal',function(e){if(e.target.id==='tambahNodeModal'||e.target.id==='editNodeModal')gisPopMount(e.target);});
+var oldRender=gisManagementRender;gisManagementRender=function(){oldRender();var centers=document.getElementById('mgDataCenters');if(!centers||!gisManagementAllowed())return;var roots=(dataMasterGIS.nodes||[]).filter(function(n){return /DATA CENTER|POP|OLT/i.test(n.Jenis_Node||'');});Array.from(centers.children).forEach(function(card,index){var root=roots[index];if(!root)return;if(gisPopPlacement(root).parent){card.remove();return;}if(root.Jenis_Node==='DATA CENTER / POP')gisPopTree(root,card);});var rows=document.getElementById('mgAssetsRows');Array.from(rows.children).forEach(function(row,index){var n=(dataMasterGIS.nodes||[])[index];if(!n)return;var cell=row.children[2],p=gisPopPlacement(n);if(p.parent)gisSimpleEl('div','Di dalam '+p.parent,cell,'small text-muted');if(gisInventoryAllowed('edit'))gisSimpleButton(row.lastElementChild.querySelector('.mg-actions'),'Penempatan',function(){gisPopSetPlacement(n);});});};
+var oldGps=gisManagementGps;gisManagementGps=function(n){return oldGps(gisPopMapNode(n));};
+})();
+
+</script>
+
+<script>
+// Navigation uses the existing shared inventory and workspace.
+function gisNavLocationKey(node){if(!node)return '@field';var root=typeof gisPopMapNode==='function'?gisPopMapNode(node):node;return root&&root.Jenis_Node==='DATA CENTER / POP'?'@pop:'+root.ID_Node:'@field';}
+function gisNavMatches(query,values){return !query||values.map(function(v){return String(v||'');}).join(' ').toLocaleLowerCase('id-ID').includes(query);}
+function gisNavApplyFilter(){var search=document.getElementById('mgAssetSearch'),location=document.getElementById('mgAssetLocation');if(!search||!location)return;var query=search.value.trim().toLocaleLowerCase('id-ID'),pick=location.value,assets=0,cables=0;document.querySelectorAll('#mgAssetsRows tr[data-asset-id]').forEach(function(row){var n=(dataMasterGIS.nodes||[]).find(function(n){return n.ID_Node===row.dataset.assetId;}),show=!!n&&(!pick||gisNavLocationKey(n)===pick)&&gisNavMatches(query,[n.ID_Node,n.Nama_Lokasi,n.Jenis_Node,gisPopPlacement(n).parent]);row.hidden=!show;if(show)assets++;});document.querySelectorAll('#mgCableRows tr[data-cable-id]').forEach(function(row){var k=(dataMasterGIS.kabel||[]).find(function(k){return k.ID_Kabel===row.dataset.cableId;}),nodes=dataMasterGIS.nodes||[],from=k&&nodes.find(function(n){return n.ID_Node===k.Dari_Node;}),to=k&&nodes.find(function(n){return n.ID_Node===k.Ke_Node;}),show=!!k&&(!pick||gisNavLocationKey(from)===pick||gisNavLocationKey(to)===pick)&&gisNavMatches(query,[k.ID_Kabel,k.Nama_Kabel,k.Dari_Node,k.Ke_Node,from&&from.Nama_Lokasi,to&&to.Nama_Lokasi]);row.hidden=!show;if(show)cables++;});document.getElementById('mgSearchSummary').textContent=assets+' aset dan '+cables+' kabel sesuai pencarian / lokasi.';document.getElementById('mgCableSummary').textContent='Daftar seluruh kabel · '+cables+' tampil';}
+function gisNavRender(){var rows=document.getElementById('mgAssetsRows'),nodes=dataMasterGIS.nodes||[],busy=gisManagementState.busy,location=document.getElementById('mgAssetLocation');if(!rows||!location)return;Array.from(rows.children).forEach(function(row,index){if(nodes[index])row.dataset.assetId=nodes[index].ID_Node;});var old=location.value;location.replaceChildren();gisSimpleEl('option','Semua lokasi',location).value='';gisSimpleEl('option','Perangkat di lapangan / mandiri',location).value='@field';nodes.filter(function(n){return n.Jenis_Node==='DATA CENTER / POP';}).forEach(function(n){gisSimpleEl('option','POP '+(n.Nama_Lokasi||n.ID_Node),location).value='@pop:'+n.ID_Node;});if(Array.from(location.options).some(function(o){return o.value===old;}))location.value=old;var tb=document.getElementById('mgCableRows');tb.replaceChildren();(dataMasterGIS.kabel||[]).forEach(function(k){var tr=gisSimpleEl('tr',undefined,tb);tr.dataset.cableId=k.ID_Kabel;gisSimpleEl('td',k.ID_Kabel+(k.Nama_Kabel?' · '+k.Nama_Kabel:''),tr);gisSimpleEl('td',k.Dari_Node+' → '+k.Ke_Node,tr);gisSimpleEl('td',k.Kapasitas_Core+' core',tr);var actions=gisSimpleEl('div',undefined,gisSimpleEl('td',undefined,tr),'mg-actions');gisSimpleButton(actions,'Diagram dari hulu',function(){gisManagementOpen(k.Dari_Node,'diagram');}).disabled=busy;if(gisInventoryAllowed('edit'))gisSimpleButton(actions,'Edit kabel',function(){gisManagementOpen(k.Dari_Node,'cable-edit',{cable:k.ID_Kabel});}).disabled=busy;});if(!(dataMasterGIS.kabel||[]).length){var row=gisSimpleEl('tr',undefined,tb);gisSimpleEl('td','Belum ada kabel tercatat.',row).colSpan=4;}gisNavApplyFilter();}
+function gisNavTidyRadar(){['geImportButton','geDraftNotice','gisMoveToggle'].forEach(function(id){var el=document.getElementById(id);if(el)el.hidden=true;});var button=document.getElementById('gisHubButton');if(button){button.textContent='Manajemen Jaringan';button.onclick=function(){navigasiAman('networkManagementView',document.getElementById('menuNetworkManagement'));};}}
+(function(){var oldRender=gisManagementRender;gisManagementRender=function(){oldRender();if(gisManagementAllowed())gisNavRender();};
+var root=document.getElementById('networkManagementView'),tabs=root&&Array.from(root.querySelectorAll('[data-mg-tab]:not([hidden])'));if(tabs){var oldSelect=gisManagementSelectTab;gisManagementSelectTab=function(tab){if(!['dc','assets','diagram'].includes(tab))tab='dc';oldSelect(tab);tabs.forEach(function(b){b.tabIndex=b.dataset.mgTab===tab?0:-1;});};tabs.forEach(function(tab){tab.addEventListener('keydown',function(e){var index=tabs.indexOf(tab),target;if(e.key==='ArrowRight')target=(index+1)%tabs.length;if(e.key==='ArrowLeft')target=(index+tabs.length-1)%tabs.length;if(e.key==='Home')target=0;if(e.key==='End')target=tabs.length-1;if(target===undefined)return;e.preventDefault();gisManagementSelectTab(tabs[target].dataset.mgTab);tabs[target].focus();});});gisManagementSelectTab(gisManagementState.tab);}
+var search=document.getElementById('mgAssetSearch'),location=document.getElementById('mgAssetLocation');if(search)search.oninput=gisNavApplyFilter;if(location)location.onchange=gisNavApplyFilter;
+var oldInit=inisialisasiPetaGIS;inisialisasiPetaGIS=function(){var result=oldInit.apply(this,arguments);gisNavTidyRadar();return result;};var oldDiagram=bukaDiagramGIS;bukaDiagramGIS=function(id,dc){if(!id){navigasiAman('networkManagementView',document.getElementById('menuNetworkManagement'));gisManagementSelectTab(dc?'dc':'diagram');return;}return oldDiagram.apply(this,arguments);};
+})();
+
+</script>

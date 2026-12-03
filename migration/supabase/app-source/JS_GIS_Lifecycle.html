@@ -1,0 +1,28 @@
+<script>
+// A resource scope belongs to one mounted editor or map, never to saved network data.
+function gisResourceScope() {
+  var disposed=false,cleanups=[],frames=new Map();
+  function add(cleanup){if(disposed)cleanup();else cleanups.push(cleanup);return cleanup;}
+  function listen(target,type,handler,options){
+    if(disposed)return;
+    target.addEventListener(type,handler,options);
+    add(function(){target.removeEventListener(type,handler,options);});
+  }
+  function observe(observer,target,options){
+    if(disposed){observer.disconnect();return;}
+    observer.observe(target,options);add(function(){observer.disconnect();});return observer;
+  }
+  function frame(key,callback){
+    if(disposed||frames.has(key))return;
+    frames.set(key,requestAnimationFrame(function(){frames.delete(key);if(!disposed)callback();}));
+  }
+  function dispose(){
+    if(disposed)return;disposed=true;
+    frames.forEach(function(id){cancelAnimationFrame(id);});frames.clear();
+    var pending=cleanups;cleanups=[];
+    // One failing third-party cleanup must not retain all remaining resources.
+    pending.reverse().forEach(function(cleanup){try{cleanup();}catch(e){console.warn('GIS resource cleanup failed');}});
+  }
+  return {add:add,listen:listen,observe:observe,frame:frame,dispose:dispose,active:function(){return !disposed;}};
+}
+</script>

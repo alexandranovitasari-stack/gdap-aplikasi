@@ -1,0 +1,13 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import {createHash} from 'node:crypto'; 
+const root=path.resolve('migration/supabase');
+const names=['GS_GIS.gs','GS_GIS_Matriks.gs','GS_CatatJaringan.gs'];
+const files=await Promise.all(names.map(async name=>({name,content:await fs.readFile(path.join(root,'app-source',name),'utf8')})));
+const prelude=await fs.readFile(path.join(root,'domain/gis-prelude.txt'),'utf8');
+const adapter=await fs.readFile(path.join(root,'domain/gis-adapter.txt'),'utf8');
+const source='// Generated from production domain rules. Rebuild; do not edit.\nimport {createHash,randomUUID} from "node:crypto";\nimport {Buffer} from "node:buffer";\nimport {createReadWorkbook} from "../read-workbook.mjs";\nexport function createGisDomain(context){\n'+prelude+'\n'+files.map(f=>'// '+f.name+'\n'+f.content.replace(/^var ID_(SPREADSHEET_GIS|FOLDER_FOTO)\s*=.*$/gm,'')).join('\n')+'\n'+adapter+'\n}\n';
+await fs.mkdir(path.join(root,'functions/_shared/domain'),{recursive:true});
+await fs.writeFile(path.join(root,'functions/_shared/domain/gis.mjs'),source);
+await fs.writeFile(path.join(root,'domain/gis-manifest.json'),JSON.stringify({files:files.map(f=>({name:f.name,sha256:createHash('sha256').update(f.content).digest('hex')})),generatedSha256:createHash('sha256').update(source).digest('hex')},null,2));
+console.log(JSON.stringify({domainFiles:names,bytes:Buffer.byteLength(source)}));

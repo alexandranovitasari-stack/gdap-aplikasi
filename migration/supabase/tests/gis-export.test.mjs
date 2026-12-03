@@ -1,0 +1,12 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {verifyGIS} from '../scripts/verify-gis-export.mjs';
+const fixture=()=>({revision:'test',nodes:[{ID_Node:'POP-1',Koordinat_GPS:'-7.5,112.7'},{ID_Node:'ODP-1',Koordinat_GPS:'-7.51,112.71'}],kabel:[{ID_Kabel:'FO-1',Dari_Node:'POP-1',Ke_Node:'ODP-1',Jalur_Koordinat:'[[-7.5,112.7],[-7.51,112.71]]',Extra_Metadata:'preserve'}],slots:[],matriks:[]});
+test('inspection does not alter IDs, route vertices or extended fields',()=>{const data=fixture(),before=JSON.stringify(data);const result=verifyGIS(data);assert.equal(JSON.stringify(data),before);assert.equal(result.tables.kabel.count,1);});
+test('route edits change geometry fingerprint',()=>{const a=fixture(),b=fixture();b.kabel[0].Jalur_Koordinat='[[-7.5,112.7],[-7.52,112.72],[-7.51,112.71]]';assert.notEqual(verifyGIS(a).geometryHash,verifyGIS(b).geometryHash);});
+test('extra metadata changes whole table hash',()=>{const a=fixture(),b=fixture();b.kabel[0].Extra_Metadata='different';assert.notEqual(verifyGIS(a).tables.kabel.sha256,verifyGIS(b).tables.kabel.sha256);});
+test('duplicate asset IDs are rejected',()=>{const a=fixture();a.nodes.push({...a.nodes[0],ID_Node:' pop-1 '});assert.throws(()=>verifyGIS(a),/ID ganda/);});
+test('orphan cable endpoints are rejected',()=>{const a=fixture();a.kabel[0].Ke_Node='MISSING';assert.throws(()=>verifyGIS(a),/Ujung kabel/);});
+test('invalid route data is rejected instead of repaired',()=>{for(const route of ['bad','[[200,112]]','[["-7",112]]']){const a=fixture();a.kabel[0].Jalur_Koordinat=route;assert.throws(()=>verifyGIS(a));}});
+test('orphan slots and core matrix nodes are rejected',()=>{const a=fixture();a.slots.push({ID_Node_Induk:'MISSING'});assert.throws(()=>verifyGIS(a),/slot/);a.slots=[];a.matriks.push({ID_Node:'MISSING'});assert.throws(()=>verifyGIS(a),/matriks/);});
+test('board identity is distinct from its owning physical OLT node',()=>{const a=fixture();a.slots.push({ID_Node_Induk:'POP-1-R1-S2',Lokasi:'POP-1'});assert.equal(verifyGIS(a).tables.slots.count,1);});

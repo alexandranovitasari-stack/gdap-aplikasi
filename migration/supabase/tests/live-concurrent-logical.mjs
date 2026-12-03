@@ -1,0 +1,17 @@
+import fs from 'node:fs/promises';import assert from 'node:assert/strict';
+const dir=new URL('../exports/phase-validation-20261122/',import.meta.url),endpoint='https://ynfqolxzidbjvrujkbda.supabase.co/functions/v1/gdap-compatible';let token,ipId,vlanId,checks=0;const outcomes=[];const check=(x,label)=>{assert.ok(x,label);checks++;};
+async function call(method,args=[]){const r=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify({method,args}),signal:AbortSignal.timeout(45000)});return {status:r.status,...await r.json()};}
+let beforeIP,beforeVLAN;
+try{
+ const {password}=JSON.parse(await fs.readFile(new URL('identity.json',dir),'utf8'));const login=await call('prosesLogin',['migration-role-0',password]);check(login.ok,'Login');token=login.data.token;beforeIP=(await call('getIPAM')).data;beforeVLAN=(await call('getVLAN')).data;
+ const ip={blokIP:'198.19.0.0/24',ipAddress:'198.19.0.10',status:'Kosong',pelanggan:'',tujuan:'Concurrency fixture'};check(!beforeIP.some(x=>x.ipAddress===ip.ipAddress),'Fixture address unused');
+ const created=await call('addIPAM',[ip]);check(created.ok,'IPAM fixture created');ipId=created.data.id;await fs.writeFile(new URL('logical-ids.json',dir),JSON.stringify({ipId}));
+ const pair=await Promise.all(['A','B'].map(mark=>call('updateIPAM',[{...ip,id:ipId,version:created.data.version,tujuan:'Concurrency fixture '+mark}])));check(pair.map(r=>r.status).sort().join(',')==='200,409','IPAM has exactly one winner');outcomes.push({type:'IPAM',statuses:pair.map(r=>r.status)});const stored=(await call('getIPAM')).data.find(r=>r.id===ipId);check(stored&&pair.some(r=>r.ok&&r.data.version===stored.version),'IPAM winner persisted');
+ check((await call('deleteIPAM',[{id:ipId,version:stored.version}])).ok,'IPAM fixture deleted');ipId=null;
+ const vlan={vlanId:4092,namaLayanan:'Concurrency fixture',lokasiOLT:'Synthetic OLT',keterangan:'Disposable'};check(!beforeVLAN.some(r=>r.vlanId===vlan.vlanId),'VLAN fixture unused');const cv=await call('addVLAN',[vlan]);check(cv.ok,'VLAN fixture created');vlanId=vlan.vlanId;await fs.writeFile(new URL('logical-ids.json',dir),JSON.stringify({ipId,vlanId}));
+ const pv=await Promise.all(['A','B'].map(mark=>call('updateVLAN',[{...vlan,version:cv.data.version,keterangan:'Concurrency fixture '+mark}])));check(pv.map(r=>r.status).sort().join(',')==='200,409','VLAN has exactly one winner');outcomes.push({type:'VLAN',statuses:pv.map(r=>r.status)});const saved=(await call('getVLAN')).data.find(r=>r.vlanId===vlanId);check(saved&&pv.some(r=>r.ok&&r.data.version===saved.version),'VLAN winner persisted');check((await call('deleteVLAN',[{vlanId,version:saved.version}])).ok,'VLAN fixture deleted');vlanId=null;
+ assert.deepEqual((await call('getIPAM')).data,beforeIP);checks++;assert.deepEqual((await call('getVLAN')).data,beforeVLAN);checks++;
+ await fs.writeFile(new URL('logical-results.json',dir),JSON.stringify({passed:true,checks,outcomes,originalRowsCompared:true,fixturesCleaned:true},null,2));console.log(JSON.stringify({passed:true,checks,outcomes}));
+}finally{
+ if(token){if(ipId){const row=(await call('getIPAM')).data?.find(r=>r.id===ipId);if(row)await call('deleteIPAM',[{id:ipId,version:row.version}]);}if(vlanId){const row=(await call('getVLAN')).data?.find(r=>r.vlanId===vlanId);if(row)await call('deleteVLAN',[{vlanId,version:row.version}]);}await call('logoutSesiWeb');}
+}

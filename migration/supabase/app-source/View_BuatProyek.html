@@ -1,0 +1,38 @@
+<div class="gdap-page-heading"><div class="gdap-page-title"><div class="gdap-page-icon"><span class="woi-building" aria-hidden="true"></span></div><div><span class="gdap-eyebrow">GDAP / RUANG KERJA</span><h2>Rencanakan proyek</h2><p>Satukan detail pekerjaan, wilayah, dan tim untuk pelaksanaan yang lebih terarah.</p></div></div></div>    <div class="card shadow border-primary">
+      <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center p-3">
+        <h5 class="mb-0 fw-bold">Buat WO Proyek</h5>
+        <div class="btn-group btn-group-sm" role="group">
+          <!-- Tombol untuk lompat kembali ke Form Ritel -->
+          <button type="button" class="btn btn-outline-light fw-bold" onclick="switchView('buatTiketView')"><i class="bx bx-user" aria-hidden="true"></i> Ritel</button>
+          <button type="button" class="btn btn-light fw-bold text-primary" style="cursor: default;"><i class="bx bx-buildings" aria-hidden="true"></i> Proyek</button>
+        </div>
+      </div>
+      <div class="card-body p-4">
+        <form id="formProyekBaru">
+          
+          <div class="mb-3"><label class="form-label text-primary fw-bold">Pekerjaan / Proyek</label><input type="text" id="judulProyek" class="form-control" placeholder="Cth: Repair FO Joint Closure 24c"></div>
+          <div class="mb-3"><label class="form-label text-primary fw-bold">Wilayah</label><input type="text" id="wilayahProyek" class="form-control" placeholder="Cth: Sidoarjo / Pandaan"></div>
+          <div class="mb-3"><label class="form-label text-primary fw-bold">Lokasi / Alamat</label><input type="text" id="lokasiProyek" class="form-control" placeholder="Cth: Pabrik Esjamat, Pandaan"></div>
+          <div class="mb-3"><label class="form-label text-primary fw-bold">Area Terdampak / Target</label><textarea id="areaProyek" class="form-control" rows="2" placeholder="Cth: Carat, Pulungan, Pandaan"></textarea></div>
+          
+          <div class="mb-3">
+            <label class="form-label text-primary fw-bold">Jenis Pekerjaan / Proyek</label>
+            <input class="form-control" list="daftarJenisProyek" id="jenisProyek" placeholder="Pilih atau ketik manual...">
+            <datalist id="daftarJenisProyek"><option value="Maintenance Backbone"><option value="Pengembangan Jaringan"><option value="Survey Lokasi"><option value="Perbaikan FO"></datalist>
+          </div>
+
+          <div class="mb-3"><label class="form-label fw-bold">Nomor WhatsApp PIC/Pelanggan</label><input type="text" id="waProyek" class="form-control" placeholder="08123456789"></div>
+          <div class="mb-3"><label class="form-label fw-bold">Titik Koordinat GPS (Opsional)</label><input type="text" id="koordinatProyek" class="form-control" placeholder="-7.5599, 112.7252"></div>
+          
+          <!-- Daftar Teknisi Proyek -->
+          <div class="mb-3 p-3 rounded" style="background-color: var(--bg-soft); border: 1px solid var(--border-color);">
+            <label class="form-label fw-bold text-primary">Tugaskan Ke (Pilih 1 atau Tim):</label>
+            <div class="text-muted small mb-2">Kosongkan jika tiket "Bebas".</div>
+              <div id="wadahTeknisiProyek" class="row g-2"><span class="text-muted small">Memuat tim…</span></div>
+          </div>
+          
+          <div class="mb-4"><label class="form-label fw-bold text-primary">Catatan & Instruksi</label><textarea id="catatanTugasProyek" class="form-control" rows="3"></textarea></div>
+          <button type="button" class="btn btn-warning w-100 fw-bold py-2 shadow-sm" onclick="kirimFormBuatProyek()" id="btnKirimBuatProyek">Buat tiket proyek</button>
+        </form>
+      </div>
+    </div>

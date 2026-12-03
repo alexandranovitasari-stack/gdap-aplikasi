@@ -1,0 +1,466 @@
+<!-- ========================================================= -->
+<!-- KUMPULAN OVERLAY / MODAL APLIKASI UTAMA                   -->
+<!-- ========================================================= -->
+
+<!-- 2. MODAL KALKULATOR DROPCORE -->
+<div class="modal fade" id="kalkulatorModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-sm">
+        <div class="modal-content">
+            <div class="modal-header bg-warning text-dark">
+                <h5 class="modal-title fw-bold"><span class=woi-calculator aria-hidden=true></span> Kalkulator Kabel Dropcore</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup dialog"></button>
+            </div>
+            <div class="modal-body text-center">
+                <label class="form-label text-muted small fw-bold" for="kalTiang">Jarak antar tiang (meter)</label>
+                <input type="number" id="kalTiang" min="0" step="any" class="form-control mb-3 text-center fs-5" placeholder="Contoh: 100">
+                <label class="form-label text-muted small fw-bold" for="kalRumah">Jarak tiang terakhir ke rumah (meter)</label>
+                <input type="number" id="kalRumah" min="0" step="any" class="form-control mb-3 text-center fs-5" placeholder="Contoh: 20">
+                <button class="btn btn-primary w-100 fw-bold shadow-sm" onclick="hitungKabel()">Hitung Estimasi Potongan</button>
+                <div id="hasilKalkulator" class="mt-3 p-3 bg-light rounded text-center border-warning border-2" style="display:none;"></div>
+                <div class="small text-muted mt-2 wo-calculator-help">*Rumus otomatis menambahkan 10% lendutan kabel, 7m turun tiang, & 10m toleransi dalam plafon rumah.</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 3. MODAL RIWAYAT TIKET -->
+<div class="modal fade" id="riwayatModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header bg-info text-dark">
+                <h5 class="modal-title fw-bold"><span class=woi-search aria-hidden=true></span> Riwayat Work Order</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup dialog"></button>
+            </div>
+            <div class="modal-body" id="bodyRiwayat">
+                <p class="text-center text-muted">Memuat data histori...</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 5. MODAL FOTO AWAL (ADMIN) -->
+<div class="modal fade" id="fotoAdminModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-dark text-white">
+                <h5 class="modal-title"><span class=woi-image aria-hidden=true></span> Data Foto Pelanggan</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Tutup dialog"></button>
+            </div>
+            <div class="modal-body text-center">
+                <h6 class="text-primary fw-bold">Foto Depan Rumah:</h6>
+                <a id="linkFotoRumahAwal" href="#" target="_blank" class="btn btn-outline-primary mb-3 w-100 fw-bold">Lihat Foto Depan Rumah</a><br>
+                <h6 class="text-primary fw-bold">Foto Identitas (KTP):</h6>
+                <a id="linkFotoKtpAwal" href="#" target="_blank" class="btn btn-outline-danger w-100 fw-bold">Lihat Foto KTP Pelanggan</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ========================================================= -->
+<!-- 6. FORM LAPORAN RITEL (LAPANGAN)                          -->
+<!-- ========================================================= -->
+<div class="modal fade" id="closeTicketModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg modal-fullscreen-md-down">
+        <div class="modal-content">
+            <div class="modal-header bg-success text-white">
+                <h5 class="modal-title"><span class=woi-note aria-hidden=true></span> Laporan Pekerjaan Lapangan</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Tutup dialog"></button>
+            </div>
+            <div class="modal-body pb-5">
+                <div id="draftIndikator" class="text-success small fw-bold mb-2 text-end" style="display:none;"><span class=woi-check aria-hidden=true></span> Tersimpan di memori lokal</div>
+                <input type="hidden" id="modalWoId">
+                
+                <div class="section-title">01 · Informasi pelaporan</div>
+                <label class="form-label text-muted small mb-0 fw-bold">Nama Pelanggan</label>
+                <input type="text" id="modalNamaPelanggan" class="form-control mb-2 bg-light text-dark fw-bold" readonly>
+                
+                <label class="form-label text-muted small mb-0 fw-bold">Jenis Tiket</label>
+                <input type="text" id="modalJenisTiket" class="form-control mb-2 bg-light text-primary fw-bold" readonly>
+                
+                <label class="form-label small mb-0 fw-bold">Tim lapangan yang ikut mengerjakan (*Wajib)</label>
+                <div id="retailAssignedTeam" class="border rounded p-2 mb-2 text-break" aria-live="polite"></div>
+                
+                <label class="form-label text-danger small mb-0 fw-bold">Status Akhir Pekerjaan (*Wajib)</label>
+                <select id="inputStatusAkhir" class="form-select mb-2 border-danger text-danger fw-bold" onchange="cekStatus(); simpanDraftLokal();">
+                    <option value="Selesai">Selesai (Aktif/Normal)</option>
+                    <option value="Pending">Pending (Reschedule / Kendala)</option>
+                    <option value="Batal">Batal (Cancel Pelanggan)</option>
+                </select>
+                
+                <div id="formPekerjaan">
+                    <div class="section-title">02 · Data perangkat</div>
+                    <label class="form-label text-muted small mb-0 fw-bold">SN / MAC Address ONT (*Opsional)</label>
+                    <div class="input-group mb-2">
+                        <input type="text" id="inputSnMac" class="form-control text-primary fw-bold" placeholder="Cth: ZTEG123..." oninput="simpanDraftLokal()">
+                        <button class="btn btn-dark fw-bold shadow-sm" type="button" onclick="document.getElementById('qrInputFile').click()"><span class=woi-camera aria-hidden=true></span> Foto Barcode</button>
+                        <input type="file" id="qrInputFile" accept="image/jpeg, image/jpg, image/png" capture="environment" style="display:none;" onchange="prosesScanFile(event)">
+                    </div>
+                    <div id="scanFeedback" class="small fw-bold mt-1 mb-2" style="display:none;"></div><div id="qr-reader" style="display:none;"></div>
+                    
+                    <label class="form-label text-muted small mb-0 fw-bold">Media</label>
+                    <select id="inputMedia" class="form-select mb-2" onchange="simpanDraftLokal()">
+                        <option value="Fiber Optic">Kabel FO</option>
+                        <option value="Wireless Antena">Antena</option>
+                    </select>
+                    
+                    <div class="row">
+                        <div class="col-7">
+                            <label class="form-label text-muted small mb-0 fw-bold">ODP Aktual (*Opsi)</label>
+                            <input type="text" id="inputOdpAktual" class="form-control mb-2" placeholder="Cth: ODP-SBY-01" oninput="simpanDraftLokal()">
+                        </div>
+                        <div class="col-5">
+                            <label class="form-label text-muted small mb-0 fw-bold">Port (*Opsi)</label>
+                            <input type="number" id="inputPortOdp" class="form-control mb-2" placeholder="Cth: 8" oninput="simpanDraftLokal()">
+                        </div>
+                    </div>
+                    <label class="form-label text-danger small mb-0 fw-bold">Redaman OPM (dBm) (*Wajib)</label>
+                    <input type="text" id="inputSinyal" class="form-control mb-3 border-danger" placeholder="Cth: -19.50" oninput="simpanDraftLokal()">
+                    
+                    <div class="section-title">03 · Material yang digunakan</div>
+                    <div class="text-muted small mb-2" style="font-size: 0.75rem;">*Kosongkan jika tidak ada material yang dipakai.</div>
+                    <div id="dynamicMaterialContainer" class="mb-2 mt-2"></div>
+                    <button class="btn btn-sm btn-outline-dark w-100 fw-bold mb-3 border-2" onclick="addMaterialRow()"><span class=woi-plus aria-hidden=true></span> Tambah Material / Barang</button>
+                </div> 
+                
+                <div id="formCatatan">
+                    <label class="form-label text-danger small mb-0 fw-bold mt-3">Keterangan / Alasan / Tindakan (*Wajib)</label>
+                    <div class="text-danger small mb-1" style="font-size: 0.75rem;">*Wajib diisi untuk semua status pekerjaan.</div>
+                    <textarea id="inputCatatan" class="form-control mb-2" placeholder="Tuliskan tindakan yang dilakukan, alasan kendala, atau keluhan pelanggan di sini..." oninput="simpanDraftLokal()"></textarea>
+                </div>
+                
+                <div id="formMediaFile">
+                    <div class="section-title">04 · Bukti pekerjaan</div>
+                    <div class="mb-3 mt-2">
+                        <label class="form-label text-danger small mb-0 fw-bold"><span class=woi-camera aria-hidden=true></span> Bukti Foto Pengerjaan (*Wajib Pilih Min. 1)</label>
+                        <div class="input-group">
+                            <input type="file" class="form-control input-foto-dinamis border-2 border-primary" id="inputFotoMulti" accept="image/jpeg, image/jpg, image/png" multiple onchange="resetFotoLaporan()">
+                        </div>
+                        <div id="retailPhotoStatus" class="small text-info mt-2" role="status" aria-live="polite"></div>
+                        <div id="retailSavedPhotos" class="mt-2" aria-label="Foto yang tersimpan dalam draft HP"></div>
+                        <small class="text-muted" style="font-size: 0.75rem;"><span class=woi-info aria-hidden=true></span> Tips: Anda bisa langsung memilih beberapa foto sekaligus dari galeri HP Anda.</small>
+                    </div>
+                </div>
+                
+                <div id="formGPS">
+                    <div class="section-title">05 · Lokasi aktual</div>
+                    <div class="input-group mt-2">
+                        <button class="btn btn-success fw-bold px-2" type="button" onclick="getActualLocation('inputLokasi')" title="Lacak Otomatis"><span class=woi-pin aria-hidden=true></span> Auto</button>
+                        <button class="btn btn-primary fw-bold px-2" type="button" onclick="bukaMapManualRetail()" title="Pilih dari Peta"><span class=woi-map aria-hidden=true></span> Map</button>
+                        <input type="text" id="inputLokasi" class="form-control fw-bold text-success border-success" placeholder="-7.xxxx, 112.xxxx" oninput="simpanDraftLokal()">
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button id="btnSubmitClose" class="btn btn-success btn-massive shadow" onclick="submitCloseTicket()">Kirim laporan kerja</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ========================================================= -->
+<!-- 7. MODAL DETAIL ADMIN (KANTOR)                            -->
+<!-- ========================================================= -->
+<div class="modal fade" id="adminDetailModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content border-primary">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title fw-bold">Detail Work Order</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Tutup dialog"></button>
+            </div>
+            <div class="modal-body" id="adminDetailBody"></div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-success fw-bold w-100 shadow-sm py-2" onclick="cetakPDFdariModal()"><span class=woi-print aria-hidden=true></span> Cetak Berita Acara (PDF)</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ========================================================= -->
+<!-- 8. MODAL EDIT TIKET RITEL (ADMIN) - KUNCI: id="editModal" -->
+<!-- ========================================================= -->
+<div class="modal fade" id="editModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content border-warning">
+            <div class="modal-header bg-warning text-dark">
+                <h5 class="modal-title fw-bold"><span class=woi-edit aria-hidden=true></span> Edit Data WO</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup dialog"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="editWoId">
+                <label class="form-label text-muted small mb-0 fw-bold">Nama Pelanggan</label>
+                <input type="text" id="editPelanggan" class="form-control mb-2" placeholder="Nama Pelanggan">
+                
+                <label class="form-label text-muted small mb-0 fw-bold">No. WhatsApp</label>
+                <div class="input-group mb-2">
+                    <span class="input-group-text bg-light">+62</span>
+                    <input type="tel" id="editWa" class="form-control" placeholder="812345...">
+                </div>
+                
+                <label class="form-label text-muted small mb-0 fw-bold">Alamat Lengkap</label>
+                <textarea id="editAlamat" class="form-control mb-2" placeholder="Alamat lengkap..."></textarea>
+                
+                <div class="row g-2 mb-2">
+                    <div class="col-6">
+                        <label class="form-label text-muted small mb-0 fw-bold">Koordinat GPS</label>
+                        <input type="text" id="editKoordinat" class="form-control" placeholder="Lat, Long">
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label text-muted small mb-0 fw-bold">No. ODP/Port</label>
+                        <input type="text" id="editOdp" class="form-control" placeholder="Cth: ODP-01/01">
+                    </div>
+                </div>
+                
+                <div class="row g-2 mb-2">
+                    <div class="col-6">
+                        <label class="form-label text-muted small mb-0 fw-bold">Paket Layanan</label>
+                        <input type="text" id="editPaket" class="form-control" placeholder="Isi manual paket...">
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label text-muted small mb-0 fw-bold">Jenis Masalah</label>
+                        <input list="daftarEditMasalah" id="editMasalah" class="form-control mb-2" placeholder="Pilih atau ketik...">
+                        <datalist id="daftarEditMasalah">
+                            <option value="Pasang Baru (PSB)">
+                            <option value="Maintenance (MTN)">
+                            <option value="GAMAS (Gangguan Masal)">
+                            <option value="Migrasi)">
+                            <option value="Relokasi">
+                            <option value="Dismantle">
+                            <option value="Penagihan">
+                            <option value="Survey Lokasi">
+                            <option value="Lain-lain">
+                        </datalist>
+                    </div>
+                </div>
+                
+                <label class="form-label text-muted small mb-0 fw-bold">Request Jadwal</label>
+                <input type="text" id="editJadwal" class="form-control mb-2" placeholder="Contoh: Besok Pagi">
+                
+                <label class="form-label text-muted small mb-0 fw-bold">Catatan / Keluhan</label>
+                <textarea id="editKeterangan" class="form-control mb-2" placeholder="Tuliskan catatan..."></textarea>
+                
+                <label class="form-label text-warning mb-1 fw-bold"><small>Ubah Penugasan Tim:</small></label>
+                <div id="editAssignToContainer" class="border rounded p-2 bg-light mb-3" style="max-height: 120px; overflow-y: auto;"></div>
+                
+                <button id="btnSimpanEdit" class="btn btn-warning w-100 fw-bold py-2 shadow-sm" onclick="simpanEditTiket()">Simpan Perubahan</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ========================================================= -->
+<!-- 9. MODAL EDIT TIKET PROYEK (ADMIN)                        -->
+<!-- ========================================================= -->
+<div class="modal fade" id="editProyekModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-warning text-dark">
+                <h5 class="modal-title fw-bold"><span class=woi-edit aria-hidden=true></span> Edit Data WO Proyek</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup dialog"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="editProyekId">
+                
+                <div class="mb-3">
+                    <label class="form-label fw-bold text-primary">Pekerjaan / Proyek</label>
+                    <input type="text" class="form-control" id="editProyekJudul">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-bold text-primary">Wilayah</label>
+                    <input type="text" class="form-control" id="editProyekWilayah">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-bold text-primary">Lokasi / Alamat</label>
+                    <input type="text" class="form-control" id="editProyekLokasi">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-bold text-primary">Area Terdampak / Target</label>
+                    <textarea class="form-control" id="editProyekArea" rows="2"></textarea>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-bold text-primary">Jenis Pekerjaan / Proyek</label>
+                    <input class="form-control" list="daftarEditJenisProyek" id="editProyekJenis" placeholder="Pilih dari daftar atau ketik manual...">
+                    <datalist id="daftarEditJenisProyek">
+                        <option value="Maintenance Backbone">
+                        <option value="Pengembangan Jaringan">
+                        <option value="Survey Lokasi">
+                        <option value="Perbaikan FO">
+                    </datalist>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-bold text-primary">Nomor WhatsApp PIC/Pelanggan</label>
+                    <input type="text" class="form-control border-primary" id="editWaProyek" placeholder="Contoh: 08123456789">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-bold text-primary">Titik Koordinat GPS (Opsional)</label>
+                    <input type="text" class="form-control border-primary" id="editKoordinatProyek" placeholder="Contoh: -7.5599, 112.7252">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-bold text-warning">Ubah Penugasan Tim:</label>
+                    <div class="border border-warning rounded p-2 bg-light">
+                        <div class="row g-1">
+                            <div class="col-4"><div class="form-check"><input class="form-check-input edit-proyek-cb border-warning" type="checkbox" value="Lukman" id="ep_cb1"><label class="form-check-label small" for="ep_cb1">Lukman</label></div></div>
+                            <div class="col-4"><div class="form-check"><input class="form-check-input edit-proyek-cb border-warning" type="checkbox" value="Zainul" id="ep_cb2"><label class="form-check-label small" for="ep_cb2">Zainul</label></div></div>
+                            <div class="col-4"><div class="form-check"><input class="form-check-input edit-proyek-cb border-warning" type="checkbox" value="Deni" id="ep_cb3"><label class="form-check-label small" for="ep_cb3">Deni</label></div></div>
+                            <div class="col-4"><div class="form-check"><input class="form-check-input edit-proyek-cb border-warning" type="checkbox" value="Purnomo Sidi" id="ep_cb4"><label class="form-check-label small" for="ep_cb4">Purnomo Sidi</label></div></div>
+                            <div class="col-4"><div class="form-check"><input class="form-check-input edit-proyek-cb border-warning" type="checkbox" value="Rozi" id="ep_cb5"><label class="form-check-label small" for="ep_cb5">Rozi</label></div></div>
+                            <div class="col-4"><div class="form-check"><input class="form-check-input edit-proyek-cb border-warning" type="checkbox" value="Hasan" id="ep_cb6"><label class="form-check-label small" for="ep_cb6">Hasan</label></div></div>
+                            <div class="col-4"><div class="form-check"><input class="form-check-input edit-proyek-cb border-warning" type="checkbox" value="Akun Percobaan" id="ep_cb7"><label class="form-check-label small" for="ep_cb7">Akun Percobaan</label></div></div>
+                            <div class="col-4"><div class="form-check"><input class="form-check-input edit-proyek-cb border-warning" type="checkbox" value="Putra" id="ep_cb8"><label class="form-check-label small" for="ep_cb8">Putra</label></div></div>
+                            <div class="col-4"><div class="form-check"><input class="form-check-input edit-proyek-cb border-warning" type="checkbox" value="Arya" id="ep_cb9"><label class="form-check-label small" for="ep_cb9">Arya</label></div></div>
+                            <div class="col-4"><div class="form-check"><input class="form-check-input edit-proyek-cb border-warning" type="checkbox" value="Mukhlis" id="ep_cb10"><label class="form-check-label small" for="ep_cb10">Mukhlis</label></div></div>
+                            <div class="col-4"><div class="form-check"><input class="form-check-input edit-proyek-cb border-warning" type="checkbox" value="Shodiq" id="ep_cb11"><label class="form-check-label small" for="ep_cb11">Shodiq</label></div></div>
+                            <div class="col-4"><div class="form-check"><input class="form-check-input edit-proyek-cb border-warning" type="checkbox" value="Dea" id="ep_cb12"><label class="form-check-label small" for="ep_cb12">Dea</label></div></div>
+                            <div class="col-4"><div class="form-check"><input class="form-check-input edit-proyek-cb border-warning" type="checkbox" value="Firly" id="ep_cb13"><label class="form-check-label small" for="ep_cb13">Firly</label></div></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-bold text-primary">Catatan & Instruksi</label>
+                    <textarea class="form-control" id="editProyekCatatan" rows="3"></textarea>
+                </div>
+                <button type="button" class="btn btn-warning w-100 fw-bold shadow-sm" onclick="simpanEditProyek()" id="btnSimpanEditProyek">Simpan Perubahan</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ========================================================= -->
+<!-- 10. MODAL MANAJEMEN AKUN (ADMIN)                          -->
+<!-- ========================================================= -->
+<div class="modal fade" id="editUserModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-warning text-dark">
+                <h5 class="modal-title fw-bold"><span class=woi-edit aria-hidden=true></span> Edit Akun Pengguna</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup dialog"></button>
+            </div>
+            <div class="modal-body">
+                <label class="form-label text-muted small mb-0 fw-bold">Username (Tidak bisa diubah)</label>
+                <input type="text" id="editUsername" class="form-control mb-2 bg-light" readonly>
+                <label class="form-label text-muted small mb-0 fw-bold">Password Baru</label>
+                <input type="text" id="editUserPass" class="form-control mb-2" placeholder="Masukkan password baru">
+                <label class="form-label text-muted small mb-0 fw-bold">Nama Lengkap</label>
+                <input type="text" id="editUserNameLengkap" class="form-control mb-2" placeholder="Nama lengkap karyawan">
+                <label class="form-label text-muted small mb-0 fw-bold">Role Akses</label>
+                <select id="editUserRole" onchange="akunSalesRole('edit')" class="form-select mb-3">
+                    <option value="Teknisi">Teknisi</option>
+                    <option value="Admin">Admin</option>
+                    <option value="Super Admin">Super Admin</option>
+                    <option value="Administrator">Administrator</option>
+                </select><div class="form-check mb-3"><input type="checkbox" class="form-check-input" id="editSalesUtama"><label class="form-check-label fw-bold" for="editSalesUtama">Aktif sebagai Sales Utama</label><small class="d-block text-muted">Profil sales dibuat atau ditautkan otomatis saat disimpan. Role utama tetap berlaku. Menonaktifkan akses sales menghentikan pendaftaran baru dari QR timnya.</small></div>
+                <button class="btn btn-warning w-100 fw-bold py-2 shadow-sm" onclick="simpanEditUser()">Simpan Akun</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 11. MODAL CHAT WA TEMPLATE -->
+<div class="modal fade" id="waTemplateModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-sm">
+        <div class="modal-content">
+            <div class="modal-header bg-success text-white">
+                <h5 class="modal-title fw-bold"><span class=woi-chat aria-hidden=true></span> Hubungi Pelanggan</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Tutup dialog"></button>
+            </div>
+            <div class="modal-body" id="waTemplateBody"></div>
+        </div>
+    </div>
+</div>
+
+<!-- ========================================================== -->
+<!-- 12. MODAL PETA MANUAL UNTUK TIKET RITEL                    -->
+<!-- ========================================================== -->
+<div class="modal fade" id="modalPetaManualRetail" tabindex="-1" style="z-index: 1060;">
+    <div class="modal-dialog modal-dialog-centered modal-lg modal-fullscreen-md-down">
+        <div class="modal-content border-primary h-100">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title fw-bold"><span class=woi-map aria-hidden=true></span> Tentukan Titik Lokasi</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Tutup dialog"></button>
+            </div>
+            <div class="modal-body p-0 d-flex flex-column">
+                <div id="mapPickerRetail" style="height: 65vh; min-height: 400px; width: 100%;"></div>
+                <div class="p-3 bg-light text-center">
+                    <small class="text-muted d-block mb-2">Geser peta dan klik tepat pada atap rumah pelanggan.</small>
+                    <input type="text" id="koordinatPilihanRetail" class="form-control text-center fw-bold text-primary mb-3" readonly placeholder="Belum ada titik dipilih">
+                    <button class="btn btn-primary w-100 fw-bold shadow-sm py-2" onclick="simpanTitikManualRetail()"><span class=woi-check aria-hidden=true></span> GUNAKAN KOORDINAT INI</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+<!-- ========================================================= -->
+<!-- AREA CETAK PDF HIDDEN (KERTAS NOTA BAST)                  -->
+<!-- ========================================================= -->
+<!-- Area Cetak Ritel -->
+<div id="printAreaWO" style="display: none;">
+    <div style="border: 2px solid #000; padding: 20px; font-family: Arial, sans-serif;">
+        <h2 style="text-align: center; text-decoration: underline; margin-bottom: 20px;">BERITA ACARA PENYELESAIAN (BAST)</h2>
+        <table style="width: 100%; border-collapse: collapse; margin-bottom: 20px;">
+            <tr><td style="width: 30%; padding: 5px 0;"><b>Nomor WO</b></td><td style="width: 5%;">:</td><td id="p_wo_reg" style="font-weight: bold; color: #0d6efd;"></td></tr>
+            <tr><td style="padding: 5px 0;"><b>Waktu Selesai</b></td><td>:</td><td id="p_tgl_reg"></td></tr>
+            <tr><td style="padding: 5px 0;"><b>Tim Teknisi</b></td><td>:</td><td id="p_tek_reg"></td></tr>
+            <tr><td style="padding: 5px 0;"><b>Nama Pelanggan</b></td><td>:</td><td id="p_nama_reg" style="font-weight: bold;"></td></tr>
+            <tr><td style="padding: 5px 0;"><b>Alamat Lengkap</b></td><td>:</td><td id="p_alamat_reg"></td></tr>
+            <tr><td style="padding: 5px 0;"><b>Masalah / Layanan</b></td><td>:</td><td id="p_masalah_reg" style="color: red;"></td></tr>
+        </table>
+        <table style="width: 100%; border-collapse: collapse; margin-bottom: 20px; border: 1px solid #ccc;">
+            <tr style="background-color: #f8f9fa;">
+                <th style="border: 1px solid #ccc; padding: 8px; text-align: left;">SN/MAC Perangkat</th>
+                <th style="border: 1px solid #ccc; padding: 8px; text-align: left;">Port ODP</th>
+                <th style="border: 1px solid #ccc; padding: 8px; text-align: left;">Redaman Sinyal</th>
+            </tr>
+            <tr>
+                <td id="p_sn_reg" style="border: 1px solid #ccc; padding: 8px;"></td>
+                <td id="p_odp_reg" style="border: 1px solid #ccc; padding: 8px;"></td>
+                <td id="p_redaman_reg" style="border: 1px solid #ccc; padding: 8px;"></td>
+            </tr>
+        </table>
+        <p><b>Material Digunakan:</b> <span id="p_material_reg"></span></p>
+        <p><b>Catatan Teknisi:</b> <br><span id="p_catatan_reg" style="font-style: italic;"></span></p>
+        <div style="margin-top: 30px; border-top: 2px dashed #ccc; padding-top: 20px;">
+            <h4>Bukti Foto Pengerjaan:</h4>
+            <div id="img_perangkat_reg" style="display: flex; gap: 10px;"></div>
+        </div>
+        <div id="ttd_area_reg" style="margin-top: 50px; text-align: right; width: 100%; display: inline-block;">
+            <p>Dilaporkan Oleh,</p><br><br><br><p id="p_ttd_tek_reg" style="font-weight: bold;"></p>
+        </div>
+    </div>
+</div>
+
+<!-- Area Cetak Proyek -->
+<div id="printAreaPRJ" style="display: none;">
+    <div style="border: 2px solid #000; padding: 20px; font-family: Arial, sans-serif;">
+        <h2 style="text-align: center; text-decoration: underline; margin-bottom: 20px;">BERITA ACARA PROYEK (BAP)</h2>
+        <table style="width: 100%; border-collapse: collapse; margin-bottom: 20px;">
+            <tr><td style="width: 30%; padding: 5px 0;"><b>ID Proyek</b></td><td style="width: 5%;">:</td><td id="p_wo_prj" style="font-weight: bold; color: #0d6efd;"></td></tr>
+            <tr><td style="padding: 5px 0;"><b>Waktu Selesai</b></td><td>:</td><td id="p_tgl_prj"></td></tr>
+            <tr><td style="padding: 5px 0;"><b>Tim Pelaksana</b></td><td>:</td><td id="p_tek_prj"></td></tr>
+            <tr><td style="padding: 5px 0;"><b>Wilayah</b></td><td>:</td><td id="p_area_prj"></td></tr>
+            <tr><td style="padding: 5px 0;"><b>Nama Proyek</b></td><td>:</td><td id="p_nama_prj" style="font-weight: bold;"></td></tr>
+            <tr><td style="padding: 5px 0;"><b>Wilayah/Alamat</b></td><td>:</td><td id="p_alamat_prj"></td></tr>
+            <tr><td style="padding: 5px 0;"><b>Jenis Pekerjaan</b></td><td>:</td><td id="p_masalah_prj" style="color: red;"></td></tr>
+        </table>
+        <table style="width: 100%; border-collapse: collapse; margin-bottom: 20px; border: 1px solid #ccc;">
+            <tr style="background-color: #f8f9fa;">
+                <th style="border: 1px solid #ccc; padding: 8px; text-align: left;">Area Terdampak</th>
+                <th style="border: 1px solid #ccc; padding: 8px; text-align: left;">Material Keluar</th>
+            </tr>
+            <tr>
+                <td id="p_rincian_area_prj" style="border: 1px solid #ccc; padding: 8px;"></td>
+                <td id="p_rincian_material_prj" style="border: 1px solid #ccc; padding: 8px;"></td>
+            </tr>
+        </table>
+        <p><b>Acuan Material:</b> <span id="p_material_prj"></span></p>
+        <p><b>Catatan Laporan Proyek:</b> <br><span id="p_catatan_prj" style="font-style: italic;"></span></p>
+        <div style="margin-top: 30px; border-top: 2px dashed #ccc; padding-top: 20px;">
+            <h4>Lampiran Foto:</h4>
+            <div id="img_foto1_prj" style="display: flex; gap: 10px;"></div>
+        </div>
+        <div id="ttd_area_prj" style="margin-top: 50px; text-align: right; width: 100%; display: inline-block;">
+            <p>Tim Pelaksana Proyek,</p><br><br><br><p id="p_ttd_tek_prj" style="font-weight: bold;"></p>
+        </div>
+    </div>
+</div>
+<div class="modal fade" id="riwayatTeknisiModal" tabindex="-1" aria-labelledby="riwayatTeknisiTitle"><div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg modal-fullscreen-md-down"><div class="modal-content"><div class="modal-header"><h2 id="riwayatTeknisiTitle" class="panel-title mb-0"><span class=woi-history aria-hidden=true></span> Riwayat pekerjaan saya</h2><button class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button></div><div class="modal-body"><input id="cariRiwayatTeknisi" class="form-control mb-3" placeholder="Cari ID, nama, atau alamat" oninput="filterRiwayatTeknisi()"><div id="bodyRiwayatTeknisi"></div></div></div></div></div>

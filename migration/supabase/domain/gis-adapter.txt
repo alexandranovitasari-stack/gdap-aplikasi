@@ -1,0 +1,48 @@
+  // Override host I/O while keeping production optical and topology rules.
+  function gisLoad_(){
+    const state=clone(context.snapshot);
+    state.warnings=[];state.tables={};
+    for(const kind of ['nodes','slots','kabel','matriks']){
+      if(!Array.isArray(state[kind]))throw Error('Incomplete network state');
+      const headers=GIS_SCHEMA[kind].slice(1);
+      state.tables[kind]={headers,raw:[headers,...state[kind].map(row=>headers.map(h=>row[h]??''))]};
+    }
+    return state;
+  }
+  function gisRevision_(){return context.revision;}
+  function gisCommit_(state){pending=state;}
+  function gisAreaTable_(){
+    const rows=clone(context.areas||[]);
+    return {rows,raw:[GIS_AREA_HEADERS,...rows.map(a=>[a.kode,a.nama,a.status,a.diperbaruiPada||'',a.diperbaruiOleh||''])]};
+  }
+  function gisTransaction_(action,payload,mutate){
+    const state=gisLoad_();
+    gisCheckRevision_(state,action.indexOf('Simpan matriks ')===0?payload:payload&&{revision:payload.revision});
+    mutate(state);gisValidateInventory_(state);gisRecalculate_(state);gisCommit_(state);
+    return action+' berhasil.'+(state.assetCreatedID?' Kode aset: '+state.assetCreatedID+'.':'')+' Data node, PON, matriks, dan core kabel disinkronkan.'+(state.warnings.length?'\nPeriksa '+state.warnings.length+' catatan pada kolom Status_Sinkronisasi: '+state.warnings.slice(0,3).join('; '):'');
+  }
+  const handlers={
+    getInfrastrukturGIS:getInfrastrukturGIS_,getAreaGIS:getAreaGIS_,
+    pratinjauCatatJaringan:pratinjauCatatJaringan_,simpanCatatJaringan:simpanCatatJaringan_,statusCatatJaringan:statusCatatJaringan_,getRiwayatPenggantianGIS:getRiwayatPenggantianGIS_,
+    simpanDataNode:simpanDataNode_,updateDataNode:updateDataNode_,hapusDataNode:hapusDataNode_,
+    simpanDataKabel:simpanDataKabel_,hapusDataKabel:hapusDataKabel_,potongJalurKabel:potongJalurKabel_,
+    simpanMatriksCoreNode:simpanMatriksCoreNode_,
+    pratinjauMatriksVisualGIS:pratinjauMatriksVisualGIS_,simpanMatriksVisualGIS:simpanMatriksVisualGIS_,
+    pratinjauPindahPonGIS:pratinjauPindahPonGIS_,pindahPonGIS:pindahPonGIS_,
+    pratinjauManuverGIS:pratinjauManuverGIS_,simpanManuverGIS:simpanManuverGIS_,
+    pratinjauPenggantianSegmenGIS:pratinjauPenggantianSegmenGIS_,gantiSegmenGIS:gantiSegmenGIS_
+  };
+  return Object.freeze({
+    methods:Object.keys(handlers),
+    planArea(method,payload,actor){
+      if(!['tambahAreaGIS','updateAreaGIS'].includes(method)||!gisText_(actor))throw Error('Unsupported area operation');
+      const plan=gisAreaPlan_(gisAreaTable_(),payload,method==='updateAreaGIS');
+      return [plan.kode,plan.nama,plan.status,new Date().toISOString(),actor];
+    },
+    execute(method,payload,actor){
+      if(!Object.hasOwn(handlers,method))throw Error('Unsupported GIS operation');
+      pending=null;const result=handlers[method](payload,actor);
+      const mutation=pending?Object.fromEntries(['nodes','slots','kabel','matriks'].map(kind=>[kind,pending[kind].map(gisPublic_)])):null;
+      return {result,mutation,sequences:clone(properties),archive:pending&&pending.replacementArchive?clone(pending.replacementArchive):null};
+    }
+  });

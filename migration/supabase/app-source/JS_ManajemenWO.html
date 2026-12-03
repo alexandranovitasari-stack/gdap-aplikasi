@@ -1,0 +1,154 @@
+<script>
+// One canonical store for loaded details. Map projections never masquerade as full records.
+var woStore=new Map(),woMapRows=null,woServerKinerja=null;
+var woPageState={total:0,pages:1,pending:false,request:0,key:'',detailRequest:0},woExportBusy=false;
+var halamanWOSaatIni=1,batasHalamanWO=10;
+function woStoreKey(id){return String(id==null?'':id).trim().toUpperCase();}
+function woStoreHas(id){return woStore.has(woStoreKey(id));}
+function woStoreGet(id){return woStore.get(woStoreKey(id))||null;}
+function woPutRows(rows){rows.forEach(function(row){var copy=Object.assign({},row);copy.ID_WO=String(row.ID_WO);woStore.set(woStoreKey(row.ID_WO),copy);});globalAdminData=Array.from(woStore.values());}
+function cariDataLengkapWODiMemori(id){return woStoreGet(id);}
+function cariTbodyTabelWO(){return document.getElementById('adminTbody');}
+function barisDataWO(body){return Array.from(body.querySelectorAll('tr')).filter(function(tr){return tr.cells.length>=4;});}
+function woInput(id){var el=document.getElementById(id);return el?el.value:'';}
+function woSyncStatusFilter(){
+ var select=document.getElementById('filterStatus');if(!select)return;
+ var history=currentAdminTab==='Selesai',mode=history?'history':'active',old=select.value;
+ if(select.getAttribute('data-wo-status-mode')!==mode){
+  var options=history?[['semua','Selesai & dibatalkan']]:[['semua','Semua Status'],['baru','Baru'],['proses','Proses (Aktif)'],['pending','Pending'],['darurat','Darurat (Bursa)']];
+  select.replaceChildren();options.forEach(function(item){var option=document.createElement('option');option.value=item[0];option.textContent=item[1];select.appendChild(option);});
+  select.value=history?'semua':options.some(function(item){return item[0]===old;})?old:'semua';select.setAttribute('data-wo-status-mode',mode);
+ }
+ select.disabled=history;select.title=history?'Histori mencakup pekerjaan selesai dan dibatalkan. Gunakan pencarian, tanggal, atau tim untuk mempersempit hasil.':'';
+}
+function woFilters(){return {tab:currentAdminTab||'Aktif',project:!!(document.getElementById('filterProyek')||{}).checked,status:woInput('filterStatus')||'semua',search:woInput('searchBox').trim(),month:woInput('filterRekapBulan'),date:woInput('filterRekapTanggal'),category:woInput('filterRekapKategori'),technician:woInput('filterRekapTeknisi')};}
+function woMessage(text){var body=cariTbodyTabelWO();if(!body)return;body.replaceChildren();var tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=5;td.className='text-center text-muted py-4';td.textContent=text;tr.appendChild(td);body.appendChild(tr);}
+function woPageControls(){
+ var s=woPageState,first=(halamanWOSaatIni-1)*batasHalamanWO,summary=s.total?'Menampilkan '+(first+1)+'–'+Math.min(first+batasHalamanWO,s.total)+' dari '+s.total+' tiket':'Menampilkan 0 dari 0 tiket';
+ document.querySelectorAll('[data-wo-page-summary]').forEach(function(el){el.textContent=s.pending?'Memuat halaman…':summary;});
+ document.querySelectorAll('[data-wo-prev]').forEach(function(el){el.disabled=s.pending||halamanWOSaatIni<=1;});
+ document.querySelectorAll('[data-wo-next]').forEach(function(el){el.disabled=s.pending||halamanWOSaatIni>=s.pages;});
+ document.querySelectorAll('[data-wo-page-numbers]').forEach(function(el){el.replaceChildren();var pages=new Set([1,s.pages]);for(var n=Math.max(1,halamanWOSaatIni-1);n<=Math.min(s.pages,halamanWOSaatIni+1);n++)pages.add(n);var last=0;Array.from(pages).sort(function(a,b){return a-b;}).forEach(function(page){if(last&&page-last>1){var gap=document.createElement('span');gap.textContent='…';gap.className='wo-page-gap';el.appendChild(gap);}var btn=document.createElement('button');btn.type='button';btn.className='btn '+(page===halamanWOSaatIni?'btn-primary':'btn-light');btn.textContent=page;btn.disabled=s.pending;btn.setAttribute('aria-label','Halaman '+page);if(page===halamanWOSaatIni)btn.setAttribute('aria-current','page');btn.onclick=function(){gantiHalamanWO(page);};el.appendChild(btn);last=page;});});
+ var size=document.getElementById('woPageSize');if(size)size.value=String(batasHalamanWO);
+}
+function muatOpsiTeknisiOtomatis(names){
+ if(!Array.isArray(names))return;var select=document.getElementById('filterRekapTeknisi');if(!select)return;var old=select.value;select.replaceChildren();var all=document.createElement('option');all.value='';all.textContent='Semua teknisi';select.appendChild(all);
+ var values=names.slice();if(old&&values.indexOf(old)<0)values.push(old);values.forEach(function(name){var o=document.createElement('option');o.value=name;o.textContent=name;select.appendChild(o);});select.value=old;
+}
+function woLoadPage(reset){
+ if(!cariTbodyTabelWO())return;if(reset)halamanWOSaatIni=1;
+ woSyncStatusFilter();
+ var filters=woFilters(),key=JSON.stringify(filters),token=localStorage.getItem('gdap_web_token')||'',request=++woPageState.request;
+ woStore.clear();globalAdminData=[];woMapRows=[];woPageState.key=key;woPageState.detailRequest++;
+ woPageState.pending=true;woMessage('Memuat halaman pekerjaan…');woPageControls();
+ var start=performance.now(),query=Object.assign({},filters,{page:halamanWOSaatIni,pageSize:batasHalamanWO});
+ gdapRun.withSuccessHandler(function(data){
+  if(request!==woPageState.request||token!==(localStorage.getItem('gdap_web_token')||''))return;
+  woPageState.pending=false;woPageState.total=data.total;woPageState.pages=data.pages;halamanWOSaatIni=data.page;woPutRows(data.rows);woMapRows=data.mapRows||[];woServerKinerja=data.kinerja||{};
+  muatOpsiTeknisiOtomatis(data.technicians||[]);renderBarisAdmin(data.rows);woPageControls();
+  var badge=document.getElementById('infoJumlahRekapWO');if(badge){badge.textContent=data.total+' Tiket Ditemukan';badge.title='Server '+data.performance.serverMs+' ms · pulang-pergi '+Math.round(performance.now()-start)+' ms · '+data.rows.length+' baris tabel diterima';}
+  if(typeof renderPetaAdmin==='function')renderPetaAdmin();if(typeof renderDashboardKinerja==='function')renderDashboardKinerja();
+ }).withFailureHandler(function(error){if(request!==woPageState.request||token!==(localStorage.getItem('gdap_web_token')||''))return;woPageState.pending=false;woPageState.total=0;woPageState.pages=1;woMapRows=[];woMessage('Gagal memuat WO: '+(error.message||'Silakan coba kembali.'));woPageControls();if(typeof renderPetaAdmin==='function')renderPetaAdmin();}).getWorkOrderPage(query);
+}
+function jalankanFilterRekapWO(){clearTimeout(timerPencarian);woLoadPage(true);}
+function terapkanPaginationWO(reset){if(reset)halamanWOSaatIni=1;woPageControls();}
+function ubahBatasHalamanWO(value){var size=Number(value);if([10,25,50,100,500].indexOf(size)<0)return;batasHalamanWO=size;woLoadPage(true);}
+function gantiHalamanWO(page){var next=Number(page);if(woPageState.pending||!Number.isInteger(next)||next<1||next>woPageState.pages)return;halamanWOSaatIni=next;woLoadPage(false);}
+function resetFilterRekapWO(){['filterRekapBulan','filterRekapTanggal','filterRekapKategori','filterRekapTeknisi','searchBox'].forEach(function(id){var el=document.getElementById(id);if(el)el.value='';});var status=document.getElementById('filterStatus');if(status)status.value='semua';jalankanFilterRekapWO();}
+function woLoadDetail(id,ready){
+ var request=++woPageState.detailRequest,token=localStorage.getItem('gdap_web_token')||'';
+ gdapRun.withSuccessHandler(function(row){if(request!==woPageState.detailRequest||token!==(localStorage.getItem('gdap_web_token')||''))return;woPutRows([row]);ready();}).withFailureHandler(function(e){if(request===woPageState.detailRequest)Swal.fire('Detail belum dapat dimuat',e.message,'error');}).getWorkOrderDetail(String(id));
+}
+function woFetchPage(query){return new Promise(function(resolve,reject){gdapRun.withSuccessHandler(resolve).withFailureHandler(reject).getWorkOrderPage(query);});}
+function woExcelText(value){var s=String(value==null?'':value);if(/^[=+\-@\t\r]/.test(s))s="'"+s;return escapeUI(s);}
+function woExcelHtml(rows,filters){
+ var headers=['No','ID Work Order','Waktu Tiket','Nama Pelanggan','Lokasi / Alamat','Paket / Segmen','Kategori Pekerjaan','Detail Masalah / Tindakan','Penggunaan Material','Status','Tim Teknisi'];
+ var body=rows.map(function(r,i){var info=ekstrakMaterialDanTindakanWO(r.ID_WO,null,r),detail=String(r.Catatan_Laporan||r.Keterangan_Admin||r.Catatan_Tugas||r.Laporan_Teknisi||r.Solusi||'');if(info.tindakan&&info.tindakan!==detail)detail+=(detail?' | ':'')+'Tindakan: '+info.tindakan;
+  var cells=[i+1,r.ID_WO,r.Waktu||r.Tanggal_Dibuat||'-',r.Nama_Pelanggan||'-',r.Lokasi||r.Alamat||'-',r.Tipe_Tiket==='PROYEK'?'PROYEK':r.Kategori||r.Paket_Layanan||'Infrastruktur',r.Detail_Masalah||r.Jenis_Masalah||r.Detail_Keluhan||'-',detail||'-',info.material,r.Status_Pengerjaan||r.Status||'Baru',r.Nama_Teknisi||r.Teknisi||'BELUM ADA (BURSA)'];
+  return '<tr>'+cells.map(function(v){return '<td style="mso-number-format:\'\\@\'">'+woExcelText(v)+'</td>';}).join('')+'</tr>';
+ }).join('');
+ var summary='Tab: '+filters.tab+' · '+(filters.project?'Proyek':'Ritel')+' · Bulan: '+(filters.month||'Semua')+' · Tanggal: '+(filters.date||'Semua')+' · Teknisi: '+(filters.technician||'Semua')+' · Total: '+rows.length;
+ return '<html><head><meta charset="UTF-8"><style>table{border-collapse:collapse;font:10pt Arial}td,th{border:1px solid #cbd5e1;padding:6px}th{background:#1e293b;color:white}</style></head><body><h2>LAPORAN REKAPITULASI WORK ORDER &amp; MATERIAL</h2><p>'+escapeUI(summary)+'</p><table><thead><tr>'+headers.map(function(h){return '<th>'+h+'</th>';}).join('')+'</tr></thead><tbody>'+body+'</tbody></table></body></html>';
+}
+async function exportExcelRekapWO(){
+ if(woExportBusy)return;woExportBusy=true;var filters=woFilters(),key=JSON.stringify(filters),token=localStorage.getItem('gdap_web_token')||'',rows=[],revision='';
+ try{
+  Swal.fire({title:'Menyiapkan seluruh hasil filter…',text:'Ekspor mencakup semua halaman. Data yang berubah selama proses akan meminta pengulangan.',allowOutsideClick:false,didOpen:function(){Swal.showLoading();}});
+  for(var page=1,pages=1;page<=pages;page++){
+   var data=await woFetchPage(Object.assign({},filters,{mode:'export',metadata:false,page:page,pageSize:500,revision:revision||undefined}));
+   if(token!==(localStorage.getItem('gdap_web_token')||'')||key!==JSON.stringify(woFilters()))throw Error('Sesi atau filter berubah. Ulangi ekspor dengan pilihan terbaru.');
+   if(page===1){revision=data.revision;pages=data.pages;}if(data.revision!==revision)throw Error('Data berubah. Ulangi ekspor.');rows.push.apply(rows,data.rows);
+  }
+  if(!rows.length){Swal.fire('Kosong','Tidak ada WO yang cocok dengan filter.','info');return;}
+  var blob=new Blob(['\uFEFF',woExcelHtml(rows,filters)],{type:'application/vnd.ms-excel;charset=utf-8;'}),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='Rekap_WO_Material_'+(filters.month||'Semua_Periode')+'.xls';document.body.appendChild(link);link.click();link.remove();setTimeout(function(){URL.revokeObjectURL(url);},60000);Swal.close();
+ }catch(error){Swal.fire('Ekspor belum selesai',error.message||'Silakan ulangi.','error');}finally{woExportBusy=false;}
+}
+
+function ekstrakMaterialDanTindakanWO(idWo, trElement, supplied) {
+    var obj = supplied||cariDataLengkapWODiMemori(idWo);
+    var listMaterial = [];
+    var teksTindakan = "";
+
+    if (obj) {
+        var keys = Object.keys(obj);
+        keys.forEach(function(k) {
+            var kLow = k.toLowerCase();
+            var val = obj[k];
+            if (val === null || val === undefined || String(val).trim() === "" || String(val).trim() === "-" || String(val).trim() === "0") return;
+
+            var strVal = String(val).trim();
+            if (typeof val === 'object') {
+                try { strVal = JSON.stringify(val).replace(/[\{\}\[\]"]/g, ' ').trim(); } catch(e) {}
+            }
+
+            if (
+                kLow.indexOf("material") !== -1 || kLow.indexOf("barang") !== -1 ||
+                kLow.indexOf("alat") !== -1 || kLow.indexOf("pakai") !== -1 ||
+                kLow.indexOf("dropcore") !== -1 || kLow.indexOf("kabel") !== -1 ||
+                kLow.indexOf("modem") !== -1 || kLow.indexOf("ont") !== -1 ||
+                kLow.indexOf("splic") !== -1 || kLow.indexOf("konektor") !== -1 ||
+                kLow.indexOf("connector") !== -1 || kLow.indexOf("patchcord") !== -1 ||
+                kLow.indexOf("roset") !== -1 || kLow.indexOf("adaptor") !== -1 ||
+                kLow.indexOf("htb") !== -1 || kLow.indexOf("stok") !== -1
+            ) {
+                if (kLow.indexOf("material") !== -1 || kLow.indexOf("barang") !== -1) {
+                    listMaterial.push(strVal);
+                } else {
+                    var labelBersih = k.replace(/_/g, ' ').trim();
+                    listMaterial.push(labelBersih + ": " + strVal);
+                }
+            }
+
+            if (
+                kLow.indexOf("tindakan") !== -1 || kLow.indexOf("solusi") !== -1 ||
+                kLow.indexOf("hasil") !== -1 || kLow.indexOf("laporan") !== -1 ||
+                kLow.indexOf("penyelesaian") !== -1 || kLow.indexOf("catatan_teknisi") !== -1 ||
+                kLow.indexOf("ket_selesai") !== -1
+            ) {
+                if (!teksTindakan) teksTindakan = strVal;
+            }
+        });
+
+        if (Array.isArray(obj) && listMaterial.length === 0) {
+            obj.forEach(function(cellVal) {
+                var s = String(cellVal || "").trim();
+                if (/(meter|pcs|unit|dropcore|patchcord|konektor|fast|modem|ont|htb|roset|adaptor)/i.test(s) && s.length < 150) {
+                    listMaterial.push(s);
+                }
+            });
+        }
+    }
+
+    if (listMaterial.length === 0 && trElement) {
+        var semuaAttr = trElement.innerHTML || "";
+        var matchMat = semuaAttr.match(/data-material=["']([^"']+)["']/i);
+        if (matchMat && matchMat[1]) listMaterial.push(matchMat[1]);
+    }
+
+    return {
+        material: listMaterial.length > 0 ? listMaterial.join(" | ") : "-",
+        tindakan: teksTindakan || ""
+    };
+}
+
+</script>

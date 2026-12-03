@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+const endpoint='https://ynfqolxzidbjvrujkbda.supabase.co/functions/v1/gdap-compatible',password=process.env.GDAP_FIXTURE_PASSWORD;
+if(!password)throw Error('An isolated migration fixture is required');
+const login=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({method:'prosesLogin',args:['migration-http-fixture',password]})});const auth=await login.json();assert.equal(auth.ok,true);
+const started=Date.now(),response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+auth.data.token},body:JSON.stringify({method:'getWorkOrders',args:[]}),signal:AbortSignal.timeout(60000)});
+const body=await response.json();assert.equal(body.ok,true,body.error?.message);assert.equal(body.data.length,172);
+const strings=[];function visit(value){if(typeof value==='string')strings.push(value);else if(value&&typeof value==='object')for(const item of Object.values(value))visit(item);}visit(body.data);
+assert.equal(strings.some(value=>value.includes('gdap-file:')),false);
+const urls=strings.flatMap(value=>value.split(/\s+/)).filter(value=>value.startsWith('https://ynfqolxzidbjvrujkbda.supabase.co/storage/v1/object/sign/'));
+assert.ok(urls.length>0);const asset=await fetch(urls[0]);assert.equal(asset.status,200);assert.ok((await asset.arrayBuffer()).byteLength>0);
+console.log(JSON.stringify({tickets:body.data.length,signedLinks:urls.length,sampleDownload:true,internalReferencesExposed:false,ms:Date.now()-started}));

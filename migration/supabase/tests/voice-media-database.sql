@@ -1,0 +1,61 @@
+begin;
+select set_config('request.jwt.claim.role','service_role',true);
+update gdap_private.configuration set value=value-'pilotSubjects' where key='voice_calls';
+insert into gdap_private.accounts(subject,username,display_name,role_name) values
+ ('dada0000-0000-4000-8000-000000000001','voice-media-test-a','Voice Media A','Teknisi'),
+ ('dada0000-0000-4000-8000-000000000002','voice-media-test-b','Voice Media B','Administrator'),
+ ('dada0000-0000-4000-8000-000000000003','voice-media-test-c','Voice Media C','Teknisi');
+insert into gdap_private.credentials(subject,password_hash) select subject,'$gdap$pbkdf2-sha256$1$600000$'||repeat('a',64)||'$'||repeat('b',64) from gdap_private.accounts where username like 'voice-media-test-%';
+create function pg_temp.assert_voice(v boolean,label text) returns void language plpgsql as $$begin if v is distinct from true then raise exception 'Check failed: %',label;end if;end $$;
+create function pg_temp.voice_reject(stmt text,expected text) returns void language plpgsql as $$declare code text;begin begin execute stmt;exception when others then get stacked diagnostics code=returned_sqlstate;end;if code is distinct from expected then raise exception 'Expected %, got %',expected,code;end if;end $$;
+create temp table voice_media_checks(checks int) on commit drop;
+do $test$
+declare a constant text:=repeat('1',64);b constant text:=repeat('2',64);c constant text:=repeat('3',64);b2 constant text:=repeat('4',64);data jsonb;result jsonb;id_value uuid;lease_value uuid;checks int:=0;job jsonb;
+begin
+ data:=public.gdap_login_begin('voice-media-test-a','android');perform public.gdap_login_finish((data->>'attempt')::uuid,true,a);
+ data:=public.gdap_login_begin('voice-media-test-b','android');perform public.gdap_login_finish((data->>'attempt')::uuid,true,b);
+ data:=public.gdap_login_begin('voice-media-test-c','android');perform public.gdap_login_finish((data->>'attempt')::uuid,true,c);
+ data:=public.gdap_login_begin('voice-media-test-b','android');perform public.gdap_login_finish((data->>'attempt')::uuid,true,b2);
+ update gdap_private.sessions set revoked_at=null where token_hash in(a,b,c,b2);
+ data:=public.gdap_voice_configuration(b);perform public.gdap_voice_configuration(b,jsonb_build_object('revision',data->>'revision','serverUrl','wss://gdap-dev-unconfigured.livekit.cloud','apiKey','APISYNTHETICMEDIA123','apiSecret','SYNTHETIC-MEDIA-SECRET-'||repeat('x',32)));
+ update gdap_private.configuration set value=value||'{"verified":true}' where key='voice_provider';
+ update gdap_private.configuration set value=value||'{"signallingEnabled":true,"mediaEnabled":false}' where key='voice_calls';
+ result:=public.gdap_voice_call(a,'start',jsonb_build_object('target','dada0000-0000-4000-8000-000000000002','requestId',gen_random_uuid()));id_value:=(result->>'id')::uuid;
+ perform pg_temp.voice_reject(format('select public.gdap_voice_token_context(%L,%L)',a,id_value),'42501');checks:=checks+1;
+ perform public.gdap_voice_call(b,'accept',jsonb_build_object('id',id_value));
+ perform pg_temp.voice_reject(format('select public.gdap_voice_token_context(%L,%L)',a,id_value),'55000');checks:=checks+1;
+ update gdap_private.configuration set value=value||'{"mediaEnabled":true}' where key='voice_calls';
+ perform pg_temp.voice_reject(format('select public.gdap_voice_token_context(%L,%L)',c,id_value),'42501');checks:=checks+1;
+ perform pg_temp.voice_reject(format('select public.gdap_voice_token_context(%L,%L)',b2,id_value),'42501');checks:=checks+1;
+ result:=public.gdap_voice_call(b2,'detail',jsonb_build_object('id',id_value));perform pg_temp.assert_voice(result->>'canControl'='false','other session read-only');checks:=checks+1;
+ data:=public.gdap_voice_token_context(a,id_value);
+ perform pg_temp.assert_voice(data->>'room'<>id_value::text and data->>'identity'<>'dada0000-0000-4000-8000-000000000001' and data->'credentials'->>'apiKey'='APISYNTHETICMEDIA123','opaque room + server-only synthetic credentials');checks:=checks+1;
+ perform pg_temp.voice_reject(format('select public.gdap_voice_token_context(%L,%L)',a,id_value),'53300');checks:=checks+1;
+ result:=public.gdap_voice_token_context(b,id_value);perform pg_temp.assert_voice(result->>'room'=data->>'room' and result->>'identity'<>data->>'identity','same room distinct identity');checks:=checks+1;
+ result:=public.gdap_voice_call(a,'detail',jsonb_build_object('id',id_value));perform pg_temp.assert_voice(not(result ? 'credentials') and not(result ? 'room') and not(result ? 'identity') and result->>'canControl'='true','ordinary API strips media context');checks:=checks+1;
+ result:=public.gdap_voice_call(a,'context');perform pg_temp.assert_voice(result->>'mediaEnabled'='true','media state visible');checks:=checks+1;
+ perform public.gdap_voice_call(a,'end',jsonb_build_object('id',id_value));
+ perform pg_temp.assert_voice((select cleanup_pending and not cleanup_done from gdap_private.voice_media where call_id=id_value),'hangup persists cleanup');checks:=checks+1;
+ perform pg_temp.voice_reject(format('select public.gdap_voice_token_context(%L,%L)',a,id_value),'42501');checks:=checks+1;
+ data:=public.gdap_voice_cleanup_claim(id_value);job:=data->'jobs'->0;lease_value:=(job->>'lease')::uuid;
+ perform pg_temp.assert_voice(jsonb_array_length(data->'jobs')=1 and jsonb_array_length(job->'identities')=2,'cleanup leases both identities');checks:=checks+1;
+ result:=public.gdap_voice_cleanup_claim(id_value);perform pg_temp.assert_voice(jsonb_array_length(result->'jobs')=0,'concurrent claim skips leased');checks:=checks+1;
+ perform public.gdap_voice_cleanup_finish(id_value,gen_random_uuid(),true);perform pg_temp.assert_voice((select not cleanup_done from gdap_private.voice_media where call_id=id_value),'forged lease ignored');checks:=checks+1;
+ perform public.gdap_voice_cleanup_finish(id_value,lease_value,false);perform pg_temp.assert_voice((select lease is null and not cleanup_done and ready_at>clock_timestamp() from gdap_private.voice_media where call_id=id_value),'failed provider removal retry');checks:=checks+1;
+ update gdap_private.voice_media set ready_at=clock_timestamp()-interval '1 second' where call_id=id_value;data:=public.gdap_voice_cleanup_claim(id_value);
+ perform public.gdap_voice_cleanup_finish(id_value,(data->'jobs'->0->>'lease')::uuid,true);perform pg_temp.assert_voice((select cleanup_done from gdap_private.voice_media where call_id=id_value),'cleanup success acknowledged');checks:=checks+1;
+ data:=public.gdap_voice_cleanup_claim(id_value);perform pg_temp.assert_voice(jsonb_array_length(data->'jobs')=0,'completed cleanup not repeated');checks:=checks+1;
+ result:=public.gdap_voice_call(a,'start',jsonb_build_object('target','dada0000-0000-4000-8000-000000000002','requestId',gen_random_uuid()));id_value:=(result->>'id')::uuid;
+ perform public.gdap_voice_call(b,'accept',jsonb_build_object('id',id_value));perform public.gdap_voice_token_context(a,id_value);
+ update gdap_private.voice_calls set caller_seen_at=clock_timestamp()-interval '46 seconds' where id=id_value;
+ data:=public.gdap_voice_cleanup_claim(id_value);perform pg_temp.assert_voice((select state='expired' from gdap_private.voice_calls where id=id_value) and jsonb_array_length(data->'jobs')=1,'unattended cleanup expires and leases disconnected call');checks:=checks+1;
+ result:=public.gdap_voice_call(a,'start',jsonb_build_object('target','dada0000-0000-4000-8000-000000000002','requestId',gen_random_uuid()));id_value:=(result->>'id')::uuid;
+ perform public.gdap_voice_call(b,'accept',jsonb_build_object('id',id_value));perform public.gdap_voice_token_context(a,id_value);
+ update gdap_private.configuration set value=value||jsonb_build_object('revision',gen_random_uuid()) where key='voice_provider';
+ perform gdap_private.voice_expire();perform pg_temp.assert_voice((select state='expired' from gdap_private.voice_calls where id=id_value) and (select cleanup_pending from gdap_private.voice_media where call_id=id_value),'credential rotation expires existing media');checks:=checks+1;
+ perform pg_temp.assert_voice(not has_function_privilege('anon','public.gdap_voice_token_context(text,uuid)','execute') and not has_function_privilege('authenticated','public.gdap_voice_cleanup_claim(uuid)','execute') and not has_function_privilege('service_role','public.gdap_voice_call_state(text,text,jsonb)','execute'),'server functions restricted');checks:=checks+1;
+ perform pg_temp.assert_voice((select relrowsecurity from pg_class where oid='gdap_private.voice_media'::regclass) and not has_table_privilege('anon','gdap_private.voice_media','select'),'private media RLS');checks:=checks+1;
+ insert into voice_media_checks values(checks);
+end $test$;
+select checks,'Voice media authorization, gating, rotation, lease and retry tests passed; rolled back' as result from voice_media_checks;
+rollback;

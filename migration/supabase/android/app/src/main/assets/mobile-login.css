@@ -1,0 +1,16 @@
+/* APK-only login skin. Existing fields, handlers and authentication stay intact. */
+#loginScreen.gdap-login{background:radial-gradient(ellipse at 90% 0,#ec449b16,transparent 50%),radial-gradient(ellipse at 0 90%,#43dce718,transparent 55%),#0b1425;color:#eff6ff;color-scheme:dark;padding:24px 20px;height:auto;min-height:100dvh}
+#loginScreen .login-card{background:#152439!important;color:#eff6ff;border:1px solid #2b415a;box-shadow:none;padding:24px;border-radius:20px}
+#loginScreen .login-card h2{color:#eff6ff;font-size:28px}
+#loginScreen .login-card-eyebrow{color:#43dce7}
+#loginScreen #loginSubtitle,#loginScreen #webQrStatus{color:#a9bbcf!important;font-size:14px}
+#loginScreen .login-field-label,#loginScreen #webAdminLogin summary{color:#d9e8f5;font-size:14px}
+#loginScreen #webAdminLogin{border-color:#2b415a}
+#loginScreen #webAdminLogin input{background:#0b1425!important;color:#eff6ff!important;border:1px solid #2b415a!important;min-height:52px;border-radius:12px;font-size:16px}
+#loginScreen #webAdminLogin input:focus{outline:2px solid #43dce7;outline-offset:2px;border-color:#43dce7!important}
+#loginScreen .login-primary,#loginScreen #btnLogin{background:#ec449b!important;color:#0b1425!important;box-shadow:none!important;min-height:52px;border-radius:14px;font-size:16px}
+#loginScreen .login-card-foot,#loginScreen .login-bottom,#loginScreen .login-confirm-note{color:#a9bbcf;font-size:12px}
+#loginScreen .login-qr-stage{background:#0b1425;border-color:#2b415a}
+#loginScreen .login-qr-placeholder,#loginScreen .login-qr-placeholder svg{color:#a9bbcf}
+#loginScreen #webQrCode{color:#eff6ff}
+#loginScreen button:focus-visible,#loginScreen summary:focus-visible{outline:2px solid #43dce7;outline-offset:3px}

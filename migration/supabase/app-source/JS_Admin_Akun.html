@@ -1,0 +1,43 @@
+<script>
+    function loadUsersDropdown() { 
+      gdapRun.withSuccessHandler(function(users) { 
+        var html2Kolom = ''; 
+        if (!users || users.length === 0) { html2Kolom = '<small class="text-danger">Tidak ada data teknisi.</small>'; } else {
+            users.forEach(function(u, idx) { 
+              if (u.role !== 'Administrator') { html2Kolom += '<div class="col-4 mb-1"><div class="form-check"><input class="form-check-input assign-cb" type="checkbox" value="' + u.nama + '" id="cb_' + idx + '"><label class="form-check-label text-dark small" style="cursor: pointer;" for="cb_' + idx + '">' + u.nama + '</label></div></div>'; }
+            }); html2Kolom = '<div class="row g-1">' + html2Kolom + '</div>';
+        }
+        var boxBuat = document.getElementById('assignToContainer'); if (boxBuat) { boxBuat.innerHTML = html2Kolom; boxBuat.style.maxHeight = 'none'; boxBuat.style.overflowY = 'visible'; boxBuat.style.height = 'auto'; }
+        var boxEdit = document.getElementById('editAssignToContainer'); if (boxEdit) { boxEdit.innerHTML = html2Kolom.replace(/assign-cb/g, 'edit-assign-cb').replace(/cb_/g, 'editCb_'); boxEdit.style.maxHeight = 'none'; boxEdit.style.overflowY = 'visible'; boxEdit.style.height = 'auto'; }
+      }).withFailureHandler(function(err){ console.error("Gagal memuat dropdown user: ", err.message); }).getUsersListForDropdown(); 
+    }
+
+    function loadUsersData() { 
+    var tbody = document.getElementById('usersTbody'); 
+    tbody.innerHTML = '<tr><td colspan="4" class="text-center text-primary fw-bold">Memuat...</td></tr>'; 
+    
+    gdapRun.withSuccessHandler(function(data) { 
+        if(!data || data.length === 0) { tbody.innerHTML = '<tr><td colspan="4" class="text-center">Tidak ada data</td></tr>'; return; } 
+        
+        globalUsersData = data; 
+        var html = ''; 
+        
+        data.forEach(function(row) { 
+            // PANGGIL DENGAN HURUF KECIL: row.role, row.user, row.nama
+            var badge = row.role === 'Administrator' ? 'bg-danger' : (row.role === 'Super Admin' ? 'bg-dark' : (row.role === 'Admin' ? 'bg-primary' : 'bg-success')); 
+            
+            var btnAksi = row.user === 'noc' ? '<span class="text-muted small"><i>Sistem Master</i></span>' : '<div class="btn-group"><button class="btn btn-sm btn-outline-warning" onclick="bukaEditUserModal(\'' + row.user + '\')">✏️</button><button class="btn btn-sm btn-outline-danger" onclick="hapusUser(\'' + row.user + '\')">🗑️</button></div>'; 
+            
+            html += '<tr><td><b>' + row.user + '</b></td><td>' + row.nama + '</td><td><span class="badge ' + badge + '">' + row.role + '</span></td><td>' + btnAksi + '</td></tr>'; 
+        }); 
+        
+        tbody.innerHTML = html; 
+    }).withFailureHandler(function(err){ 
+        tbody.innerHTML = '<tr><td colspan="4" class="text-center text-danger">Gagal memuat: ' + err.message + '</td></tr>'; 
+    }).getUsersListFull(); 
+}
+    function buatAkun() { var u = document.getElementById('newUser').value.trim().toLowerCase(); var p = document.getElementById('newPass').value; var n = document.getElementById('newName').value; var r = document.getElementById('newRole').value; if(!u || !p || !n) { Swal.fire({icon:'warning', text:'Semua kolom wajib diisi!'}); return; } gdapRun.withSuccessHandler(function(res) { Swal.fire('Berhasil', res, 'success'); loadUsersData(); loadUsersDropdown(); }).createUser({username: u, password: p, namaLengkap: n, role: r}); }
+    function hapusUser(u) { Swal.fire({ title: 'Hapus Akun?', icon: 'warning', showCancelButton: true, confirmButtonText: 'Hapus' }).then((res)=>{ if(res.isConfirmed) { Swal.fire({title: 'Menghapus...', didOpen:()=>{Swal.showLoading()}}); gdapRun.withSuccessHandler(function(res) { Swal.fire('Dihapus', res, 'success'); loadUsersData(); loadUsersDropdown(); }).deleteUser(u); } }); }
+    function bukaEditUserModal(u) { var user = globalUsersData.find(function(r) { return r.Username === u; }); document.getElementById('editUsername').value = user.Username; document.getElementById('editUserPass').value = user.Password; document.getElementById('editUserNameLengkap').value = user.Nama_Lengkap; document.getElementById('editUserRole').value = user.Role; editUserModal.show(); }
+    function simpanEditUser() { var u = document.getElementById('editUsername').value; var p = document.getElementById('editUserPass').value; var n = document.getElementById('editUserNameLengkap').value; var r = document.getElementById('editUserRole').value; gdapRun.withSuccessHandler(function(res) { Swal.fire('Tersimpan', res, 'success'); editUserModal.hide(); loadUsersData(); loadUsersDropdown(); }).updateUser({username: u, password: p, namaLengkap: n, role: r}); }
+</script>

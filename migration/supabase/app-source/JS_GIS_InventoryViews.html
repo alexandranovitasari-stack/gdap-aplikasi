@@ -1,0 +1,130 @@
+<script>
+(function installOpticalNetworkSuite() {
+  var root=document.getElementById('networkManagementView');
+  if(!root||document.getElementById('ocSuiteMetrics'))return;
+
+  var banner=document.createElement('div');
+  banner.className='oc-suite-banner';
+  var label=document.createElement('span');
+  label.className='oc-suite-label';
+  label.textContent='OPTICAL COMMAND / INFRASTRUCTURE';
+  var badge=document.createElement('span');
+  badge.className='oc-suite-badge';
+  badge.textContent='Inventaris & dokumentasi jaringan';
+  banner.append(label,badge);
+  root.prepend(banner);
+
+  var metrics=document.createElement('div');
+  metrics.id='ocSuiteMetrics';
+  metrics.className='oc-suite-metrics';
+  metrics.setAttribute('role','region');
+  metrics.setAttribute('aria-label','Ringkasan inventaris jaringan');
+  root.querySelector('.mg-surface').before(metrics);
+
+  var assetsPanel=document.getElementById('mgPanelAssets');
+  var assetTable=assetsPanel.querySelector('.table-responsive');
+  var cableSection=document.getElementById('mgCableSummary').closest('details');
+  var switcher=document.createElement('div');
+  switcher.className='oc-record-switch';
+  switcher.setAttribute('role','group');
+  switcher.setAttribute('aria-label','Jenis inventaris');
+  var assetsButton=document.createElement('button');
+  var cablesButton=document.createElement('button');
+  assetsButton.type=cablesButton.type='button';
+  assetsButton.setAttribute('aria-controls','ocAssetRecords');
+  cablesButton.setAttribute('aria-controls','ocCableRecords');
+  assetTable.id='ocAssetRecords';
+  cableSection.id='ocCableRecords';
+  switcher.append(assetsButton,cablesButton);
+  assetTable.before(switcher);
+  cableSection.open=true;
+  var empty=document.createElement('p');
+  empty.className='oc-no-matches';
+  empty.setAttribute('role','status');
+  empty.hidden=true;
+  assetsPanel.appendChild(empty);
+  var recordMode='assets';
+
+  function syncInventory() {
+    assetTable.hidden=recordMode!=='assets';
+    cableSection.hidden=recordMode!=='cables';
+    cableSection.open=true;
+    assetsButton.setAttribute('aria-pressed',String(recordMode==='assets'));
+    cablesButton.setAttribute('aria-pressed',String(recordMode==='cables'));
+    var data=dataMasterGIS||{};
+    assetsButton.textContent='Aset · '+(data.nodes||[]).length;
+    cablesButton.textContent='Kabel · '+(data.kabel||[]).length;
+    var rows=document.querySelectorAll(recordMode==='assets'?'#mgAssetsRows tr[data-asset-id]':'#mgCableRows tr[data-cable-id]');
+    var hasMatches=Array.from(rows).some(function(row){return !row.hidden;});
+    empty.hidden=hasMatches||gisManagementState.busy||!data.revision;
+    empty.textContent=recordMode==='assets'?'Tidak ada aset yang cocok. Sesuaikan pencarian atau lokasi.':'Tidak ada kabel yang cocok. Sesuaikan pencarian atau lokasi.';
+  }
+  assetsButton.addEventListener('click',function(){recordMode='assets';syncInventory();});
+  cablesButton.addEventListener('click',function(){recordMode='cables';syncInventory();});
+  document.getElementById('mgAssetSearch').addEventListener('input',syncInventory);
+  document.getElementById('mgAssetLocation').addEventListener('change',syncInventory);
+
+  function renderSuite() {
+    if(!gisManagementAllowed())return;
+    var data=dataMasterGIS||{};
+    var nodes=data.nodes||[];
+    var ready=!!data.revision&&!gisManagementState.busy&&!gisManagementState.error;
+    var tab=gisManagementState.tab;
+    metrics.hidden=['dc','assets','diagram'].indexOf(tab)<0;
+    metrics.replaceChildren();
+    var values;
+    if(tab==='dc') {
+      values=[
+        [nodes.filter(function(node){return /DATA CENTER|POP/i.test(node.Jenis_Node||'');}).length,'Data Center / POP'],
+        [nodes.filter(function(node){return kategoriAsetGIS(node.Jenis_Node).key==='OLT';}).length,'Perangkat OLT'],
+        [(data.slots||[]).length,'Port PON tercatat'],
+        [nodes.filter(function(node){return !!gisPopPlacement(node).parent;}).length,'Aset di dalam lokasi']
+      ];
+    } else {
+      values=[
+        [nodes.length,'Aset terdaftar'],
+        [(data.kabel||[]).length,'Segmen kabel'],
+        [nodes.filter(function(node){return kategoriAsetGIS(node.Jenis_Node).key==='ODP';}).length,'ODP terdokumentasi'],
+        [nodes.filter(function(node){return kategoriAsetGIS(node.Jenis_Node).key==='ODC';}).length,'ODC terdokumentasi']
+      ];
+    }
+    values.forEach(function(metric){
+      var card=document.createElement('div');
+      card.className='oc-suite-metric';
+      var title=document.createElement('span');
+      title.textContent=metric[1];
+      var value=document.createElement('strong');
+      value.textContent=ready?Number(metric[0]).toLocaleString('id-ID'):'—';
+      card.append(title,value);
+      metrics.appendChild(card);
+    });
+    document.querySelectorAll('#mgDataCenters article[data-asset-id]').forEach(function(card){
+      if(card.querySelector('.oc-card-icon'))return;
+      var icon=document.createElement('span');
+      icon.className='oc-card-icon';
+      icon.setAttribute('aria-hidden','true');
+      icon.innerHTML=ikonPerangkatGIS('DATA CENTER / POP',20);
+      card.prepend(icon);
+    });
+    document.querySelectorAll('#mgAssetsRows tr[data-asset-id]').forEach(function(row){
+      if(row.querySelector('.oc-port-capacity'))return;
+      var node=nodes.find(function(item){return item.ID_Node===row.dataset.assetId;});
+      if(!node||['ODC','ODP'].indexOf(kategoriAsetGIS(node.Jenis_Node).key)<0)return;
+      var capacity=document.createElement('div');
+      capacity.className='oc-port-capacity';
+      var total=node.Kapasitas_Port==null||node.Kapasitas_Port===''?'Belum tercatat':String(node.Kapasitas_Port)+' port fisik';
+      var used=node.Port_Terpakai==null||node.Port_Terpakai===''?'Pemakaian belum tercatat':String(node.Port_Terpakai)+' terpakai';
+      capacity.textContent=total+' · '+used;
+      row.children[2].appendChild(capacity);
+    });
+    syncInventory();
+  }
+  var previousRender=gisManagementRender;
+  gisManagementRender=function(){var result=previousRender.apply(this,arguments);renderSuite();return result;};
+  var previousSelect=gisManagementSelectTab;
+  gisManagementSelectTab=function(){var result=previousSelect.apply(this,arguments);renderSuite();return result;};
+  window.addEventListener('gis:load-end',renderSuite);
+  renderSuite();
+})();
+</script>
+

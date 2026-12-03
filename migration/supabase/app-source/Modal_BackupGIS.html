@@ -1,0 +1,100 @@
+<div class="modal fade" id="bkmModal" tabindex="-1" aria-labelledby="bkmTitle" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false">
+ <div class="modal-dialog modal-xl modal-dialog-scrollable modal-dialog-centered"><div class="modal-content">
+ <div class="modal-header"><h5 class="modal-title" id="bkmTitle">Kelola Backup GIS</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button></div>
+ <div class="modal-body">
+  <p class="small text-muted">Pilih kelompok backup berdasarkan waktu. Setiap kelompok berisi tab nodes, slots, kabel, dan matriks dengan kode yang sama.</p>
+  <div id="bkmError" class="alert alert-danger" role="alert" hidden></div>
+  <div class="d-flex gap-3 align-items-end flex-wrap mb-3">
+   <div><label class="form-label small" for="bkmKeep">Lindungi kelompok terbaru</label><select class="form-select form-select-sm" id="bkmKeep"><option value="3">3 kelompok</option><option value="5">5 kelompok</option><option value="10">10 kelompok</option></select></div>
+   <div><label class="form-label small" for="bkmAge">Tampilkan</label><select class="form-select form-select-sm" id="bkmAge"><option value="0">Semua waktu</option><option value="7">Lebih dari 7 hari</option><option value="30">Lebih dari 30 hari</option></select></div>
+   <button type="button" class="btn btn-sm btn-outline-secondary" id="bkmReload">Muat ulang daftar</button>
+   <button type="button" class="btn btn-sm btn-outline-primary" id="bkmSelect">Pilih backup lama</button>
+   <button type="button" class="btn btn-sm btn-outline-secondary" id="bkmClear">Bersihkan pilihan</button>
+  </div>
+  <p id="bkmSummary" class="small" role="status">Belum dimuat.</p>
+  <p class="small text-muted">Kelompok terbaru sesuai pilihan di atas dilindungi. Cadangan lengkap terakhir juga selalu disimpan. Maksimal 100 kelompok dapat diproses dalam satu pratinjau.</p>
+  <div class="table-responsive border rounded" style="max-height:46dvh;overflow:auto"><table class="table table-sm align-middle mb-0"><thead><tr><th scope="col">Pilih</th><th scope="col">Waktu / kelompok</th><th scope="col">Tab</th><th scope="col">Status</th></tr></thead><tbody id="bkmRows"></tbody></table></div>
+  <details id="bkmUnknown" class="small mt-3" hidden><summary>Tab BKP dengan nama yang tidak dikenali</summary><ul id="bkmUnknownList"></ul><p>Tab ini tidak ditawarkan untuk penghapusan massal.</p></details>
+  <section id="bkmPreview" class="border rounded p-3 mt-3" hidden aria-label="Pratinjau penghapusan">
+   <h6>Pratinjau penghapusan</h6><p id="bkmPreviewSummary" class="small"></p>
+   <div id="bkmPreviewNames" class="small mb-3" style="max-height:24dvh;overflow:auto"></div>
+   <label class="form-label small" for="bkmConfirm">Ketik HAPUS BACKUP untuk mengaktifkan tombol hapus.</label><input class="form-control form-control-sm" id="bkmConfirm" autocomplete="off" spellcheck="false" placeholder="HAPUS BACKUP">
+   <p class="small text-muted mt-2 mb-0">Hanya tab backup yang tercantum di atas akan dihapus. Menu ini tidak menyediakan tombol Urungkan.</p>
+  </section>
+  <p id="bkmProgress" class="small text-primary mt-3 mb-0" role="status"></p>
+ </div>
+ <div class="modal-footer"><span class="small text-muted me-auto" id="bkmSelection" role="status"></span><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Tutup</button><button type="button" class="btn btn-outline-primary" id="bkmPreviewButton" disabled>Pratinjau pilihan</button><button type="button" class="btn btn-danger" id="bkmDelete" disabled>Hapus backup terpilih</button></div>
+ </div></div>
+</div>
+<style>
+#bkmModal .modal-content{border-radius:16px}#bkmModal table{font-size:12px}#bkmModal th{position:sticky;top:0;background:var(--bs-body-bg,#fff);z-index:1}#bkmModal code{font-size:11px;overflow-wrap:anywhere}#bkmModal td{vertical-align:middle}#bkmModal [hidden]{display:none!important}
+body.dark-mode #bkmModal .modal-content{background:#182439;color:#e6ecf7}body.dark-mode #bkmModal{--bs-body-bg:#182439;--bs-body-color:#e6ecf7;--bs-table-bg:#182439;--bs-table-color:#e6ecf7}body.dark-mode #bkmModal table{--bs-table-bg:#182439;--bs-table-color:#e6ecf7}body.dark-mode #bkmModal .form-control,body.dark-mode #bkmModal .form-select{background:#202e47;color:#e6ecf7;border-color:#35435e}body.dark-mode #bkmModal .btn-close{filter:invert(1)}
+@media(max-width:600px){#bkmModal .modal-dialog{margin:8px}#bkmModal .modal-footer{gap:6px}#bkmModal .modal-footer button{font-size:12px}}
+</style>
+<script>
+var bkmUI={owner:"",bound:false,busy:false,deleting:false,data:null,selected:new Set(),preview:null,modal:null,seq:0};
+function bkmEl(id){return document.getElementById(id);}
+function bkmAllowed(){return typeof userLogin!=='undefined'&&userLogin.role==='Administrator'&&typeof bolehMenu==='function'&&bolehMenu('networkManagementView');}
+function bkmText(parent,tag,text,cls){var el=document.createElement(tag);if(text!==undefined)el.textContent=text;if(cls)el.className=cls;parent.appendChild(el);return el;}
+function bkmError(text){bkmEl('bkmError').textContent=text||'';bkmEl('bkmError').hidden=!text;}
+function bkmRpc(method,data,ok,fail){var token=localStorage.getItem('gdap_web_token');if(!token){fail(new Error('Silakan login kembali.'));return;}var r=google.script.run.withSuccessHandler(ok).withFailureHandler(fail);r[method](data,token);}
+function bkmInvalidate(){bkmUI.preview=null;bkmEl('bkmPreview').hidden=true;bkmEl('bkmConfirm').value='';bkmControls();}
+function bkmControls(){
+ var selected=bkmUI.data?bkmUI.data.groups.filter(function(g){return bkmUI.selected.has(g.id);}):[];
+ bkmEl('bkmSelection').textContent=selected.length+' kelompok / '+selected.reduce(function(n,g){return n+g.sheetCount;},0)+' tab dipilih';
+ ['bkmKeep','bkmAge','bkmReload','bkmSelect','bkmClear'].forEach(function(id){bkmEl(id).disabled=bkmUI.busy;});
+ document.querySelectorAll('#bkmRows input[type=checkbox]').forEach(function(box){box.disabled=bkmUI.busy||box.dataset.protected==='true';});
+ bkmEl('bkmPreviewButton').disabled=bkmUI.busy||!selected.length;
+ bkmEl('bkmDelete').disabled=bkmUI.busy||!bkmUI.preview||bkmEl('bkmConfirm').value!=='HAPUS BACKUP';
+ bkmEl('bkmConfirm').disabled=bkmUI.busy;
+ bkmEl('bkmModal').querySelectorAll('[data-bs-dismiss]').forEach(function(b){b.disabled=bkmUI.busy;});
+}
+function bkmVisible(){var days=Number(bkmEl('bkmAge').value);return bkmUI.data?bkmUI.data.groups.filter(function(g){return !days||Date.now()-g.time>days*86400000;}):[];}
+function bkmRender(){
+ var body=bkmEl('bkmRows');body.replaceChildren();var data=bkmUI.data,groups=bkmVisible();
+ if(!data){bkmEl('bkmSummary').textContent=bkmUI.busy?'Memuat daftar backup…':'Daftar belum tersedia.';bkmEl('bkmUnknown').hidden=true;bkmText(bkmText(body,'tr'),'td',bkmUI.busy?'Memuat backup…':'Daftar belum tersedia.').colSpan=4;bkmControls();return;}
+ groups.forEach(function(g){var row=bkmText(body,'tr'),pick=bkmText(row,'td'),box=document.createElement('input');box.type='checkbox';box.className='form-check-input';box.checked=bkmUI.selected.has(g.id);box.disabled=g.protected||bkmUI.busy;box.dataset.protected=String(g.protected);box.setAttribute('aria-label','Pilih '+g.id);box.onchange=function(){if(box.checked)bkmUI.selected.add(g.id);else bkmUI.selected.delete(g.id);bkmInvalidate();};pick.appendChild(box);var info=bkmText(row,'td');bkmText(info,'div',g.label,'fw-semibold');bkmText(info,'code',g.id);var detail=bkmText(info,'details');bkmText(detail,'summary','Lihat nama tab');g.sheets.forEach(function(s){bkmText(detail,'div',s.name,'small');});bkmText(row,'td',g.sheetCount+' / 4');var status=bkmText(row,'td');bkmText(status,'span',g.complete?'Lengkap':'Tidak lengkap','badge '+(g.complete?'bg-success':'bg-warning text-dark'));if(g.protected)bkmText(status,'div','Dilindungi: '+g.reason,'small text-muted mt-1');});
+ if(!groups.length)bkmText(bkmText(body,'tr'),'td','Tidak ada kelompok backup pada filter ini.').colSpan=4;
+ bkmEl('bkmSummary').textContent=data.groups.length+' kelompok · '+data.totalSheets+' tab backup · '+data.protectedGroups+' kelompok dilindungi';
+ bkmEl('bkmUnknown').hidden=!data.unknown.length;var list=bkmEl('bkmUnknownList');list.replaceChildren();data.unknown.forEach(function(name){bkmText(list,'li',name);});bkmControls();
+}
+function bkmLoad(){
+ if(bkmUI.busy||!bkmAllowed())return;bkmUI.busy=true;var seq=++bkmUI.seq,token=localStorage.getItem('gdap_web_token');bkmError('');bkmUI.selected.clear();bkmInvalidate();bkmRender();
+ bkmRpc('getBackupGIS',{keep:Number(bkmEl('bkmKeep').value)},function(data){if(seq!==bkmUI.seq||token!==localStorage.getItem('gdap_web_token'))return;bkmUI.busy=false;bkmUI.data=data;bkmRender();},function(e){if(seq!==bkmUI.seq||token!==localStorage.getItem('gdap_web_token'))return;bkmUI.busy=false;bkmUI.data=null;bkmError(e.message||String(e));bkmRender();});
+}
+function bkmOpen(){
+ if(!bkmAllowed())return;
+ var owner=localStorage.getItem('gdap_web_token')||'';if(owner!==bkmUI.owner){bkmUI.owner=owner;bkmUI.seq++;bkmUI.busy=false;bkmUI.deleting=false;bkmUI.data=null;bkmUI.selected.clear();bkmInvalidate();}
+ if(!bkmUI.bound){bkmBind();bkmUI.bound=true;}
+ bkmUI.modal=bootstrap.Modal.getOrCreateInstance(bkmEl('bkmModal'));bkmUI.modal.show();bkmEl('bkmProgress').textContent='';bkmLoad();
+}
+function bkmPreview(){
+ if(bkmUI.busy||!bkmUI.selected.size)return;bkmUI.busy=true;bkmError('');bkmInvalidate();bkmControls();var seq=bkmUI.seq,token=localStorage.getItem('gdap_web_token');
+ bkmRpc('previewHapusBackupGIS',{keep:Number(bkmEl('bkmKeep').value),ids:Array.from(bkmUI.selected)},function(plan){if(seq!==bkmUI.seq||token!==localStorage.getItem('gdap_web_token'))return;bkmUI.busy=false;bkmUI.preview=plan;bkmEl('bkmPreview').hidden=false;bkmEl('bkmPreviewSummary').textContent=plan.groupCount+' kelompok / '+plan.sheetCount+' tab akan dihapus. Pratinjau berlaku 10 menit.';var names=bkmEl('bkmPreviewNames');names.replaceChildren();plan.groups.forEach(function(g){bkmText(names,'strong',g.label);var ul=bkmText(names,'ul');g.sheets.forEach(function(s){bkmText(ul,'li',s.name);});});bkmControls();},function(e){if(seq!==bkmUI.seq||token!==localStorage.getItem('gdap_web_token'))return;bkmUI.busy=false;bkmError(e.message||String(e));bkmControls();});
+}
+function bkmDelete(){
+ if(bkmUI.busy||!bkmUI.preview||bkmEl('bkmConfirm').value!=='HAPUS BACKUP'||!bkmAllowed())return;
+ var plan=bkmUI.preview,seq=bkmUI.seq,token=localStorage.getItem('gdap_web_token');bkmUI.busy=true;bkmUI.deleting=true;bkmError('');bkmControls();
+ function stop(message){bkmUI.busy=false;bkmUI.deleting=false;bkmInvalidate();bkmError(message);bkmControls();}
+ function step(){
+  bkmRpc('hapusBackupGIS',{plan:plan.plan,confirm:'HAPUS BACKUP'},function(result){
+   if(seq!==bkmUI.seq)return;
+   if(token!==localStorage.getItem('gdap_web_token')){stop('Sesi berubah. Muat ulang daftar untuk memeriksa hasil terakhir.');return;}
+   bkmEl('bkmProgress').textContent=result.completedGroups+' / '+plan.groupCount+' kelompok selesai · '+result.deletedSheets+' tab dihapus'+(result.missingSheets?' · '+result.missingSheets+' tab sudah tidak ada':'');
+   if(result.error){stop(result.error+' Muat ulang daftar sebelum melanjutkan.');return;}
+   if(!result.done){step();return;}
+   bkmUI.busy=false;bkmUI.deleting=false;bkmInvalidate();bkmLoad();
+  },function(e){if(seq!==bkmUI.seq)return;stop((e.message||String(e))+'. Muat ulang daftar untuk memeriksa tab yang tersisa.');});
+ }
+ step();
+}
+function bkmBind(){
+ bkmEl('bkmReload').onclick=bkmLoad;bkmEl('bkmKeep').onchange=bkmLoad;
+ bkmEl('bkmAge').onchange=function(){bkmUI.selected.clear();bkmInvalidate();bkmRender();};
+ bkmEl('bkmSelect').onclick=function(){bkmUI.selected.clear();bkmVisible().filter(function(g){return !g.protected;}).slice().reverse().slice(0,100).forEach(function(g){bkmUI.selected.add(g.id);});bkmInvalidate();bkmRender();};
+ bkmEl('bkmClear').onclick=function(){bkmUI.selected.clear();bkmInvalidate();bkmRender();};
+ bkmEl('bkmPreviewButton').onclick=bkmPreview;bkmEl('bkmConfirm').oninput=bkmControls;bkmEl('bkmDelete').onclick=bkmDelete;
+ bkmEl('bkmModal').addEventListener('hide.bs.modal',function(e){if(bkmUI.busy)e.preventDefault();});
+ bkmEl('bkmModal').addEventListener('hidden.bs.modal',function(){bkmInvalidate();var b=bkmEl('mgBackup');if(b)b.focus();});
+}
+</script>

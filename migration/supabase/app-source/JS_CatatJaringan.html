@@ -1,0 +1,117 @@
+<script>
+var capUI={bound:false,busy:false,saved:false,review:null,summary:null,pending:null,revision:'',owner:'',key:'',requestId:'',restoring:false,seq:0};
+function capEl(id){return document.getElementById(id);}
+function capAllowed(edit){return typeof aksesSaya!=='undefined'&&aksesSaya.jaringan&&aksesSaya.jaringan.lihat&&aksesSaya.jaringan.tambah&&(!edit||aksesSaya.jaringan.edit);}
+function capId(){return Array.from(crypto.getRandomValues(new Uint8Array(16))).map(function(n){return n.toString(16).padStart(2,'0');}).join('');}
+function capState(){var v={};capEl('capForm').querySelectorAll('input,select,textarea').forEach(function(e){v[e.id]=e.value;});return v;}
+function capStorageKey(){return 'gdap_capture_v1_'+encodeURIComponent((localStorage.getItem('gdap_nama')||'')+'|'+(localStorage.getItem('gdap_role')||''));}
+function capMessage(text,error){var e=capEl('capMessage');e.hidden=!text;e.className='alert '+(error?'alert-danger':'alert-info');e.textContent=text||'';}
+function capDraft(){
+ if(capUI.restoring||capUI.saved||!capUI.owner||capUI.owner!==localStorage.getItem('gdap_web_token'))return;
+ try{localStorage.setItem(capUI.key,JSON.stringify({values:capState(),requestId:capUI.requestId,revision:capUI.revision,pending:capUI.pending}));capEl('capDraftState').textContent='Draft tersimpan di perangkat ini';}
+ catch(e){capEl('capDraftState').textContent='Penyimpanan draft tidak tersedia. Jangan tutup sebelum menyimpan.';}
+}
+function capPorts(){
+ var s=capEl('capSource').value.trim(),sel=capEl('capPort'),old=sel.value;sel.replaceChildren();capOption(sel,'','Belum diketahui / catat kabel dahulu');
+ (dataMasterGIS.matriks||[]).filter(function(r){return r.ID_Node===s&&r.Status_Core==='Idle'&&r.Kondisi_Core!=='Rusak'&&(!r.Arah_Out||r.Arah_Out==='Dropcore Pelanggan (ONT)');}).forEach(function(r){
+ var type=String(r.Tipe_Sambungan||'').split(/\s*\|\s*Port\s*:/i)[0].trim(),port=(String(r.Tipe_Sambungan||'').match(/\|\s*Port\s*:\s*(\d+)\s*$/i)||[])[1]||r.Core_Out||r.Core_In;
+ var key=JSON.stringify([String(r.ID_Node).trim().toUpperCase(),String(r.Arah_In).trim().toUpperCase(),Number(r.Core_In),type.toUpperCase(),Number(port)]);
+ capOption(sel,key,type+' · Port '+port+' · '+r.Arah_In+' / Core '+r.Core_In);
+ });if(Array.from(sel.options).some(function(o){return o.value===old;}))sel.value=old;
+}
+function capOption(parent,value,label){var o=document.createElement('option');o.value=value;o.textContent=label;parent.appendChild(o);return o;}
+function capVisibility(){var fresh=capEl('capMode').value==='new',kind=capEl('capKind').value,split=/^(ODP|ODC)$/.test(kind);
+ capEl('capNew').hidden=!fresh;capEl('capExisting').hidden=fresh;capEl('capSplitterBox').hidden=!split;
+ capEl('capCableFields').hidden=!capEl('capSource').value.trim()||fresh&&kind==='TIANG';
+ capEl('capDeviceCapacityBox').hidden=!fresh||kind==='ONT'||kind==='TIANG'||split&&capEl('capSplitter').value!=='0';
+}
+function capPayload(){
+ var fresh=capEl('capMode').value==='new',kind=capEl('capKind').value;
+ return {requestId:capUI.requestId,revision:capUI.revision,target:fresh?'':capEl('capTarget').value.trim(),source:fresh&&kind==='TIANG'?'':capEl('capSource').value.trim(),
+ sourcePort:fresh&&kind==='TIANG'?'':capEl('capPort').value,kind:kind,name:capEl('capName').value.trim(),gps:capEl('capGps').value.trim(),splitter:/^(ODP|ODC)$/.test(kind)?capEl('capSplitter').value:'0',
+ capacity:capEl('capCapacity').value,deviceCapacity:capEl('capDeviceCapacity').value,core:capEl('capCore').value,length:capEl('capLength').value,note:capEl('capNote').value.trim(),physical:capEl('capPhysical').value};
+}
+function capValidate(p){
+ if(!capAllowed(!!p.sourcePort))throw Error(p.sourcePort?'Alokasi port memerlukan izin Edit jaringan. Anda dapat mencatat kabel dahulu.':'Akun ini tidak memiliki izin menambah data jaringan.');
+ if(capEl('capMode').value==='existing'&&!p.target)throw Error('Pilih perangkat tujuan yang sudah ada.');
+ if(!p.target&&!p.name)throw Error('Isi nama lokasi atau pelanggan.');
+ if(p.source&&!dataMasterGIS.nodes.some(function(n){return n.ID_Node===p.source;}))throw Error('Pilih kode perangkat asal dari daftar.');
+ if(p.target&&!dataMasterGIS.nodes.some(function(n){return n.ID_Node===p.target;}))throw Error('Pilih kode perangkat tujuan dari daftar.');
+ if(p.source===p.target&&p.source)throw Error('Asal dan tujuan harus berbeda.');
+ if(!capEl('capFields').checkValidity())throw Error('Periksa nilai angka pada kolom yang diisi.');
+}
+function capBusy(b){capUI.busy=b;capEl('capFields').disabled=b||!!capUI.pending||capUI.saved;['capReview','capSave','capAnother','capDiagram','capReload','capClose'].forEach(function(id){capEl(id).disabled=b;});capEl('capReview').textContent=b?'Memeriksa…':'Periksa ringkasan';capEl('capSave').textContent=b?'Menyimpan…':capUI.pending?'Periksa & kirim ulang':'Simpan rangkaian';}
+function capCurrent(owner,seq){return owner===capUI.owner&&owner===localStorage.getItem('gdap_web_token')&&seq===capUI.seq&&capAllowed(false);}
+function capRender(s){
+ capUI.summary=s;capEl('capSummary').replaceChildren();capEl('capFollowup').hidden=false;capEl('capTodo').replaceChildren();
+ var route=document.createElement('p');route.className='cap-route';route.textContent=s.sumber+' → '+s.nama;capEl('capSummary').appendChild(route);
+ var dl=document.createElement('dl');capEl('capSummary').appendChild(dl);[['Perangkat',s.node],['Kabel',s.kabelBaru||'Belum dicatat'],['Sambungan asal',s.portAsal],['Splitter',s.splitter],['Core kabel masuk',s.core||'Belum ditentukan'],['Kondisi fisik',s.kondisi],['Kelengkapan data',s.status]].forEach(function(pair){var dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=pair[0];dd.textContent=pair[1];dl.appendChild(dt);dl.appendChild(dd);});
+ (s.tindakLanjut||[]).forEach(function(t){var li=document.createElement('li');li.textContent=t;capEl('capTodo').appendChild(li);});
+ capEl('capBadge').textContent=capUI.saved?'Tersimpan · perlu dilengkapi':'Siap diperiksa';capEl('capBadge').className='badge '+(capUI.saved?'bg-success':'bg-primary');
+}
+function capReview(){
+ if(capUI.busy||capUI.pending)return;var p=capPayload();try{capValidate(p);}catch(e){capMessage(e.message,true);return;}
+ capDraft();capBusy(true);capMessage('Memeriksa aset dan ketersediaan sambungan…');var owner=capUI.owner,seq=++capUI.seq;
+ gdapRun.withSuccessHandler(function(s){if(!capCurrent(owner,seq))return;capUI.review=JSON.stringify(p);capRender(s);capBusy(false);capEl('capSave').hidden=false;capMessage('Periksa hasil di ringkasan, lalu simpan sekali. Bagian yang belum diketahui tetap menjadi tindak lanjut.');})
+ .withFailureHandler(function(e){if(!capCurrent(owner,seq))return;capUI.review=null;capBusy(false);capEl('capSave').hidden=true;capMessage(e.message,true);capEl('capReload').hidden=false;}).pratinjauCatatJaringan(p);
+}
+function capSaved(r){
+ capUI.pending=null;capUI.saved=true;capUI.review=null;
+ try{localStorage.removeItem(capUI.key);}catch(e){}capRender(r.ringkasan);capBusy(false);capEl('capReview').hidden=true;capEl('capSave').hidden=true;capEl('capReload').hidden=true;capEl('capAnother').hidden=false;capEl('capDiagram').hidden=false;capEl('capDraftState').textContent='Tersimpan · '+r.idOperasi;capMessage(r.message);refreshPetaGIS();
+}
+function capCheckStatus(){
+ if(capUI.busy||!capUI.pending)return;var p=capUI.pending,owner=capUI.owner,seq=++capUI.seq;capBusy(true);
+ gdapRun.withSuccessHandler(function(r){if(!capCurrent(owner,seq))return;if(r.tersimpan){capSaved(r);return;}
+ capUI.pending=null;capUI.review=null;capBusy(false);capEl('capSave').hidden=true;capEl('capReview').hidden=false;capEl('capReload').hidden=true;capMessage('Belum ada pencatatan yang dikonfirmasi untuk pengiriman ini. Data dimuat ulang; perbaiki isian lalu periksa ringkasan.');capDraft();refreshPetaGIS();})
+ .withFailureHandler(function(e){if(!capCurrent(owner,seq))return;capBusy(false);capMessage('Status belum dapat diperiksa. '+e.message,true);}).statusCatatJaringan(p);
+}
+function capSave(){
+ if(capUI.busy)return;var p=capUI.pending||capPayload();
+ if(!capUI.pending&&JSON.stringify(p)!==capUI.review){capMessage('Isian berubah. Periksa ringkasan lagi.',true);return;}
+ capUI.pending=p;capDraft();capBusy(true);capMessage('Menyimpan perangkat, kabel, dan sambungan bersama…');var owner=capUI.owner,seq=++capUI.seq;
+ gdapRun.withSuccessHandler(function(r){if(capCurrent(owner,seq))capSaved(r);})
+ .withFailureHandler(function(e){if(!capCurrent(owner,seq))return;capBusy(false);capEl('capSave').hidden=false;capEl('capReview').hidden=true;capEl('capReload').hidden=false;capEl('capReload').textContent='Periksa status penyimpanan';capMessage('Penyimpanan belum dikonfirmasi. '+e.message+' Periksa status penyimpanan untuk melanjutkan, atau kirim ulang isian yang sama tanpa membuat data ganda.',true);capDraft();}).simpanCatatJaringan(p);
+}
+function capOpen(similar){
+ if(!capAllowed(false)){Swal.fire('Akses terbatas','Pendataan memerlukan izin Lihat dan Tambah jaringan.','info');return;}
+ if(!dataMasterGIS||!dataMasterGIS.revision){Swal.fire('Data belum siap','Tunggu data jaringan selesai dimuat.','info');return;}
+ if(document.querySelector('.modal.show')&&!similar){Swal.fire('Selesaikan layar yang terbuka','Simpan atau tutup pengaturan sebelum mencatat jaringan.','info');return;}
+ capBind();var previous=similar?capState():null;capUI.owner=localStorage.getItem('gdap_web_token')||'';capUI.key=capStorageKey();capUI.revision=dataMasterGIS.revision;capUI.requestId=capId();capUI.saved=false;capUI.pending=null;capUI.review=null;capUI.summary=null;capUI.restoring=true;capUI.seq++;
+ capEl('capForm').reset();capEl('capNodes').replaceChildren();(dataMasterGIS.nodes||[]).forEach(function(n){capOption(capEl('capNodes'),n.ID_Node,n.ID_Node+' · '+n.Nama_Lokasi);});
+ var saved=null;if(!similar)try{saved=JSON.parse(localStorage.getItem(capUI.key)||'null');}catch(e){capMessage('Draft tidak dapat dibaca. Mulai pencatatan baru.',true);}
+ var values=previous||saved&&saved.values;
+ if(values)Object.keys(values).forEach(function(id){var el=capEl(id);if(el&&id!=='capPort')el.value=values[id];});
+ if(previous){capEl('capName').value='';capEl('capGps').value='';capEl('capTarget').value='';capEl('capMode').value='new';capEl('capNote').value='';capEl('capLength').value='';}
+ capPorts();if(values&&values.capPort&&!similar)capEl('capPort').value=values.capPort;
+ if(saved&&/^[a-f0-9]{32}$/i.test(saved.requestId||'')){capUI.requestId=saved.requestId;if(saved.pending){capUI.pending=saved.pending;capUI.revision=saved.revision;}}
+ capVisibility();capUI.restoring=false;capMessage(capUI.pending?'Ada pengiriman yang belum dikonfirmasi. Periksa & kirim ulang untuk mengambil hasil atau menyelesaikan penyimpanan tanpa duplikasi.':saved?'Draft sebelumnya dipulihkan. Periksa kembali data sebelum menyimpan.':'');
+ capEl('capSummary').innerHTML='<p class="cap-help">Periksa ringkasan untuk melihat rangkaian yang akan disimpan.</p>';capEl('capBadge').textContent='Draft';capEl('capBadge').className='badge bg-secondary';capEl('capFollowup').hidden=true;capEl('capAnother').hidden=true;capEl('capDiagram').hidden=true;capEl('capReload').hidden=!capUI.pending;capEl('capReload').textContent=capUI.pending?'Periksa status penyimpanan':'Muat data terbaru';capEl('capReview').hidden=!!capUI.pending;capEl('capSave').hidden=!capUI.pending;capBusy(false);capDraft();bootstrap.Modal.getOrCreateInstance(capEl('captureModal')).show();
+}
+function capBind(){if(capUI.bound)return;capUI.bound=true;
+ capEl('capForm').addEventListener('submit',function(e){e.preventDefault();capReview();});
+ function changed(e){if(capUI.busy||capUI.pending||capUI.saved)return;if(e.target.id==='capSource')capPorts();capVisibility();capUI.review=null;capEl('capSave').hidden=true;capEl('capBadge').textContent='Draft berubah';capDraft();}
+ capEl('capForm').addEventListener('input',changed);capEl('capForm').addEventListener('change',changed);
+ capEl('capReview').onclick=capReview;capEl('capSave').onclick=capSave;capEl('capAnother').onclick=function(){capOpen(true);};
+ capEl('capReload').onclick=function(){if(capUI.pending){capCheckStatus();return;}capMessage('Memuat data terbaru. Draft tetap tersimpan.');refreshPetaGIS();};
+ capEl('capDiagram').onclick=function(){var id=capUI.summary&&capUI.summary.node;if(!dataMasterGIS.nodes.some(function(n){return n.ID_Node===id;})){capMessage('Data hasil sedang dimuat. Coba kembali sebentar lagi.');return;}capEl('captureModal').addEventListener('hidden.bs.modal',function(){gisManagementOpen(id,'diagram');},{once:true});bootstrap.Modal.getOrCreateInstance(capEl('captureModal')).hide();};
+ capEl('capGpsButton').onclick=function(){if(!navigator.geolocation){capMessage('GPS tidak tersedia. Isi koordinat atau lengkapi nanti.',true);return;}var owner=capUI.owner,seq=capUI.seq;this.disabled=true;navigator.geolocation.getCurrentPosition(function(p){capEl('capGpsButton').disabled=false;if(!capCurrent(owner,seq)||capUI.pending||capUI.saved||capUI.busy)return;capEl('capGps').value=p.coords.latitude.toFixed(6)+', '+p.coords.longitude.toFixed(6);capEl('capGps').dispatchEvent(new Event('input',{bubbles:true}));capMessage('Lokasi diambil. Akurasi GPS sekitar '+Math.round(p.coords.accuracy)+' meter.');},function(){capEl('capGpsButton').disabled=false;if(capCurrent(owner,seq))capMessage('Lokasi belum diperoleh. Anda dapat mengisi manual atau melengkapinya nanti.',true);},{enableHighAccuracy:true,timeout:15000});};
+ capEl('captureModal').addEventListener('hide.bs.modal',function(e){if(capUI.busy){e.preventDefault();return;}capDraft();});
+ window.addEventListener('gis:load-end',function(){if(capUI.owner!==localStorage.getItem('gdap_web_token')||capUI.pending||capUI.saved)return;capUI.revision=dataMasterGIS.revision;capUI.review=null;capEl('capSave').hidden=true;capPorts();capDraft();});
+}
+function capTasks(){
+ var box=capEl('capTasks');if(!box||!capAllowed(false))return;box.replaceChildren();
+ var records=(dataMasterGIS.nodes||[]).filter(function(n){return n.Pendataan_JSON;});
+ if(!records.length){var empty=document.createElement('p');empty.className='alert alert-info';empty.textContent='Belum ada hasil pencatatan terpandu. Mulai dengan Catat jaringan.';box.appendChild(empty);return;}
+ records.forEach(function(n){var meta;try{meta=JSON.parse(n.Pendataan_JSON).ringkasan;}catch(e){return;}if(!meta)return;
+ var card=document.createElement('article');card.className='cap-launch';box.appendChild(card);var title=document.createElement('h4');title.textContent=n.Nama_Lokasi+' · '+n.ID_Node;title.className='fs-6';card.appendChild(title);
+ var cable=(dataMasterGIS.kabel||[]).find(function(k){return k.ID_Kabel===meta.kabelBaru;}),rows=(dataMasterGIS.matriks||[]).filter(function(r){return r.ID_Node===n.ID_Node;}),todo=[];
+ if(!n.Koordinat_GPS)todo.push('Lokasi GPS belum dicatat');if(!n.Foto_Lokasi)todo.push('Foto lokasi belum dilampirkan');
+ if(!cable)todo.push('Lengkapi kabel dan sumber jaringan');else{var route=[];try{route=JSON.parse(cable.Jalur_Koordinat||'[]');}catch(e){}if(route.length<2)todo.push('Gambar rute kabel');if(!Number(cable.Panjang_Kabel_M))todo.push('Panjang kabel belum diukur');
+ if(!(dataMasterGIS.matriks||[]).some(function(r){return r.ID_Node===cable.Dari_Node&&r.Arah_Out===cable.ID_Kabel&&/^(Aktif|Rusak)$/.test(r.Status_Core);}))todo.push('Pilih port/core asal');if(!rows.some(function(r){return r.Arah_In===cable.ID_Kabel;}))todo.push('Lengkapi sambungan pada tujuan');}
+ if(!rows.some(function(r){return r.Mode_Redaman==='Ukur';}))todo.push('Hasil ukur lapangan belum dicatat');
+ var p=document.createElement('p');p.textContent=todo.length?'Perlu dilengkapi: '+todo.join(' · '):'Data dasar tersedia. Periksa kondisi dan hasil ukur sebelum menyimpulkan layanan normal.';card.appendChild(p);
+ [['Perangkat / GPS','device'],['Diagram sambungan','diagram'],['Kabel / rute','cables']].forEach(function(a){if(a[1]==='device'&&!capAllowed(true))return;var b=document.createElement('button');b.type='button';b.className='btn btn-sm btn-outline-primary me-2 mb-2';b.textContent=a[0];b.onclick=function(){gisManagementOpen(n.ID_Node,a[1]);};card.appendChild(b);});
+ });
+}
+(function(){var launch=document.getElementById('capLaunch');if(launch)launch.onclick=function(){capOpen(false);};var next=capEl('capContinue');if(next)next.onclick=function(){var box=capEl('capTasks');box.hidden=!box.hidden;if(!box.hidden)capTasks();};window.addEventListener('gis:load-end',capTasks);})();
+</script>

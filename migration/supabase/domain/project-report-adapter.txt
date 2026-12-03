@@ -1,0 +1,46 @@
+ // Candidate-only project report compatibility. Production GAS stays immutable.
+ function projectReportRecord_(id){
+  if(typeof id!=='string'||!id.trim()||id.length>150)throw Error('ID proyek tidak valid.');
+  var sheet=workbook.getSheetByName('WO_Proyek'),rows=sheet&&sheet.getDataRange().getValues(),matches=[];
+  if(rows)rows.slice(1).forEach(function(row,index){if(String(row[0]).trim()===id.trim())matches.push({sheet,headers:rows[0],row,index:index+2});});
+  if(matches.length>1)throw Error('ID proyek tidak unik.');return matches[0]||null;
+ }
+ function projectParticipantOptions_(){
+  var users=workbook.getSheetByName('Users'),counts={},names=[];
+  if(!users)return names;
+  users.getDataRange().getValues().slice(1).forEach(function(row){var name=String(row[2]||'').trim(),role=normalisasiRole_(row[3]);if(!name||!['Teknisi','Admin','Super Admin'].includes(role))return;var key=name.toLowerCase();counts[key]=(counts[key]||0)+1;names.push(name);});
+  return names.filter(function(name){return counts[name.toLowerCase()]===1;}).sort();
+ }
+ function getWorkOrderById_(id){
+  var found=projectReportRecord_(id);
+  if(found){var r=found.row;return {ID_WO:r[0],Tipe_Tiket:'PROYEK',Nama_Pelanggan:r[2]||'',Wilayah:r[3]||'',Alamat:r[4]||'',No_ODP:r[5]||'',Jenis_Masalah:r[6]||'',Nama_Teknisi:r[7]||'',Catatan_Tugas:r[8]||'',Bukti_Foto_Pekerjaan:r[9]||'',Status_Pengerjaan:r[10]||'Baru',Waktu_Selesai:r[11]||'',Material_Digunakan:r[12]||'',Lokasi_Aktual_GPS:r[13]||'',Tim_Pelaksana:r[found.headers.indexOf('Tim_Pelaksana')]||'',Pilihan_Pelaksana:projectParticipantOptions_(),reportVersion:androidGpsHash_(JSON.stringify(r))};}
+  var sheet=workbook.getSheetByName('WorkOrders'),rows=sheet&&sheet.getDataRange().getValues();if(!rows)return null;
+  var headers=rows[0],r=rows.slice(1).find(function(row){return String(row[0]).trim()===id.trim();});if(!r)return null;
+  return {Nama_Pelanggan:r[headers.indexOf('Nama_Pelanggan')]||'-',Jenis_Masalah:r[headers.indexOf('Jenis_Masalah')]||'-',No_ODP:r[headers.indexOf('No_ODP')]||'-',Nama_Teknisi:r[headers.indexOf('Nama_Teknisi')]||'-',Tim_Pelaksana:r[headers.indexOf('Tim_Pelaksana')]||'',Pilihan_Pelaksana:projectParticipantOptions_()};
+ }
+ function updateLaporanProyek_(input){
+  if(!input||typeof input!=='object'||Array.isArray(input))throw Error('Laporan proyek tidak valid.');
+  var found=projectReportRecord_(input.idProyek);if(!found)throw Error('Proyek tidak ditemukan.');
+  if(input.reportVersion!==androidGpsHash_(JSON.stringify(found.row)))throw Object.assign(Error('Data proyek berubah. Muat ulang sebelum menyimpan laporan.'),{code:'CONFLICT'});
+  if(!['Selesai','Pending'].includes(input.statusAkhir))throw Error('Status laporan tidak valid.');
+  function field(name,max,required){var value=input[name];if(typeof value!=='string'||value.length>max||required&&!value.trim())throw Error('Isian '+name+' tidak valid.');return value.trim();}
+  var location=field('lokasiAktual',100,true),parts=location.split(',').map(function(v){return Number(v.trim());});
+  if(!/^-?\d+(?:\.\d+)?\s*,\s*-?\d+(?:\.\d+)?$/.test(location)||parts.length!==2||!parts.every(Number.isFinite)||Math.abs(parts[0])>90||Math.abs(parts[1])>180)throw Error('Koordinat GPS tidak valid.');
+  var notes=field('catatan',4000,true),material=field('material',2000,false),photos=input.kumpulanFoto;
+  reportValidateFields_(input,true);
+  if(!Array.isArray(photos)||photos.length>10||!photos.length&&!String(found.row[9]||'').includes('gdap-file:')||photos.some(function(p){return !p||typeof p.dataBase64!=='string'||p.dataBase64.length<100||!['image/jpeg','image/png','image/webp'].includes(p.mimeType);}))throw Error('Bukti foto wajib tersedia; maksimal 10 gambar baru.');
+  var participants=input.pelaksana,eligible=projectParticipantOptions_();
+  if(participants!==undefined&&(!Array.isArray(participants)||participants.length<1||participants.length>20||new Set(participants).size!==participants.length||participants.some(function(name){return typeof name!=='string'||!eligible.includes(name);})))throw Error('Pilih minimal satu pelaksana dari daftar karyawan aktif yang tersedia (maksimal 20).');
+  var references=photos.map(function(p,index){return saveFileToDrive_(p.dataBase64,String(found.row[0])+'_hasil_'+index);});
+  var time=Utilities.formatDate(new Date(),'GMT+7','dd/MM/yyyy HH:mm:ss'),original=String(found.row[8]||'').split('\n[HASIL]: ')[0],row=found.row;
+  // Keep authoritative title, area and assigned team. A report cannot reassign
+  // a task by submitting another employee name or editing its identity fields.
+  row[8]=original+'\n[HASIL]: '+notes;if(references.length)row[9]=references.join(' \n');row[10]=input.statusAkhir;row[11]=input.statusAkhir==='Selesai'?time:'';row[12]=material;row[13]=location;
+  if(participants!==undefined){var participantIndex=found.headers.indexOf('Tim_Pelaksana');if(participantIndex<0){participantIndex=found.headers.length;found.headers.push('Tim_Pelaksana');found.sheet.getRange(1,1,1,found.headers.length).setValues([found.headers]);}while(row.length<=participantIndex)row.push('');row[participantIndex]=participants.join(', ');}
+  found.sheet.getRange(found.index,1,1,row.length).setValues([row]);
+  var message='<b>LAPORAN PROYEK '+escapeHtml_(input.statusAkhir.toUpperCase())+'</b>\nID: '+escapeHtml_(row[0])+'\nPekerjaan: '+escapeHtml_(row[2])+'\nTim: '+escapeHtml_(participants===undefined?row[found.headers.indexOf('Tim_Pelaksana')]||row[7]:participants.join(', '))+'\nCatatan: '+escapeHtml_(notes.slice(0,500));
+  var settings=getPengaturanSistem_(),token=settings.token_telegram,chat=settings.chatid_noc;
+  if(token&&chat){var payload={chat_id:String(chat)},media=[];photos.forEach(function(photo,index){payload['media'+index]=Utilities.newBlob(Utilities.base64Decode(photo.dataBase64),photo.mimeType,'project-'+index);var item={type:'photo',media:'attach://media'+index};if(index===0){item.caption=message;item.parse_mode='HTML';}media.push(item);});payload.media=JSON.stringify(media);UrlFetchApp.fetch('https://api.telegram.org/bot'+token+'/sendMediaGroup',{method:'post',payload,muteHttpExceptions:true});}
+  else sendTelegramMessage_(message,false);
+  return {sukses:true,status:input.statusAkhir,reportVersion:androidGpsHash_(JSON.stringify(found.sheet.getRange(found.index,1,1,row.length).getValues()[0])),notice:'Laporan tersimpan.'};
+ }

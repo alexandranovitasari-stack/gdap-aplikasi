@@ -1,0 +1,523 @@
+package id.gdap.woabsensi
+
+import android.Manifest
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.pm.ServiceInfo
+import android.os.Build
+import android.os.Handler
+import android.os.IBinder
+import android.os.Looper
+import android.os.PowerManager
+import android.os.SystemClock
+import io.livekit.android.LiveKit
+import io.livekit.android.events.RoomEvent
+import io.livekit.android.events.collect
+import io.livekit.android.room.Room
+import io.livekit.android.room.track.VideoTrack
+import io.livekit.android.room.track.Track
+import io.livekit.android.room.track.RemoteTrackPublication
+import io.livekit.android.room.track.LocalVideoTrackOptions
+import io.livekit.android.room.track.VideoCaptureParameter
+import io.livekit.android.renderer.TextureViewRenderer
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.UUID
+import java.util.concurrent.Executors
+
+class VoiceRoomService : Service() {
+    data class VideoEntry(val key: String,val name: String,val track: VideoTrack,val local: Boolean)
+    companion object {
+        const val CHANNEL = "gdap-room-active-v1"
+        const val STATE_EVENT = "id.gdap.NATIVE_VOICE_ROOM_STATE"
+        private const val NOTIFICATION = 7003
+        @Volatile private var activeService: VoiceRoomService? = null
+        @Volatile private var liveId = ""
+        @Volatile private var liveRequestId = ""
+        @Volatile private var liveTitle = ""
+        @Volatile private var liveState = "idle"
+        @Volatile private var liveMuted = true
+        @Volatile private var liveCanPublish = false
+        @Volatile private var liveSpeakerSeat = 0
+        @Volatile private var liveCamera = false
+        @Volatile private var liveWalkie = false
+        @Volatile private var liveMessage = ""
+        @Volatile private var liveSessionTag = ""
+
+        @JvmStatic fun snapshot(): JSONObject = JSONObject()
+            .put("id",liveId).put("requestId",liveRequestId).put("title",liveTitle)
+            .put("state",liveState).put("muted",liveMuted).put("canPublish",liveCanPublish)
+            .put("walkie",liveWalkie).put("message",liveMessage).put("camera",liveCamera).put("speakerSeat",if(liveSpeakerSeat>0)liveSpeakerSeat else JSONObject.NULL)
+
+        @JvmStatic fun videoVisible(id: String,tag: String,visible: Boolean) {
+            activeService?.let { service -> service.handler.post { if(service.owned(id,tag))service.setVideoVisible(visible) } }
+        }
+        @JvmStatic fun camera(id: String,tag: String,enabled: Boolean) {
+            activeService?.let { service -> service.handler.post { if(service.owned(id,tag))service.changeCamera(enabled) } }
+        }
+        @JvmStatic fun videoEntries(id: String,tag: String): List<VideoEntry> = activeService?.takeIf { it.owned(id,tag)&&it.videoVisible }?.entries().orEmpty()
+        @JvmStatic fun initRenderer(id: String,tag: String,renderer: TextureViewRenderer): Boolean {
+            val service=activeService?:return false
+            if(!service.owned(id,tag)||!service.videoVisible)return false
+            service.room?.initVideoRenderer(renderer)?:return false
+            return true
+        }
+
+        @JvmStatic fun snapshotForSession(tag: String): JSONObject =
+            if(tag.isNotEmpty()&&tag==liveSessionTag)snapshot() else JSONObject().put("state","idle").put("walkie",false)
+
+        @JvmStatic fun setTalk(id: String,tag: String,enabled: Boolean) {
+            activeService?.let { service -> service.handler.post { service.changeTalk(id,tag,enabled) } }
+        }
+
+        @JvmStatic fun endFromActivity(id: String,tag: String) {
+            activeService?.let { service -> service.handler.post { service.endIfOwned(id,tag) } }
+        }
+
+        @JvmStatic fun reseatFromActivity(id: String,tag: String) {
+            activeService?.let { service -> service.handler.post { service.reseatIfOwned(id,tag) } }
+        }
+
+        @JvmStatic fun changeSeatFromActivity(id: String,tag: String,seat: Int,next: String) {
+            activeService?.let { service -> service.handler.post { service.changeSeat(id,tag,seat,next) } }
+        }
+
+        @JvmStatic fun requestSeatFromActivity(id: String,tag: String,request: Boolean) {
+            activeService?.let { service -> service.handler.post { service.updateSeatRequest(id,tag,request) } }
+        }
+    }
+
+    private val handler = Handler(Looper.getMainLooper())
+    private val micMutex = Mutex()
+    private val seatMutex = Mutex()
+    private var transitioning = false
+    private var videoVisible = false
+    private var participantNames = emptyMap<String,String>()
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate + CoroutineExceptionHandler { _,_ ->
+        finishRoom(if(walkieMode)"Sambungan Walkie Talkie dihentikan karena terjadi gangguan." else "Sambungan Voice Room dihentikan karena terjadi gangguan.")
+    })
+    private var room: Room? = null
+    private var roomId = ""
+    private var requestId = ""
+    private var roomTitle = ""
+    private var walkieMode = false
+    private var sessionToken = ""
+    private var sessionTag = ""
+    private var startedAt = 0L
+    private var lastServer = 0L
+    private var ownsSeat = false
+    private var ownsFloor = false
+    private var walkiePublisher: Room? = null
+    private var walkieBurstId = ""
+    private var walkiePressVersion = 0L
+    private var floorConfirmedAt = 0L
+    private var floorHeartbeatJob: Job? = null
+    private var closing = false
+    private var desiredTalk = false
+    private var wake: PowerManager.WakeLock? = null
+    private val watchdog = object : Runnable {
+        override fun run() {
+            if(closing)return
+            val currentTag=SessionStore(this@VoiceRoomService).read()?.let { CallPush.sessionTag(it) }.orEmpty()
+            val now=SystemClock.elapsedRealtime()
+            if(sessionTag.isEmpty()||sessionTag!=currentTag||now-lastServer !in 0L..25000L||now-startedAt !in 0L..7200000L) {
+                finishRoom(if(walkieMode)"Walkie Talkie dihentikan karena sesi atau koneksi berakhir." else "Voice Room dihentikan karena sesi atau koneksi berakhir.")
+                return
+            }
+            if(walkieMode&&ownsFloor&&now-floorConfirmedAt>4500L)changeTalk(roomId,sessionTag,false)
+            handler.postDelayed(this,1000)
+        }
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        activeService=this
+    }
+
+    override fun onStartCommand(intent: Intent?,flags: Int,startId: Int): Int {
+        if(intent==null) {
+            if(roomId.isEmpty())stopSelf()
+            return START_NOT_STICKY
+        }
+        when(intent.action.orEmpty()) {
+            "JOIN" -> startRoom(intent)
+            "END" -> endIfOwned(intent.getStringExtra("roomId").orEmpty(),intent.getStringExtra("sessionTag").orEmpty())
+            else -> if(roomId.isEmpty())stopSelf()
+        }
+        return START_NOT_STICKY
+    }
+
+    private fun startRoom(intent: Intent) {
+        if(roomId.isNotEmpty()) { publish();return }
+        val id=intent.getStringExtra("roomId").orEmpty()
+        val request=intent.getStringExtra("requestId").orEmpty()
+        val title=intent.getStringExtra("title").orEmpty()
+        val walkie=intent.getBooleanExtra("walkie",false)
+        val current=SessionStore(this).read()
+        val tag=current?.let { CallPush.sessionTag(it) }.orEmpty()
+        val permit=intent.getStringExtra("permit").orEmpty()
+        if(current==null||!uuid(id)||!uuid(request)||title.isBlank()||title.length>80||tag.isEmpty()||
+            !NativeVoiceRoomPermit.consume(permit,id,request,tag,SystemClock.elapsedRealtime())||
+            checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED||
+            !GpsRuntime.notificationPermission(this)) {
+            stopSelf()
+            return
+        }
+        roomId=id;requestId=request;roomTitle=title;walkieMode=walkie;sessionToken=current.optString("token");sessionTag=tag
+        liveSessionTag=tag
+        startedAt=SystemClock.elapsedRealtime();lastServer=startedAt
+        liveId=id;liveRequestId=request;liveTitle=title;liveState="connecting";liveMuted=true;liveCanPublish=false;liveWalkie=walkie;liveMessage="Menghubungkan audio ruang…"
+        try {
+            val manager=getSystemService(NotificationManager::class.java)
+            val channel=NotificationChannel(CHANNEL,"GDAP audio aktif",NotificationManager.IMPORTANCE_LOW)
+            channel.setSound(null,null);channel.lockscreenVisibility=Notification.VISIBILITY_PRIVATE
+            manager.createNotificationChannel(channel)
+            if(Build.VERSION.SDK_INT>=30)startForeground(NOTIFICATION,notification(),ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+            else startForeground(NOTIFICATION,notification())
+            wake=getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"GDAP:VoiceRoom").apply { acquire(7200000) }
+        } catch(_: Exception) {
+            finishRoom("Layanan audio latar belum dapat dimulai.")
+            return
+        }
+        publish()
+        handler.post(watchdog)
+        scope.launch {
+            try {
+                seatMutex.withLock { connectRoom() }
+                heartbeatLoop()
+            } catch(_: CancellationException) {
+                if(!closing)finishRoom("Sambungan Voice Room dibatalkan.")
+            } catch(error: Exception) {
+                if(!closing)finishRoom(error.message?.takeIf { it.isNotBlank() }?: "Audio belum dapat tersambung. Periksa izin dan koneksi internet.")
+            }
+        }
+    }
+
+    private suspend fun connectRoom() {
+                val grant=api("join",JSONObject().put("roomId",roomId).put("requestId",requestId))
+                if(grant.optString("serverUrl")!="wss://gdap-dev-unconfigured.livekit.cloud"||
+                    grant.optString("token").length !in 20..8192)throw IllegalStateException("Token audio belum tersedia.")
+                if(walkieMode&&(grant.optInt("protocol")!=2||grant.optBoolean("canPublish")||!grant.optBoolean("canTalk")))throw IllegalStateException("Protokol Walkie Talkie belum sesuai.")
+                ownsSeat=true;lastServer=SystemClock.elapsedRealtime()
+                val connected=LiveKit.create(applicationContext);room=connected
+                scope.launch {
+                    connected.events.collect { event ->
+                        when(event) {
+                            is RoomEvent.Disconnected -> if(!closing&&!transitioning&&room===connected)finishRoom("Sambungan audio terputus. Gabung kembali untuk melanjutkan.")
+                            is RoomEvent.Reconnecting -> if(!closing&&!transitioning&&room===connected)finishRoom("Jaringan tidak stabil. Audio dihentikan; gabung kembali untuk melanjutkan.")
+                            is RoomEvent.Reconnected -> if(!closing&&!transitioning&&room===connected) {
+                                desiredTalk=false;liveState="active";liveMuted=true;liveMessage="Terhubung kembali. Mikrofon senyap.";publish()
+                            }
+                            is RoomEvent.TrackPublished -> if(room===connected&&event.publication.kind==Track.Kind.VIDEO)(event.publication as? RemoteTrackPublication)?.setSubscribed(videoVisible)
+                            is RoomEvent.TrackSubscribed -> if(room===connected&&event.track.kind==Track.Kind.VIDEO&&!videoVisible)(event.publication as? RemoteTrackPublication)?.setSubscribed(false)
+                            else -> Unit
+                        }
+                    }
+                }
+                withTimeout(20000){connected.connect(grant.getString("serverUrl"),grant.getString("token"))}
+                currentCoroutineContext().ensureActive()
+                connected.localParticipant.setMicrophoneEnabled(false)
+                if(closing||room!==connected)return
+                desiredTalk=false;liveState="active";liveMuted=true;liveCanPublish=if(walkieMode)grant.optBoolean("canTalk") else grant.optBoolean("canPublish");liveSpeakerSeat=grant.optInt("speakerSeat",0);liveMessage=if(liveCanPublish)"Terhubung. Mikrofon senyap; gunakan tombol mikrofon untuk berbicara." else "Terhubung sebagai pendengar. Tekan kursi kosong untuk naik.";publish()
+    }
+
+    private suspend fun api(operation: String,input: JSONObject): JSONObject = withContext(Dispatchers.IO) {
+        val current=SessionStore(this@VoiceRoomService).read()
+        if(current==null||current.optString("token")!=sessionToken)throw IllegalStateException("Sesi berakhir. Silakan login kembali.")
+        val backendOperation=if(walkieMode)when(operation) {
+            "join" -> "walkieJoin"
+            "pulse" -> "walkiePulse"
+            "talk" -> "walkieTalk"
+            else -> operation
+        }else operation
+        ApiClient.callVoiceRoom(backendOperation,input,sessionToken)
+    }
+
+    private suspend fun heartbeatLoop() {
+        try {
+            while(currentCoroutineContext().isActive&&!closing) {
+                seatMutex.withLock {
+                val pulse=JSONObject().put("roomId",roomId).put("requestId",requestId)
+                if(walkieMode)pulse.put("talking",desiredTalk&&ownsFloor).put("burstId",walkieBurstId)
+                val data=api("pulse",pulse)
+                if(!hasSeat(data))throw IllegalStateException("Sesi ruang sudah berakhir.")
+                if(walkieMode&&ownsFloor&&pulse.optString("burstId")==walkieBurstId){if(data.optBoolean("floorHeld"))floorConfirmedAt=SystemClock.elapsedRealtime() else changeTalk(roomId,sessionTag,false)}
+                val list=data.optJSONArray("rooms")?:JSONArray()
+                for(i in 0 until list.length()){
+                    val item=list.optJSONObject(i)?:continue
+                    if(item.optString("id")==roomId){val participants=item.optJSONArray("participants")?:JSONArray();val names=mutableMapOf<String,String>();for(j in 0 until participants.length()){val person=participants.optJSONObject(j)?:continue;names[person.optString("identity")]=person.optString("name")};participantNames=names}
+                }
+                lastServer=SystemClock.elapsedRealtime()
+                }
+                delay(8000)
+            }
+        } catch(_: CancellationException) {
+        } catch(error: Exception) {
+            if(!closing)finishRoom(error.message?.takeIf { it.isNotBlank() }?: "Status ruang belum dapat dikonfirmasi.")
+        }
+    }
+
+    private fun hasSeat(data: JSONObject): Boolean {
+        val rooms=data.optJSONArray("rooms")?:JSONArray()
+        for(index in 0 until rooms.length()) {
+            val item=rooms.optJSONObject(index)?:continue
+            if(item.optString("id")!=roomId)continue
+            val seat=item.optJSONObject("mySeat")?:return false
+            return seat.optBoolean("mine")&&seat.optString("requestId")==requestId
+        }
+        return false
+    }
+
+    private fun changeSeat(id: String,tag: String,seat: Int,next: String) {
+        if(closing||transitioning||walkieMode||liveState!="active"||id!=roomId||tag!=sessionTag||seat !in 0..20||!uuid(next)||next==requestId||sessionTag!=SessionStore(this).read()?.let { CallPush.sessionTag(it) }.orEmpty())return
+        transitioning=true;desiredTalk=false;liveState="connecting";liveMessage=if(seat>0)"Naik ke kursi $seat…" else "Turun menjadi pendengar…";publish()
+        scope.launch {
+            try {
+                seatMutex.withLock {
+                    micMutex.withLock { withTimeout(5000){room?.localParticipant?.setCameraEnabled(false);room?.localParticipant?.setMicrophoneEnabled(false)};liveCamera=false;liveMuted=true }
+                    val input=JSONObject().put("roomId",roomId).put("requestId",requestId)
+                    if(seat>0)input.put("seat",seat)
+                    api(if(seat>0)"claimSeat" else "dropSeat",input)
+                    lastServer=SystemClock.elapsedRealtime()
+                    val previous=room;room=null;previous?.disconnect();previous?.release()
+                    requestId=next;liveRequestId=next;liveCanPublish=false;liveSpeakerSeat=0;publish()
+                    connectRoom()
+                }
+            } catch(_: CancellationException) { }
+              catch(_: Exception) { if(!closing)finishRoom("Perubahan kursi belum selesai. Audio dihentikan; gabung kembali untuk melanjutkan.") }
+            finally { transitioning=false }
+        }
+    }
+
+    private fun owned(id: String,tag: String): Boolean = !closing&&id==roomId&&tag.isNotEmpty()&&tag==sessionTag&&tag==SessionStore(this).read()?.let { CallPush.sessionTag(it) }.orEmpty()
+
+    private fun setVideoVisible(visible: Boolean) {
+        videoVisible=visible
+        room?.remoteParticipants?.values?.forEach { person -> person.trackPublications.values.forEach { publication -> if(publication.kind==Track.Kind.VIDEO)(publication as? RemoteTrackPublication)?.setSubscribed(visible) } }
+        if(!visible)changeCamera(false)
+    }
+
+    private fun changeCamera(enabled: Boolean) {
+        if(enabled&&(!videoVisible||closing||transitioning||liveState!="active"||!liveCanPublish||checkSelfPermission(Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED))return
+        scope.launch {
+            try {
+                micMutex.withLock {
+                    if(enabled&&(!videoVisible||closing||transitioning||!liveCanPublish))return@withLock
+                    if(Build.VERSION.SDK_INT>=30&&enabled)startForeground(NOTIFICATION,notification(),ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE or ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA)
+                    room?.localParticipant?.videoTrackCaptureDefaults=LocalVideoTrackOptions(captureParams=VideoCaptureParameter(640,360,15))
+                    val changed=withTimeout(10000){room?.localParticipant?.setCameraEnabled(enabled)}
+                    if(enabled&&changed!=true)throw IllegalStateException("Camera unavailable")
+                    if(enabled&&(!videoVisible||closing||transitioning)){room?.localParticipant?.setCameraEnabled(false);liveCamera=false}else liveCamera=enabled&&room!=null
+                    if(Build.VERSION.SDK_INT>=30&&!liveCamera&&!closing)startForeground(NOTIFICATION,notification(),ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+                    publish()
+                }
+            }catch(_: Exception){
+                try{withTimeout(3000){room?.localParticipant?.setCameraEnabled(false)}}catch(_: Exception){finishRoom("Kamera dihentikan karena terjadi gangguan.");return@launch}
+                liveCamera=false;liveMessage="Kamera belum dapat digunakan. Periksa izin kamera.";publish()
+            }
+        }
+    }
+
+    private fun entries(): List<VideoEntry> {
+        val connected=room?:return emptyList();val result=mutableListOf<VideoEntry>()
+        for(person in connected.remoteParticipants.values)for(publication in person.trackPublications.values){
+            val track=publication.track as? VideoTrack?:continue
+            if(publication.source==Track.Source.CAMERA&&!publication.muted)result.add(VideoEntry(publication.sid,participantNames[person.identity?.value].orEmpty().ifEmpty { "Peserta" },track,false))
+        }
+        if(liveCamera)for(publication in connected.localParticipant.trackPublications.values){val track=publication.track as? VideoTrack?:continue;if(publication.source==Track.Source.CAMERA&&!publication.muted)result.add(VideoEntry(publication.sid,"Anda",track,true))}
+        return result.take(20)
+    }
+
+    private fun updateSeatRequest(id: String,tag: String,request: Boolean) {
+        if(closing||walkieMode||liveState!="active"||id!=roomId||tag!=sessionTag||sessionTag!=SessionStore(this).read()?.let { CallPush.sessionTag(it) }.orEmpty())return
+        scope.launch {
+            try {
+                api(if(request)"requestSeat" else "cancelSeat",JSONObject().put("roomId",roomId).put("requestId",requestId))
+                liveMessage=if(request)"Permintaan kursi dikirim. Tunggu persetujuan pemilik ruang." else "Permintaan kursi dibatalkan."
+            } catch(_: Exception) { liveMessage="Permintaan kursi belum dapat diperbarui. Coba kembali." }
+            publish()
+        }
+    }
+
+    private fun changeTalk(id: String,tag: String,enabled: Boolean) {
+        if(closing||id!=roomId||tag!=sessionTag||sessionTag!=SessionStore(this).read()?.let { CallPush.sessionTag(it) }.orEmpty())return
+        if(enabled&&(!liveCanPublish||liveState!="active"||transitioning))return
+        if(desiredTalk==enabled)return
+        desiredTalk=enabled
+        if(walkieMode){
+            val version=++walkiePressVersion
+            if(!enabled){val previous=walkieBurstId;walkieBurstId="";stopWalkiePublisher();scope.launch{releaseWalkieBurst(previous)};publish()}
+            else scope.launch{startWalkieBurst(version)}
+            return
+        }
+        scope.launch {
+            micMutex.withLock {
+                val connected=room?:return@withLock
+                while(!closing&&room===connected) {
+                    val target=desiredTalk&&liveState=="active"
+                    if(liveMuted==!target)break
+                    try {
+                        connected.localParticipant.setMicrophoneEnabled(target)
+                        liveMuted=!target
+                        liveMessage=if(target)"Mikrofon aktif. Lepaskan tombol untuk senyap." else "Mikrofon senyap."
+                        publish()
+                    }catch(_: Exception){desiredTalk=false;liveMuted=true;liveMessage="Mikrofon belum dapat diaktifkan. Periksa izin mikrofon.";publish();return@withLock}
+                    if(desiredTalk==target)break
+                }
+            }
+        }
+    }
+
+    private fun stopWalkiePublisher() {
+        floorHeartbeatJob?.cancel();floorHeartbeatJob=null
+        val previous=walkiePublisher;walkiePublisher=null;ownsFloor=false;liveMuted=true
+        try{previous?.disconnect()}catch(_: Exception){}
+        try{previous?.release()}catch(_: Exception){}
+    }
+
+    private suspend fun releaseWalkieBurst(burst: String) {
+        if(burst.isEmpty())return
+        try{api("talk",JSONObject().put("roomId",roomId).put("requestId",requestId).put("enabled",false).put("burstId",burst))}catch(_: Exception){}
+    }
+
+    private suspend fun startWalkieBurst(version: Long) {
+        if(closing||!walkieMode||!desiredTalk||version!=walkiePressVersion)return
+        val burst=UUID.randomUUID().toString();walkieBurstId=burst
+        fun current()=!closing&&walkieMode&&desiredTalk&&version==walkiePressVersion&&sessionTag==SessionStore(this).read()?.let{CallPush.sessionTag(it)}.orEmpty()
+        var candidate: Room? = null
+        try {
+            val grant=api("talk",JSONObject().put("roomId",roomId).put("requestId",requestId).put("enabled",true).put("burstId",burst))
+            if(!current()){releaseWalkieBurst(burst);return}
+            if(!grant.optBoolean("granted")){desiredTalk=false;liveMuted=true;walkieBurstId="";liveMessage="Kanal sedang digunakan atau sedang melepaskan giliran. Coba kembali.";publish();return}
+            val keys=grant.optJSONObject("publisher")?:throw IllegalStateException("Izin bicara belum tersedia.")
+            if(keys.optString("burstId")!=burst||keys.optString("serverUrl")!="wss://gdap-dev-unconfigured.livekit.cloud"||!keys.optBoolean("canPublish")||keys.optBoolean("canPublishCamera",true)||keys.optString("token").length !in 20..8192||keys.optLong("expiresAt")<=System.currentTimeMillis())throw IllegalStateException("Izin bicara tidak valid.")
+            ownsFloor=true;floorConfirmedAt=SystemClock.elapsedRealtime()
+            floorHeartbeatJob=scope.launch {
+                try {
+                    while(current()&&ownsFloor&&walkieBurstId==burst){
+                        delay(2000)
+                        seatMutex.withLock {
+                            if(current()&&ownsFloor&&walkieBurstId==burst){
+                                val pulse=api("pulse",JSONObject().put("roomId",roomId).put("requestId",requestId).put("talking",true).put("burstId",burst))
+                                if(current()&&walkieBurstId==burst){if(!pulse.optBoolean("floorHeld"))changeTalk(roomId,sessionTag,false) else {floorConfirmedAt=SystemClock.elapsedRealtime();lastServer=floorConfirmedAt}}
+                            }
+                        }
+                    }
+                }catch(_: CancellationException){}catch(_: Exception){if(current())changeTalk(roomId,sessionTag,false)}
+            }
+            val publisher=LiveKit.create(applicationContext);candidate=publisher;walkiePublisher=publisher
+            scope.launch{publisher.events.collect{event->if(current()&&walkiePublisher===publisher&&(event is RoomEvent.Disconnected||event is RoomEvent.Reconnecting))changeTalk(roomId,sessionTag,false)}}
+            withTimeout(5000){publisher.connect(keys.getString("serverUrl"),keys.getString("token"))}
+            if(!current()||walkiePublisher!==publisher){publisher.disconnect();publisher.release();releaseWalkieBurst(burst);return}
+            withTimeout(4000){publisher.localParticipant.setMicrophoneEnabled(true)}
+            if(!current()||walkiePublisher!==publisher){publisher.disconnect();publisher.release();releaseWalkieBurst(burst);return}
+            liveMuted=false;liveMessage="Walkie Talkie aktif. Lepaskan tombol untuk senyap.";publish()
+        }catch(error: Exception){
+            if(version==walkiePressVersion){desiredTalk=false;walkieBurstId="";stopWalkiePublisher();liveMessage="Giliran bicara belum dapat digunakan. Coba kembali.";publish()}
+            if(candidate!==walkiePublisher){try{candidate?.disconnect();candidate?.release()}catch(_: Exception){}}
+            releaseWalkieBurst(burst)
+        }
+    }
+
+    private fun endIfOwned(id: String,tag: String) {
+        if(id==roomId&&tag==sessionTag)finishRoom(if(walkieMode)"Anda telah keluar dari kanal Walkie Talkie." else "Anda telah keluar dari Voice Room.")
+    }
+
+    private fun reseatIfOwned(id: String,tag: String) {
+        if(closing||walkieMode||id!=roomId||tag!=sessionTag||sessionTag!=SessionStore(this).read()?.let { CallPush.sessionTag(it) }.orEmpty())return
+        scope.launch {
+            try {
+                api("reseat",JSONObject().put("roomId",roomId).put("requestId",requestId))
+                ownsSeat=false
+                finishRoom("Kursi disetujui. Gabung kembali untuk mengaktifkan mikrofon.")
+            } catch(error: Exception) {
+                liveMessage=error.message?.takeIf { it.isNotBlank() }?: "Kursi belum dapat diaktifkan. Coba kembali."
+                publish()
+            }
+        }
+    }
+
+    private fun actionIntent(action: String): PendingIntent = PendingIntent.getService(this,action.hashCode(),
+        Intent(this,VoiceRoomService::class.java).setAction(action).putExtra("roomId",roomId).putExtra("sessionTag",sessionTag),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+
+    private fun notification(): Notification {
+        val open=PendingIntent.getActivity(this,NOTIFICATION,
+            Intent(this,MainActivity::class.java).putExtra("gdapVoiceRoomControls",true).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val text=when(liveState) {
+            "active" -> if(liveMuted)"Mendengarkan: $roomTitle · mikrofon senyap" else if(walkieMode)"Walkie Talkie aktif: $roomTitle" else "Mikrofon aktif: $roomTitle"
+            "reconnecting" -> "Menyambungkan kembali audio ruang…"
+            else -> "Menyambungkan ke $roomTitle…"
+        }
+        return Notification.Builder(this,CHANNEL)
+            .setSmallIcon(R.drawable.ic_notification).setContentTitle(if(walkieMode)"GDAP · Walkie Talkie" else "GDAP · Voice Room")
+            .setContentText(text).setContentIntent(open).setVisibility(Notification.VISIBILITY_PRIVATE)
+            .setOngoing(true).setOnlyAlertOnce(true).setCategory(Notification.CATEGORY_SERVICE)
+            .addAction(Notification.Action.Builder(null,"Keluar ruang",actionIntent("END")).build()).build()
+    }
+
+    private fun publish() {
+        if(closing&&liveState!="ended")return
+        if(liveState!="ended")getSystemService(NotificationManager::class.java).notify(NOTIFICATION,notification())
+        sendBroadcast(Intent(STATE_EVENT).setPackage(packageName).putExtra("state",snapshot().toString()))
+    }
+
+    private fun finishRoom(message: String) {
+        if(closing)return
+        closing=true;handler.removeCallbacks(watchdog);desiredTalk=false;walkiePressVersion++;stopWalkiePublisher()
+        val connected=room;room=null
+        connected?.disconnect();connected?.release()
+        videoVisible=false;liveCamera=false;participantNames=emptyMap();liveState="ended";liveMuted=true;liveCanPublish=false;liveMessage=message;publish()
+        val walkie=walkieMode
+        walkieMode=false;ownsFloor=false
+        if(wake?.isHeld==true)wake?.release();wake=null
+        val token=sessionToken;val id=roomId;val request=requestId;val leave=ownsSeat
+        sessionToken="";sessionTag="";scope.cancel()
+        stopForeground(STOP_FOREGROUND_REMOVE);stopSelf()
+        if(leave&&token.isNotEmpty()) {
+            val worker=Executors.newSingleThreadExecutor()
+            worker.execute {
+                try { ApiClient.callVoiceRoom(if(walkie)"walkieLeave" else "leave",JSONObject().put("roomId",id).put("requestId",request),token) }
+                catch(_: Exception) { }
+                finally { worker.shutdown() }
+            }
+        }
+    }
+
+    private fun uuid(value: String): Boolean {
+        return try { UUID.fromString(value).toString().equals(value,true) }
+        catch(_: IllegalArgumentException) { false }
+    }
+
+    override fun onDestroy() {
+        if(!closing&&roomId.isNotEmpty())finishRoom("Layanan audio ruang dihentikan.")
+        if(activeService===this)activeService=null
+        scope.cancel();handler.removeCallbacksAndMessages(null)
+        if(wake?.isHeld==true)wake?.release();wake=null
+        super.onDestroy()
+    }
+}

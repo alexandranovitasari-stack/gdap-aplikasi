@@ -1,0 +1,36 @@
+begin;
+select set_config('request.jwt.claim.role','service_role',true);
+insert into gdap_private.accounts(subject,username,display_name,role_name) values('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee','migration-gps-fixture','Migration GPS Fixture','Teknisi');
+insert into gdap_private.credentials(subject,password_hash) values('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee','$gdap$pbkdf2-sha256$1$600000$'||repeat('a',64)||'$'||repeat('b',64));
+insert into gdap_private.permissions(subject,module,action) select 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',module,action from unnest(array['radar','absensi']) module cross join unnest(array['lihat','tambah']) action;
+do $$
+declare attempt jsonb; work jsonb; location jsonb; result jsonb; revision uuid; expected jsonb; context jsonb; checks integer:=0; rejected boolean;
+begin
+ attempt:=public.gdap_login_begin('migration-gps-fixture','android');perform public.gdap_login_finish((attempt->>'attempt')::uuid,true,repeat('8',64));
+ select t.revision into revision from gdap_private.business_tables t where name='Absensi';
+ work:=jsonb_build_object('ok',true,'working',true,'startedAt',floor(extract(epoch from now()-interval '1 hour')*1000),'shiftKey','fixture','leaseMs',45000);
+ location:=jsonb_build_object('lat',-7.5,'lon',112.7,'capturedAt',floor(extract(epoch from now())*1000),'accuracy',10);
+ result:=public.gdap_android_position(repeat('8',64),'location',revision,work,location);
+ if result->'ok'<>'true'::jsonb then raise exception 'GPS rejected';end if;checks:=checks+1;
+ result:=public.gdap_android_position(repeat('8',64),'location',revision,work,location);
+ if result->'throttled'<>'true'::jsonb then raise exception 'Throttle missing';end if;checks:=checks+1;
+ rejected:=false;begin perform public.gdap_android_position(repeat('8',64),'location',gen_random_uuid(),work,location);exception when serialization_failure then rejected:=true;end;
+ if not rejected then raise exception 'Stale attendance accepted';end if;checks:=checks+1;
+ rejected:=false;begin perform public.gdap_android_position(repeat('8',64),'location',revision,work,location||'{"lat":91}'::jsonb);exception when raise_exception then rejected:=true;end;
+ if not rejected then raise exception 'Invalid coordinate accepted';end if;checks:=checks+1;
+ result:=public.gdap_radar_read(repeat('8',64));
+ if not result ? 'android_eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee' then raise exception 'Radar position missing';end if;checks:=checks+1;
+ context:=public.gdap_operational_write_context(repeat('8',64),'simpanDataAbsen');
+ select jsonb_object_agg(key,value->'revision') into expected from jsonb_each(context->'tables') where value->>'revision' is not null;
+ perform public.gdap_operational_commit(repeat('8',64),'simpanDataAbsen',expected,'{}'::jsonb,'[]'::jsonb,'[{"kind":"stop-radar","nama":"Migration GPS Fixture"}]'::jsonb);
+ if exists(select 1 from gdap_private.gps_positions where subject='eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee') then raise exception 'Checkout did not clear GPS';end if;checks:=checks+1;
+ perform public.gdap_android_position(repeat('8',64),'location',revision,work,location);
+ perform public.gdap_android_logout(repeat('8',64));
+ if not exists(select 1 from gdap_private.gps_positions where subject='eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee') then raise exception 'Logout erased last position before checkout';end if;checks:=checks+1;
+ rejected:=false;begin perform gdap_private.session_account(repeat('8',64));exception when invalid_authorization_specification then rejected:=true;end;
+ if not rejected then raise exception 'Logout session still valid';end if;checks:=checks+1;
+ raise notice 'GPS checks passed: %',checks;
+end;
+$$;
+rollback;
+select 'PASS: 8 GPS checks; fixtures rolled back' as result;

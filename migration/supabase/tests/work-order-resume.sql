@@ -1,0 +1,52 @@
+begin;
+select set_config('request.jwt.claim.role','service_role',true);
+insert into gdap_private.accounts(subject,username,display_name,role_name) values('fdfdfdfd-fdfd-4dfd-8dfd-fdfdfdfdfd02','resume-work-rollback','Resume Fixture','Teknisi');
+insert into gdap_private.credentials(subject,password_hash) values('fdfdfdfd-fdfd-4dfd-8dfd-fdfdfdfdfd02','$gdap$pbkdf2-sha256$1$600000$'||repeat('a',64)||'$'||repeat('b',64));
+insert into gdap_private.permissions(subject,module,action) select 'fdfdfdfd-fdfd-4dfd-8dfd-fdfdfdfdfd02','tugas',x from unnest(array['lihat','edit']) x;
+do $$
+declare attempt jsonb; result jsonb; first_start jsonb; first_resume jsonb; h jsonb; r jsonb; tbl text; num integer; team_i integer; state_i integer; note_i integer; finish_i integer; start_i integer; actor_i integer; request_id uuid; audits integer; revision_id uuid; rejected boolean; state text; checks integer:=0;
+begin
+ attempt:=public.gdap_login_begin('resume-work-rollback','android');perform public.gdap_login_finish((attempt->>'attempt')::uuid,true,repeat('e',64));
+ if has_function_privilege('anon','public.gdap_work_order_resume(text,text,uuid)','execute') or has_function_privilege('authenticated','public.gdap_work_order_resume(text,text,uuid)','execute') then raise exception 'Public resume privilege';end if;checks:=checks+1;
+ foreach tbl in array array['WorkOrders','WO_Proyek'] loop
+  select headers into h from gdap_private.business_tables where name=tbl;
+  select coalesce(max(ordinal),0)+100 into num from gdap_private.business_rows where table_name=tbl;
+  select jsonb_agg(''::text) into r from generate_series(1,jsonb_array_length(h));
+  team_i:=case when tbl='WorkOrders' then 12 else 7 end;state_i:=case when tbl='WorkOrders' then 11 else 10 end;note_i:=case when tbl='WorkOrders' then 19 else 8 end;finish_i:=case when tbl='WorkOrders' then 13 else 11 end;
+  r:=jsonb_set(jsonb_set(jsonb_set(r,'{0}',to_jsonb('WO-RESUME-ROLLBACK-'||tbl)),array[team_i::text],to_jsonb('Partner, Resume Fixture'::text)),array[state_i::text],to_jsonb('Baru'::text));
+  insert into gdap_private.business_rows(table_name,ordinal,data) values(tbl,num,r);
+  first_start:=public.gdap_work_order_start(repeat('e',64),'WO-RESUME-ROLLBACK-'||tbl);
+  update gdap_private.business_rows set data=jsonb_set(jsonb_set(jsonb_set(data,array[state_i::text],to_jsonb('Pending'::text)),array[note_i::text],to_jsonb('Kendala contoh <img src=x>'::text)),array[finish_i::text],to_jsonb('23/11/2026 12:00'::text)) where table_name=tbl and ordinal=num;
+  request_id:=gen_random_uuid();result:=public.gdap_work_order_resume(repeat('e',64),'WO-RESUME-ROLLBACK-'||tbl,request_id);first_resume:=result;
+  if result->>'status'<>'Proses' or result->>'resumedBy'<>'Resume Fixture' or result->>'alreadyResumed'<>'false' then raise exception 'Resume state invalid';end if;checks:=checks+1;
+  if result->>'startedAt'<>first_start->>'startedAt' or result->>'startedBy'<>first_start->>'startedBy' then raise exception 'First start overwritten';end if;checks:=checks+1;
+  if (result->>'resumedAt')::timestamptz<now()-interval '1 minute' or (result->>'resumedAt')::timestamptz>clock_timestamp() then raise exception 'Not server clock';end if;checks:=checks+1;
+  select data into r from gdap_private.business_rows where table_name=tbl and ordinal=num;
+  if r->>note_i<>'Kendala contoh <img src=x>' or r->>finish_i<>'' then raise exception 'Pending note lost or finish time not cleared';end if;checks:=checks+1;
+  select gdap_private.wo_record(t.headers,b.data,tbl='WO_Proyek',jsonb_array_length(t.headers)) into result from gdap_private.business_rows b join gdap_private.business_tables t on t.name=b.table_name where b.table_name=tbl and b.ordinal=num;
+  if result->>'Waktu_Dilanjutkan'<>first_resume->>'resumedAt' or result->>'Dilanjutkan_Oleh'<>'Resume Fixture' then raise exception 'Resume read missing';end if;checks:=checks+1;
+  select count(*) into audits from gdap_private.business_changes where actor='fdfdfdfd-fdfd-4dfd-8dfd-fdfdfdfdfd02';select revision into revision_id from gdap_private.business_tables where name=tbl;
+  result:=public.gdap_work_order_resume(repeat('e',64),'WO-RESUME-ROLLBACK-'||tbl,request_id);
+  if result->>'replayed'<>'true' or result->>'resumedAt'<>first_resume->>'resumedAt' or (select revision from gdap_private.business_tables where name=tbl)<>revision_id or (select count(*) from gdap_private.business_changes where actor='fdfdfdfd-fdfd-4dfd-8dfd-fdfdfdfdfd02')<>audits then raise exception 'Retry mutated work';end if;checks:=checks+1;
+  update gdap_private.business_rows set data=jsonb_set(data,array[state_i::text],to_jsonb('Pending'::text)) where table_name=tbl and ordinal=num;
+  perform public.gdap_work_order_resume(repeat('e',64),'WO-RESUME-ROLLBACK-'||tbl,request_id);
+  if (select data->>state_i from gdap_private.business_rows where table_name=tbl and ordinal=num)<>'Pending' then raise exception 'Old retry resumed a later pending cycle';end if;checks:=checks+1;
+  result:=public.gdap_work_order_resume(repeat('e',64),'WO-RESUME-ROLLBACK-'||tbl,gen_random_uuid());
+  if result->>'status'<>'Proses' or result->>'startedAt'<>first_start->>'startedAt' then raise exception 'Second cycle failed';end if;checks:=checks+1;
+  foreach state in array array['Baru','Selesai','Batal'] loop
+   update gdap_private.business_rows set data=jsonb_set(data,array[state_i::text],to_jsonb(state)) where table_name=tbl and ordinal=num;
+   rejected:=false;begin perform public.gdap_work_order_resume(repeat('e',64),'WO-RESUME-ROLLBACK-'||tbl,gen_random_uuid());exception when invalid_parameter_value then rejected:=true;end;if not rejected then raise exception 'Invalid status accepted';end if;checks:=checks+1;
+  end loop;
+  update gdap_private.business_rows set data=jsonb_set(jsonb_set(data,array[state_i::text],to_jsonb('Pending'::text)),array[team_i::text],to_jsonb('Resume Fixture Other'::text)) where table_name=tbl and ordinal=num;
+  rejected:=false;begin perform public.gdap_work_order_resume(repeat('e',64),'WO-RESUME-ROLLBACK-'||tbl,request_id);exception when insufficient_privilege then rejected:=true;end;if not rejected then raise exception 'Assignment bypass';end if;checks:=checks+1;
+  select headers into h from gdap_private.business_tables where name=tbl;select n-1 into start_i from jsonb_array_elements_text(h) with ordinality x(v,n) where v='Waktu_Mulai';select n-1 into actor_i from jsonb_array_elements_text(h) with ordinality x(v,n) where v='Dimulai_Oleh';
+  update gdap_private.business_rows set data=jsonb_set(jsonb_set(jsonb_set(data,array[team_i::text],to_jsonb('Resume Fixture'::text)),array[start_i::text],to_jsonb(''::text)),array[actor_i::text],to_jsonb(''::text)) where table_name=tbl and ordinal=num;
+  result:=public.gdap_work_order_resume(repeat('e',64),'WO-RESUME-ROLLBACK-'||tbl,gen_random_uuid());if result->>'startedAt'<>'' then raise exception 'Legacy start time invented';end if;checks:=checks+1;
+ end loop;
+ delete from gdap_private.permissions where subject='fdfdfdfd-fdfd-4dfd-8dfd-fdfdfdfdfd02' and action='edit';
+ rejected:=false;begin perform public.gdap_work_order_resume(repeat('e',64),'WO-RESUME-ROLLBACK-WorkOrders',gen_random_uuid());exception when insufficient_privilege then rejected:=true;end;if not rejected then raise exception 'Read only accepted';end if;checks:=checks+1;
+ rejected:=false;begin perform public.gdap_work_order_resume(repeat('d',64),'WO-RESUME-ROLLBACK-WorkOrders',gen_random_uuid());exception when invalid_authorization_specification then rejected:=true;end;if not rejected then raise exception 'Expired session accepted';end if;checks:=checks+1;
+ if checks<>29 then raise exception 'Unexpected check count: %',checks;end if;
+end $$;
+rollback;
+select 'PASS: 29 resume checks; all fixtures and mutations rolled back' as result;

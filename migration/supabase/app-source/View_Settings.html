@@ -1,0 +1,85 @@
+  <div class="gdap-page-heading"><div class="gdap-page-title"><div class="gdap-page-icon"><span class="woi-tool" aria-hidden="true"></span></div><div><span class="gdap-eyebrow">GDAP / RUANG KERJA</span><h2>Pengaturan ruang kerja</h2><p>Identitas perusahaan dan hak akses sistem. Jadwal tersedia di menu Jadwal &amp; Aturan Absensi.</p></div></div><div class="gdap-page-actions"><button class="btn btn-primary" onclick="simpanPengaturan()"><span class="woi-check" aria-hidden="true"></span> Simpan pengaturan</button></div></div>
+
+  <section class="card border-0 shadow-sm mb-4" data-apk-updates aria-label="Pembaruan APK"></section>
+  <section id="deviceNotificationSettings" class="card border-0 shadow-sm mb-4" aria-label="Notifikasi perangkat"></section>
+  <section class="card border-0 shadow-sm mb-4" aria-labelledby="voiceSettingsTitle"><div class="card-body">
+   <h3 class="h5" id="voiceSettingsTitle">Layanan telepon internal</h3><p class="text-muted">Project LiveKit: GDAP Workspace Calls. Masukkan kredensial langsung di sini, bukan melalui chat. Penyimpanan ini belum mengaktifkan panggilan.</p>
+   <div class="d-flex flex-wrap gap-2 mb-3"><button type="button" class="btn btn-outline-primary" id="voiceSettingsRefresh">Periksa konfigurasi telepon</button><button type="button" class="btn btn-outline-primary" id="voiceSettingsVerify" disabled>Uji koneksi LiveKit</button></div><p id="voiceSettingsStatus" role="status" aria-live="polite" class="text-muted">Khusus Administrator. API secret disimpan terenkripsi di backend dan tidak ditampilkan kembali.</p>
+   <form id="voiceSettingsForm" autocomplete="off">
+    <div class="mb-3"><label for="voiceServerUrl" class="form-label">Alamat project</label><input id="voiceServerUrl" class="form-control" type="url" value="wss://gdap-dev-unconfigured.livekit.cloud" readonly></div>
+    <div class="mb-3"><label for="voiceApiKey" class="form-label">API key LiveKit</label><input id="voiceApiKey" class="form-control" type="text" maxlength="200" autocomplete="off" autocapitalize="off" spellcheck="false" required></div>
+    <div class="mb-3"><label for="voiceApiSecret" class="form-label">API secret LiveKit</label><input id="voiceApiSecret" class="form-control" type="password" minlength="20" maxlength="512" autocomplete="new-password" aria-describedby="voiceApiSecretHelp" required><p class="small text-muted mt-2" id="voiceApiSecretHelp">Gunakan secret asli yang tampil saat Create key di LiveKit, bukan deretan titik atau bintang. Secret lama tidak bisa ditampilkan kembali; buat key baru bila belum menyimpannya. Kredensial dikirim ke backend GDAP untuk disimpan di Supabase Vault. Mengisi ulang akan mengganti konfigurasi sebelumnya.</p></div>
+    <button type="submit" class="btn btn-primary" id="voiceSettingsSave" disabled>Simpan kredensial telepon</button>
+   </form>
+  </div></section>
+  <div class="row g-4">
+      <!-- BLOK 1: PROFIL PERUSAHAAN -->
+      <div class="col-lg-6 col-md-6">
+          <div class="card border-0 shadow-sm h-100" style="border-radius: 12px;">
+              <div class="card-header bg-white border-bottom fw-bold text-primary py-3">
+                  <i class='bx bx-building-house'></i> Profil & Identitas
+              </div>
+              <div class="card-body bg-light">
+                  <label for="set_logo_perusahaan" class="form-label small fw-bold text-muted">Logo Perusahaan</label>
+                  <div class="d-flex align-items-center gap-3 mb-2">
+                      <div class="border rounded bg-white p-2 d-flex align-items-center justify-content-center" style="width:88px;height:88px;flex-shrink:0"><img id="previewLogoPerusahaan" alt="Pratinjau logo perusahaan" style="max-width:100%;max-height:100%;object-fit:contain" hidden><span id="placeholderLogoPerusahaan" class="small text-muted text-center">Logo bawaan</span></div>
+                      <div class="flex-grow-1"><input type="file" id="set_logo_perusahaan" class="form-control form-control-sm" accept="image/png,image/jpeg,image/webp" aria-describedby="bantuanLogoPerusahaan statusLogoPerusahaan" onchange="pilihLogoPerusahaan(this)"><div id="bantuanLogoPerusahaan" class="small text-muted mt-2">PNG, JPG, atau WebP, maksimal 2 MB. Logo disesuaikan otomatis. Gunakan tombol Simpan di atas untuk menerapkan.</div><button type="button" id="btnResetLogo" class="btn btn-sm btn-outline-secondary mt-2" onclick="resetLogoPerusahaan()">Gunakan logo bawaan</button></div>
+                  </div>
+                  <div id="statusLogoPerusahaan" class="small text-muted mb-3" role="status">Logo akan tampil pada sidebar aplikasi.</div>
+                  <label class="form-label small fw-bold text-muted">Nama Perusahaan</label>
+                  <input type="text" id="set_nama_perusahaan" class="form-control border-0 shadow-sm mb-3" placeholder="PT Global Data...">
+                  <label class="form-label small fw-bold text-muted">Kontak Resmi (WhatsApp)</label>
+                  <input type="number" id="set_kontak_wa" class="form-control border-0 shadow-sm mb-3" placeholder="628123...">
+                  <label class="form-label small fw-bold text-muted">Alamat Lengkap</label>
+                  <textarea id="set_alamat" class="form-control border-0 shadow-sm" rows="2"></textarea>
+              </div>
+          </div>
+      </div>
+
+      <!-- BLOK 4: OPERASIONAL & TIKET -->
+      <div class="col-lg-6 col-md-6">
+          <div class="card border-0 shadow-sm h-100" style="border-radius: 12px;">
+              <div class="card-header bg-white border-bottom fw-bold text-warning py-3">
+                  <i class='bx bx-receipt'></i> Operasional & SLA
+              </div>
+              <div class="card-body bg-light">
+                  <label class="form-label small fw-bold text-muted">Format ID Tiket Ritel (Awalan)</label>
+                  <input type="text" id="set_prefix_ritel" class="form-control border-0 shadow-sm mb-3" placeholder="WO-">
+                  <label class="form-label small fw-bold text-muted">Batas SLA Tiket Ritel (Jam)</label>
+                  <input type="number" id="set_sla_ritel" class="form-control border-0 shadow-sm mb-3" placeholder="24">
+                  <label class="form-label small fw-bold text-muted">Interval Update Radar (Detik)</label>
+                  <input type="number" id="set_interval_radar" class="form-control border-0 shadow-sm" placeholder="10">
+              </div>
+          </div>
+      </div>
+  </div>
+<div class="card mt-4 border-0 shadow-sm" style="border-radius:12px"><div class="card-header bg-white d-flex justify-content-between align-items-center"><div><h5 class="mb-1">Hak Akses Role</h5><small class="text-muted">Administrator memiliki akses penuh. Pengaturan izin hanya dapat diubah Administrator.</small></div><button type="button" class="btn btn-primary" id="btnSimpanHakAkses" onclick="simpanIzinRole()" disabled>Simpan Hak Akses</button></div><div class="card-body"><label for="pilihRoleAkses" class="form-label">Role pengguna</label><select id="pilihRoleAkses" class="form-select mb-3" onchange="renderIzinRole()"><option>Administrator</option><option>Super Admin</option><option>Admin</option><option>Teknisi</option></select><div id="statusHakAkses" role="status" class="small text-muted mb-3">Memuat hak akses…</div><div class="table-responsive"><table class="table align-middle"><thead><tr><th>Fitur</th><th>Lihat</th><th>Tambah</th><th>Edit</th><th>Hapus</th></tr></thead><tbody id="tabelHakAkses"></tbody></table></div></div></div>
+
+
+<section class="card mt-4 border-0 shadow-sm" style="border-radius:12px" aria-labelledby="maintenanceHeading">
+  <div class="card-header bg-white"><h3 class="h5 mb-1" id="maintenanceHeading">Pemeliharaan &amp; Backup</h3><p class="small text-muted mb-0">Khusus Administrator. Periksa jadwal dan pratinjau perubahan sebelum menerapkan.</p></div>
+  <div class="card-body">
+    <div class="d-flex flex-wrap gap-2 mb-3"><button type="button" class="btn btn-outline-primary" id="maintenanceRefresh">Periksa jadwal</button><button type="button" class="btn btn-primary" id="maintenancePreview" disabled>Pratinjau pengamanan jadwal</button><button type="button" class="btn btn-outline-secondary" id="maintenanceAccessTest">Uji pembatasan akses</button></div>
+    <p id="maintenanceStatus" role="status" aria-live="polite">Tekan Periksa jadwal untuk memuat status pemeliharaan.</p>
+    <div class="table-responsive"><table class="table align-middle"><thead><tr><th>Pekerjaan</th><th>Jadwal</th><th>Status</th><th>Eksekusi terakhir sejak migrasi</th></tr></thead><tbody id="maintenanceRows"></tbody></table></div>
+    <p class="small text-muted" id="maintenanceNotice"></p>
+    <details id="maintenancePlan" hidden><summary>Rencana perubahan jadwal</summary><ul id="maintenancePlanItems" class="mt-2"></ul><p class="small">Rentang jam dipertahankan. Menit eksekusi dipilih ulang oleh Google. Data jaringan, absensi, dan berkas backup tidak dihapus oleh migrasi ini.</p><button type="button" class="btn btn-primary" id="maintenanceApply">Terapkan pengamanan jadwal</button></details>
+    <hr><div class="d-flex flex-wrap gap-2"><button type="button" class="btn btn-outline-primary" id="maintenanceBackup">Backup database sekarang</button><button type="button" class="btn btn-outline-secondary" id="maintenanceExport">Ekspor kode ke Drive</button></div>
+    <p class="small text-muted mt-2 mb-0">Backup database memakai konfigurasi database utama. Retensi tetap 14 berkas terbaru pada folder backup; berkas lebih lama dipindahkan ke Sampah seperti sebelumnya. Ekspor kode tidak mencakup isi database, properties, trigger, atau histori deployment.</p>
+    <div id="maintenanceResult" class="mt-2" role="status"></div>
+  </div>
+</section>
+
+<section class="card mt-4 border-0 shadow-sm" style="border-radius:12px" aria-labelledby="credentialHeading">
+ <div class="card-header bg-white"><h3 class="h5 mb-1" id="credentialHeading">Keamanan akun</h3><p class="small text-muted mb-0">Kesiapan penyimpanan password dan kompatibilitas login web / Android.</p></div>
+ <div class="card-body"><div class="d-flex flex-wrap gap-2 mb-3"><button type="button" class="btn btn-outline-primary" id="credentialRefresh">Periksa format akun</button><button type="button" class="btn btn-outline-secondary" id="credentialTest">Uji verifikasi sintetis</button></div>
+ <p id="credentialStatus" role="status" aria-live="polite">Tekan Periksa format akun. Password tidak ditampilkan.</p>
+ <dl class="row mb-2" id="credentialCounts" hidden><dt class="col-sm-6">Format lama (belum dimigrasi)</dt><dd class="col-sm-6" id="credentialLegacy">—</dd><dt class="col-sm-6">PBKDF2</dt><dd class="col-sm-6" id="credentialHashed">—</dd><dt class="col-sm-6">Kosong / perlu pemeriksaan</dt><dd class="col-sm-6" id="credentialInvalid">—</dd></dl>
+ <p class="small text-muted mb-0">Akun aplikasi menggunakan PBKDF2 di Supabase. Pemeriksaan format dan uji sintetis tidak mengubah password atau sesi pengguna.</p></div>
+</section>
+
+<section class="card mt-4 border-0 shadow-sm" style="border-radius:12px" aria-labelledby="apiPerformanceHeading">
+ <div class="card-header bg-white"><h3 class="h5 mb-1" id="apiPerformanceHeading">Diagnostik respons server</h3><p class="small text-muted mb-0">Waktu respons permintaan status pemeliharaan Supabase untuk Administrator.</p></div>
+ <div class="card-body"><button type="button" class="btn btn-outline-primary" id="apiPerformanceProbe">Ukur respons server</button>
+ <p class="mt-3 mb-0" id="apiPerformanceStatus" role="status" aria-live="polite">Belum diukur. Hasil mencakup jaringan dan pemrosesan API, bukan waktu query database saja. Pengujian tidak mengubah data.</p></div>
+</section>

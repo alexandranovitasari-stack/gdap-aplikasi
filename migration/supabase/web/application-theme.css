@@ -1,0 +1,145 @@
+/* Shared presentation tokens. Fiber colors, map tiles and status semantics stay domain-owned. */
+html[data-gdap-theme="stitch"] body {
+ --bg-body:#f1f6fb;--bg-surface:#fff;--bg-soft:#eaf1f8;--text-main:#182b43;--text-muted:#506681;--border-color:#cbd9e7;
+ --primary:#006b80;--primary-light:#dceff4;--theme-action:#b60070;--theme-action-hover:#96005c;--theme-action-ink:#fff;
+ --theme-cyan:#006b80;--theme-magenta:#b60070;--theme-success:#087450;--theme-warning:#8a5100;--theme-danger:#b82741;
+ --theme-success-bg:#dcf4e9;--theme-warning-bg:#fff0d0;--theme-danger-bg:#ffe5e9;--theme-info-bg:#dceff4;
+ --theme-focus:0 0 0 3px #00849b28;--shadow:0 8px 24px #173c6010;--bs-body-color:var(--text-main);--bs-body-bg:var(--bg-body);
+ --bs-border-color:var(--border-color);--bs-secondary-color:var(--text-muted);color-scheme:light;
+}
+html[data-gdap-theme="stitch"] body.dark-mode {
+ --bg-body:#091322;--bg-surface:#102137;--bg-soft:#172b42;--text-main:#edf6ff;--text-muted:#afc2d7;--border-color:#304a63;
+ --primary:#75e4ed;--primary-light:#123d4b;--theme-action:#cb087d;--theme-action-hover:#e01290;--theme-action-ink:#fff;
+ --theme-cyan:#75e4ed;--theme-magenta:#ff8ac8;--theme-success:#79e2b6;--theme-warning:#ffcf80;--theme-danger:#ff9aac;
+ --theme-success-bg:#103d35;--theme-warning-bg:#3b3020;--theme-danger-bg:#432435;--theme-info-bg:#153849;
+ --theme-focus:0 0 0 3px #75e4ed30;--shadow:0 8px 24px #0002;color-scheme:dark;
+}
+html[data-gdap-theme="stitch"] body {accent-color:var(--primary)}
+html[data-gdap-theme="stitch"] #mainApp .main-wrapper {background:radial-gradient(ellipse at 95% 0,#ca087d08,transparent 48%),var(--bg-body)}
+html[data-gdap-theme="stitch"] :is(#mainApp,.modal,.swal2-container,.gdap-public) {--bs-primary-rgb:0,107,128;--bs-link-color:var(--primary);--bs-link-hover-color:var(--theme-magenta)}
+html[data-gdap-theme="stitch"] body.dark-mode :is(#mainApp,.modal,.swal2-container) {--bs-primary-rgb:117,228,237}
+html[data-gdap-theme="stitch"] :is(#mainApp,.modal,.gdap-public) :is(.card,.dash-card,.tech-card,.modal-content,.mg-surface,.mg-asset,.wo-recap-panel) {background:var(--bg-surface);color:var(--text-main);border-color:var(--border-color)!important;border-radius:16px;box-shadow:var(--shadow)}
+html[data-gdap-theme="stitch"] :is(#mainApp,.modal,.gdap-public) :is(.card-header,.modal-header,.modal-footer) {background:var(--bg-soft);color:var(--text-main);border-color:var(--border-color);padding:16px 20px}
+html[data-gdap-theme="stitch"] :is(#mainApp,.modal,.gdap-public) :is(.card-header,.modal-header).bg-primary {background:#006b80!important;color:#fff!important}
+html[data-gdap-theme="stitch"] :is(#mainApp,.modal,.gdap-public) .modal-header.bg-primary :is(.modal-title,.text-white,.text-dark) {color:#fff!important}
+html[data-gdap-theme="stitch"] :is(#mainApp,.modal,.gdap-public) .modal-header.bg-warning {background:var(--theme-warning-bg)!important;color:var(--theme-warning)!important}
+html[data-gdap-theme="stitch"] :is(#mainApp,.modal,.gdap-public) .modal-header.bg-info {background:var(--theme-info-bg)!important;color:var(--primary)!important}
+html[data-gdap-theme="stitch"] .modal-header:is(.bg-warning,.bg-info) :is(.modal-title,.text-white,.text-dark) {color:inherit!important}
+html[data-gdap-theme="stitch"] :is(#mainApp,.modal,.gdap-public) :is(.modal-title,.card-title,h1,h2,h3,h4,h5) {letter-spacing:-.025em}
+html[data-gdap-theme="stitch"] :is(#mainApp,.modal,.gdap-public) :is(.form-control,.form-select,.input-group-text) {background-color:var(--bg-soft)!important;color:var(--text-main)!important;border-color:var(--border-color)!important;border-radius:10px;min-height:44px;font-size:14px}
+html[data-gdap-theme="stitch"] :is(#mainApp,.modal,.gdap-public) :is(.form-control,.form-select):focus {border-color:var(--primary)!important;box-shadow:var(--theme-focus)!important}
+html[data-gdap-theme="stitch"] :is(#mainApp,.modal,.gdap-public) :is(input,textarea)::placeholder {color:var(--text-muted)!important;opacity:1}
+html[data-gdap-theme="stitch"] :is(#mainApp,.modal,.gdap-public) .form-label {color:var(--text-main);font-size:14px;line-height:1.5}
+html[data-gdap-theme="stitch"] :is(#mainApp,.modal,.gdap-public) .form-control:disabled {opacity:.65;cursor:not-allowed}
+html[data-gdap-theme="stitch"] :is(#mainApp,.modal,.gdap-public) .form-check-input:checked {background-color:var(--primary);border-color:var(--primary)}
+html[data-gdap-theme="stitch"] :is(#mainApp,.modal,.gdap-public) .btn {border-radius:10px;min-height:42px;font-size:14px;line-height:1.5;padding:9px 14px;font-weight:650;transition:background-color .15s,border-color .15s}
+html[data-gdap-theme="stitch"] :is(#mainApp,.modal,.gdap-public) .btn-primary {background:var(--theme-action)!important;border-color:var(--theme-action)!important;color:var(--theme-action-ink)!important;box-shadow:none!important}
+html[data-gdap-theme="stitch"] :is(#mainApp,.modal,.gdap-public) .btn-primary:hover {background:var(--theme-action-hover)!important;border-color:var(--theme-action-hover)!important}
+html[data-gdap-theme="stitch"] :is(#mainApp,.modal,.gdap-public) :is(.btn-outline-primary,.btn-outline-info) {color:var(--primary);border-color:var(--primary);background:transparent}
+html[data-gdap-theme="stitch"] :is(#mainApp,.modal,.gdap-public) :is(.btn-outline-primary,.btn-outline-info):hover {background:var(--primary-light);color:var(--primary)}
+html[data-gdap-theme="stitch"] :is(#mainApp,.modal,.gdap-public) :is(.btn-light,.btn-secondary,.btn-outline-secondary,.btn-outline-dark) {color:var(--text-main);background:var(--bg-soft);border-color:var(--border-color)}
+html[data-gdap-theme="stitch"] :is(#mainApp,.modal,.gdap-public) .btn-success {background:#087450;border-color:#087450;color:#fff!important}
+html[data-gdap-theme="stitch"] :is(#mainApp,.modal,.gdap-public) .btn-danger {background:#b82741;border-color:#b82741;color:#fff!important}
+html[data-gdap-theme="stitch"] :is(#mainApp,.modal,.gdap-public) .btn-warning {background:#f5c96b;border-color:#f5c96b;color:#332304!important}
+html[data-gdap-theme="stitch"] :is(#mainApp,.modal,.gdap-public) :is(.btn,.nav-link,button,input,select,textarea,a):focus-visible {outline:2px solid var(--primary);outline-offset:3px}
+html[data-gdap-theme="stitch"] :is(#mainApp,.modal,.gdap-public) .btn:disabled {opacity:.5;cursor:not-allowed}
+html[data-gdap-theme="stitch"] :is(#mainApp,.modal,.gdap-public) .table {--bs-table-bg:var(--bg-surface);--bs-table-color:var(--text-main);--bs-table-border-color:var(--border-color);--bs-table-striped-bg:var(--bg-soft);--bs-table-striped-color:var(--text-main);--bs-table-hover-bg:var(--primary-light);--bs-table-hover-color:var(--text-main);font-size:14px}
+html[data-gdap-theme="stitch"] :is(#mainApp,.modal,.gdap-public) .table thead th {background:var(--bg-soft);color:var(--text-muted);font-size:12px;line-height:1.5;letter-spacing:.035em}
+html[data-gdap-theme="stitch"] :is(#mainApp,.modal,.gdap-public) .table>:not(caption)>*>* {border-color:var(--border-color)}
+html[data-gdap-theme="stitch"] :is(#mainApp,.modal,.gdap-public) .table-responsive {border:1px solid var(--border-color);border-radius:12px}
+html[data-gdap-theme="stitch"] :is(#mainApp,.modal,.gdap-public) :is(.nav-tabs,.nav-pills) {gap:6px;border-color:var(--border-color)}
+html[data-gdap-theme="stitch"] :is(#mainApp,.modal,.gdap-public) :is(.nav-tabs,.nav-pills) .nav-link {color:var(--text-muted);border-radius:10px;padding:10px 14px;min-height:44px;border:1px solid transparent}
+html[data-gdap-theme="stitch"] :is(#mainApp,.modal,.gdap-public) :is(.nav-tabs,.nav-pills) .nav-link.active,
+html[data-gdap-theme="stitch"] #networkManagementView .mg-tabs button[aria-selected=true],
+html[data-gdap-theme="stitch"] #mainApp .tab-btn.active {color:var(--primary);background:var(--primary-light);border-color:var(--primary)}
+html[data-gdap-theme="stitch"] #networkManagementView {--mg-surface:var(--bg-surface);--mg-ink:var(--text-main);--mg-muted:var(--text-muted);--mg-line:var(--border-color);--mg-soft:var(--bg-soft);--mg-accent:var(--primary)}
+html[data-gdap-theme="stitch"] #networkManagementView :is(.mg-note,.mg-status,.mg-intro) {font-size:14px;line-height:1.65}
+html[data-gdap-theme="stitch"] #networkManagementView #networkTopology {background-color:var(--bg-soft)!important;border-color:var(--border-color)!important}
+html[data-gdap-theme="stitch"] :is(#mainApp,.modal,.gdap-public) :is(.text-muted,.text-secondary,.form-text) {color:var(--text-muted)!important}
+html[data-gdap-theme="stitch"] :is(#mainApp,.modal,.gdap-public) .text-primary {color:var(--primary)!important}
+html[data-gdap-theme="stitch"] :is(#mainApp,.modal,.gdap-public) .text-success {color:var(--theme-success)!important}
+html[data-gdap-theme="stitch"] :is(#mainApp,.modal,.gdap-public) .text-warning {color:var(--theme-warning)!important}
+html[data-gdap-theme="stitch"] :is(#mainApp,.modal,.gdap-public) .text-danger {color:var(--theme-danger)!important}
+html[data-gdap-theme="stitch"] :is(#mainApp,.modal,.gdap-public) .alert {border-radius:12px;padding:14px 16px;font-size:14px;line-height:1.65}
+html[data-gdap-theme="stitch"] :is(#mainApp,.modal,.gdap-public) .alert-info {color:var(--primary);background:var(--theme-info-bg);border-color:var(--border-color)}
+html[data-gdap-theme="stitch"] :is(#mainApp,.modal,.gdap-public) .alert-success {color:var(--theme-success);background:var(--theme-success-bg);border-color:var(--theme-success)}
+html[data-gdap-theme="stitch"] :is(#mainApp,.modal,.gdap-public) .alert-warning {color:var(--theme-warning);background:var(--theme-warning-bg);border-color:var(--theme-warning)}
+html[data-gdap-theme="stitch"] :is(#mainApp,.modal,.gdap-public) .alert-danger {color:var(--theme-danger);background:var(--theme-danger-bg);border-color:var(--theme-danger)}
+html[data-gdap-theme="stitch"] .modal .modal-content {overflow:hidden}
+html[data-gdap-theme="stitch"] body.dark-mode .modal .btn-close {filter:invert(1) grayscale(1) brightness(2)}
+html[data-gdap-theme="stitch"] .modal-backdrop.show {opacity:.65}
+html[data-gdap-theme="stitch"] .swal2-popup {background:var(--bg-surface);color:var(--text-main);border:1px solid var(--border-color);border-radius:18px}
+html[data-gdap-theme="stitch"] .swal2-title,html[data-gdap-theme="stitch"] .swal2-html-container {color:var(--text-main)}
+html[data-gdap-theme="stitch"] .swal2-confirm {background:var(--theme-action)!important;color:#fff!important;border-radius:10px!important}
+html[data-gdap-theme="stitch"] .swal2-cancel {background:var(--bg-soft)!important;color:var(--text-main)!important;border:1px solid var(--border-color)!important;border-radius:10px!important}
+html[data-gdap-theme="stitch"] :is(#mainApp,.modal) :is(.dropdown-menu,.list-group-item,.accordion-item,.accordion-button,.dataTables_wrapper .dataTables_paginate .paginate_button,.dt-container .dt-paging-button) {background:var(--bg-surface);color:var(--text-main);border-color:var(--border-color)}
+html[data-gdap-theme="stitch"] :is(#mainApp,.modal) .dropdown-item {color:var(--text-main)}
+html[data-gdap-theme="stitch"] :is(#mainApp,.modal) :is(.dropdown-item:hover,.accordion-button:not(.collapsed),.page-item.active .page-link) {background:var(--primary-light);color:var(--primary)}
+html[data-gdap-theme="stitch"] :is(#mainApp,.modal) .page-link {background:var(--bg-surface);color:var(--primary);border-color:var(--border-color)}
+/* GIS chrome only: never recolor cable/core swatches, map tiles or operational markers. */
+html[data-gdap-theme="stitch"] #gisWorkspace :is(.gis-map-toolbar,#nvBar,#ocMapTools,#ocMapOptions,#ocGisInspector) {background:var(--bg-surface)!important;color:var(--text-main);border-color:var(--border-color)}
+html[data-gdap-theme="stitch"] #ocGisInspector :is(.oc-route,.oc-meter) {background:var(--bg-soft);border-color:var(--border-color);color:var(--text-main)}
+html[data-gdap-theme="stitch"] #ocGisInspector :is(.oc-empty,.oc-route small) {color:var(--text-muted)}
+html[data-gdap-theme="stitch"] #ocGisInspector :is(.oc-route strong,.oc-meter b,.oc-eyebrow) {color:var(--primary)}
+html[data-gdap-theme="stitch"] #gisWorkspace #ocMapOptions .oc-extra-grid>.gis-asset-filter {background:var(--bg-soft);border-color:var(--border-color)}
+html[data-gdap-theme="stitch"] #gisWorkspace #ocMapOptions .oc-extra-grid .form-check-label {color:var(--text-main)}
+html[data-gdap-theme="stitch"] #gisWorkspace #ocMapOptions :is(.oc-layer-extras,.oc-layer-bulk button) {background:var(--bg-soft);color:var(--text-main);border-color:var(--border-color)}
+html[data-gdap-theme="stitch"] #gisWorkspace #ocMapOptions .gis-asset-count {background:var(--primary-light);color:var(--primary)}
+html[data-gdap-theme="stitch"] #gisWorkspace #ocMetrics {color:var(--text-muted)}
+html[data-gdap-theme="stitch"] #gisWorkspace #ocMetrics strong {color:var(--text-main)}
+html[data-gdap-theme="stitch"] #gisWorkspace #ocMapTools {color:var(--text-muted)}
+html[data-gdap-theme="stitch"] #gisWorkspace #ocLayers button {background:var(--bg-soft);color:var(--text-muted);border-color:var(--border-color)}
+html[data-gdap-theme="stitch"] #gisWorkspace #ocLayers button[aria-pressed=true] {background:var(--primary-light);color:var(--primary);border-color:var(--primary);box-shadow:none}
+html[data-gdap-theme="stitch"] #gisWorkspace #ocMapOptions :is(.btn-outline-primary,.btn-outline-secondary) {background:var(--bg-soft);color:var(--primary);border-color:var(--border-color)}
+html[data-gdap-theme="stitch"] #gisWorkspace #ocMapOptions .btn-primary {background:var(--theme-action)!important;color:#fff!important;border-color:var(--theme-action)}
+html[data-gdap-theme="stitch"] #gisWorkspace#gisWorkspace {--gis-surface:var(--bg-surface);--gis-ink:var(--text-main);--gis-border:var(--border-color)}
+html[data-gdap-theme="stitch"] #gisWorkspace#gisWorkspace :is(#gisFilters,#nvDetail,.leaflet-control-layers,.leaflet-bar a) {background:var(--bg-surface);color:var(--text-main);border-color:var(--border-color)}
+html[data-gdap-theme="stitch"] #gisWorkspace#gisWorkspace :is(.text-muted,.leaflet-control-layers label,.gis-asset-section summary) {color:var(--text-muted)!important}
+/* The six network modules are mounted lazily outside the original view panes. */
+html[data-gdap-theme="stitch"] #ocSixPage {color:var(--text-main)}
+html[data-gdap-theme="stitch"] #ocSixPage :is(h2,h3,.six-item,.six-port) {color:var(--text-main)}
+html[data-gdap-theme="stitch"] #ocSixPage :is(p,label,.six-metric span,.six-empty,.oc-trail) {color:var(--text-muted);font-size:14px}
+html[data-gdap-theme="stitch"] #ocSixPage :is(.six-eyebrow,.six-metric strong) {color:var(--primary)}
+html[data-gdap-theme="stitch"] #ocSixPage :is(.six-panel,.six-metric,.oc-card) {background:var(--bg-surface);color:var(--text-main);border-color:var(--border-color);border-radius:14px}
+html[data-gdap-theme="stitch"] #ocSixPage :is(.six-item,.six-port,.six-color,.six-note,.oc-tabs button,.oc-badge,.six-actions .btn) {background:var(--bg-soft);color:var(--text-main);border-color:var(--border-color)}
+html[data-gdap-theme="stitch"] #ocSixPage :is(.six-item[aria-pressed=true],.oc-tabs button[aria-selected=true],.oc-badge) {background:var(--primary-light);color:var(--primary);border-color:var(--primary)}
+html[data-gdap-theme="stitch"] #ocSixPage :is(input,select) {background:var(--bg-soft);color:var(--text-main);border-color:var(--border-color)}
+html[data-gdap-theme="stitch"] #ocSixPage input::placeholder {color:var(--text-muted)}
+html[data-gdap-theme="stitch"] #ocSixPage :is(.six-table,th,td) {border-color:var(--border-color)}
+html[data-gdap-theme="stitch"] #ocSixPage thead {background:var(--bg-soft);color:var(--text-muted)}
+html[data-gdap-theme="stitch"] #ocSixPage .six-port[data-state=used] {background:var(--theme-success-bg);color:var(--theme-success);border-color:var(--theme-success)}
+html[data-gdap-theme="stitch"] #ocSixPage .six-port[data-state=idle] {background:var(--bg-soft);color:var(--text-muted);border-color:var(--border-color)}
+html[data-gdap-theme="stitch"] #ocSixPage :is(.six-port[data-state=broken],.oc-critical) {background:var(--theme-danger-bg);color:var(--theme-danger);border-color:var(--theme-danger)}
+html[data-gdap-theme="stitch"] #ocSixPage .six-actions .btn-primary {background:var(--theme-action)!important;color:#fff!important;border-color:var(--theme-action)}
+/* Keep the sidebar dark as a stable frame; content and dialogs follow the selected mode. */
+html[data-gdap-theme="stitch"] #mainApp .gdap-page-icon {background:var(--primary-light);color:var(--primary);border:1px solid var(--border-color);border-radius:12px}
+html[data-gdap-theme="stitch"] #mainApp .gdap-eyebrow {color:var(--primary)}
+/* The welcome banner keeps a dark surface in both themes. */
+html[data-gdap-theme="stitch"] #mainApp #dashboardView .gdap-welcome .gdap-eyebrow {color:#88dce9}
+html[data-gdap-theme="stitch"] .gdap-public {background:radial-gradient(ellipse at top right,#ca087d0b,transparent 55%),var(--bg-body);color:var(--text-main);--ink:var(--text-main);--muted:var(--text-muted);--line:var(--border-color);--accent:var(--theme-action);--navy:#0c192d;font-family:Inter,system-ui,sans-serif;font-size:16px}
+html[data-gdap-theme="stitch"] .gdap-public :is(.wadah-form,.psb-box) {background:var(--bg-surface);color:var(--text-main);border:1px solid var(--border-color);border-top:2px solid var(--theme-action);border-radius:18px;box-shadow:var(--shadow)}
+html[data-gdap-theme="stitch"] .gdap-public .psb-aside {background:var(--bg-soft);color:var(--text-main);border:1px solid var(--border-color);border-radius:16px;padding:18px}
+html[data-gdap-theme="stitch"] .gdap-public :is(.psb-section-icon,.psb-step-no,#publicSales,#publicStatus) {background:var(--bg-soft);color:var(--primary);border-color:var(--border-color)}
+html[data-gdap-theme="stitch"] .gdap-public :is(.psb-consent,.psb-steps button) {color:var(--text-main)}
+html[data-gdap-theme="stitch"] .gdap-public :is(.psb-section-head p,.psb-aside-note,.psb-steps small,.small,small) {color:var(--text-muted);font-size:13px}
+html[data-gdap-theme="stitch"] .gdap-public .public-theme-toggle {position:fixed;right:16px;bottom:16px;z-index:1000;min-height:44px;padding:10px 16px;border-radius:12px;border:1px solid var(--primary);background:var(--bg-surface);color:var(--primary);box-shadow:var(--shadow);font-size:14px}
+html[data-gdap-theme="stitch"] .gdap-public {padding-bottom:72px}
+html[data-gdap-theme="stitch"] .gdap-public .wadah-form>.card-header {background:var(--bg-surface)!important;color:var(--text-main)!important;border-color:var(--border-color)!important}
+html[data-gdap-theme="stitch"] .gdap-public .wadah-form>.card-header :is(h5,.text-dark,.text-success) {color:var(--text-main)!important}
+/* Standalone project reports retain legacy inline/light backgrounds. */
+html[data-gdap-theme="stitch"] .gdap-public #formLaporProyek :is(.bg-light,.border.rounded) {background:var(--bg-soft)!important;color:var(--text-main)!important;border-color:var(--border-color)!important}
+html[data-gdap-theme="stitch"] .gdap-public #projectAssignedTeam {color:var(--text-main);font-weight:600}
+html[data-gdap-theme="stitch"] :is(.gdap-public,.modal) :is(.project-participant,.retail-participant) {display:flex;align-items:center;gap:12px;min-height:48px;padding:8px 10px;cursor:pointer;border-bottom:1px solid var(--border-color)}
+html[data-gdap-theme="stitch"] :is(.gdap-public,.modal) :is(.project-participant,.retail-participant) .form-check-input {margin:0;flex-shrink:0;width:20px;height:20px}
+html[data-gdap-theme="stitch"] .gdap-public #formLaporProyek .text-warning {color:var(--theme-warning)!important}
+html[data-gdap-theme="stitch"] .gdap-public #formLaporProyek .btn-outline-warning {color:var(--theme-warning)!important;border-color:var(--theme-warning)!important}
+html[data-gdap-theme="stitch"] .gdap-public #formLaporProyek .btn-outline-warning:hover {background:var(--theme-warning-bg)!important}
+html[data-gdap-theme="stitch"] .gdap-public #formLaporProyek .text-dark {color:var(--text-main)!important}
+html[data-gdap-theme="stitch"] .gdap-public #formLaporProyek>.alert.alert-info {background:var(--theme-info-bg)!important;color:var(--text-main)!important;border-color:var(--border-color)!important}
+@media(max-width:600px) {
+ html[data-gdap-theme="stitch"] :is(#mainApp,.modal,.gdap-public) .btn {min-height:44px;padding:10px 12px}
+ html[data-gdap-theme="stitch"] :is(#mainApp,.modal) :is(.card-body,.modal-body) {padding:16px}
+ html[data-gdap-theme="stitch"] :is(#mainApp,.modal) .table-responsive {max-width:100%;overscroll-behavior-x:contain}
+ html[data-gdap-theme="stitch"] #mainApp .view-section {min-width:0}
+}
+@media(prefers-reduced-motion:reduce) {html[data-gdap-theme="stitch"] :is(#mainApp,.modal,.swal2-container,.gdap-public) * {transition:none!important;animation:none!important}}

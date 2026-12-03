@@ -1,0 +1,30 @@
+begin;
+select set_config('request.jwt.claim.role','service_role',true);
+insert into gdap_private.accounts(subject,username,display_name,role_name) values('ffffffff-ffff-4fff-8fff-ffffffffffff','migration-policy-fixture','Migration Policy Fixture','Administrator');
+insert into gdap_private.credentials(subject,password_hash) values('ffffffff-ffff-4fff-8fff-ffffffffffff','$gdap$pbkdf2-sha256$1$600000$'||repeat('a',64)||'$'||repeat('b',64));
+do $$
+declare attempt jsonb; policy jsonb; desired jsonb; updated jsonb; rejected boolean; checks integer:=0;
+begin
+ attempt:=public.gdap_login_begin('migration-policy-fixture','web');perform public.gdap_login_finish((attempt->>'attempt')::uuid,true,repeat('9',64));
+ policy:=public.gdap_role_policy(repeat('9',64),'read');
+ if jsonb_array_length(policy->'modules')<>13 then raise exception 'Module policy incomplete';end if;checks:=checks+1;
+ desired:=jsonb_set(policy,'{roles,Teknisi,jaringan,lihat}','false'::jsonb);
+ perform public.gdap_role_policy(repeat('9',64),'write',desired);
+ updated:=public.gdap_role_policy(repeat('9',64),'read');
+ if (updated->>'version')::integer<>(policy->>'version')::integer+1 then raise exception 'Policy version missing';end if;checks:=checks+1;
+ if updated->'roles'->'Administrator' is distinct from policy->'roles'->'Administrator' then raise exception 'Administrator policy changed';end if;checks:=checks+1;
+ if exists(select 1 from gdap_private.permissions p join gdap_private.accounts a on a.subject=p.subject where a.role_name='Teknisi' and not a.sales_utama and p.module='jaringan') then raise exception 'New rights not projected';end if;checks:=checks+1;
+ rejected:=false;begin perform public.gdap_role_policy(repeat('9',64),'write',desired);exception when serialization_failure then rejected:=true;end;
+ if not rejected then raise exception 'Stale policy accepted';end if;checks:=checks+1;
+ desired:=jsonb_set(updated,'{roles,Admin,pengaturan}',jsonb_build_object('lihat',true,'tambah',true,'edit',true,'hapus',true));
+ perform public.gdap_role_policy(repeat('9',64),'write',desired);
+ updated:=public.gdap_role_policy(repeat('9',64),'read');
+ if updated#>>'{roles,Admin,pengaturan,lihat}'<>'false' then raise exception 'Non-admin system access accepted';end if;checks:=checks+1;
+ update gdap_private.accounts set role_name='Teknisi' where subject='ffffffff-ffff-4fff-8fff-ffffffffffff';
+ rejected:=false;begin perform public.gdap_role_policy(repeat('9',64),'read');exception when invalid_authorization_specification then rejected:=true;end;
+ if not rejected then raise exception 'Changed-role session survived';end if;checks:=checks+1;
+ raise notice 'Role policy checks passed: %',checks;
+end;
+$$;
+rollback;
+select 'PASS: 7 role policy checks; fixtures rolled back' as result;

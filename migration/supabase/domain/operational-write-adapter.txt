@@ -1,0 +1,43 @@
+ function sesiWeb_(){return context.actor;}
+ function bolehAkses_(user,module,action){return !!context.permissions[module]?.lihat&&!!context.permissions[module]?.[action];}
+ function saveFileToDrive_(data,filename){
+  const content=String(data||'').replace(/^data:[^;]+;base64,/,'');
+  const key=createHash('sha256').update(content).digest('hex');
+  const file=context.files&&context.files[key];
+  if(!file)throw Object.assign(new Error('Berkas harus disimpan ke Storage sebelum transaksi.'),{code:'UPLOAD_REQUIRED'});
+  return file.reference;
+ }
+ function akhiriRadarKerja_(nama){effects.push({kind:'stop-radar',nama});}
+ function credentialWrite_(){if(!context.passwordHash)throw Error('Password belum diproses oleh server.');return context.passwordHash;}
+ const handlers={
+  kirimPengumumanAdministrator:kirimPengumumanAdministrator_,sendTelegramMessage:sendTelegramMessage_,
+  saveOpticalRecord:saveOpticalRecord,archiveOpticalRecord:archiveOpticalRecord,
+  simpanSalesPSB:simpanSalesPSB_,tautkanAkunSalesPSB:tautkanAkunSalesPSB_,simpanPendaftaranPSB:simpanPendaftaranPSB_,validasiPendaftaranPSB:validasiPendaftaranPSB_,aktivasiPendaftaranPSB:aktivasiPendaftaranPSB_,
+  createNewUser:createNewUser_,updateUserApp:updateUserApp_,deleteUserApp:deleteUserApp_,kelolaLinkSalesPSB:kelolaLinkSalesPSB_,
+  saveGoogleEarthDraft:saveGoogleEarthDraft_,
+  createTicket:createTicket_,updateTicket:updateTicket_,deleteTicket:deleteTicket_,deleteTicketProyek:deleteTicketProyek_,claimTicket:claimTicket_,closeTicket:closeTicket_,eksekusiLemparBursa:eksekusiLemparBursa_,
+  simpanWOProyek:simpanWOProyek_,updateTicketProyek:updateTicketProyek_,updateLaporanProyek:updateLaporanProyek_,
+  simpanDataAbsen:simpanDataAbsen_,prosesValidasiLembur:prosesValidasiLembur_,simpanAturanOperasional:simpanAturanOperasional_,simpanPengaturanSistem:simpanPengaturanSistem_,
+  simpanTimJadwal:simpanTimJadwal_,simpanJadwalMassal:simpanJadwalMassal_,simpanJadwalMingguanKaryawan:simpanJadwalMingguanKaryawan_
+ };
+ return Object.freeze({methods:Object.keys(handlers),startShift(body){
+  const result=androidGpsStartShift_(body);
+  return {result,changes:workbookState.changes(),notifications:structuredClone(notifications),effects:structuredClone(effects)};
+ },closeOverdue(){
+  if(!context.now||!Number.isFinite(Date.parse(context.now)))throw Error('Waktu pemeliharaan tidak tersedia.');
+  const result=tutupSesiAbsensiTertinggal_(new Date(context.now));
+  return {result,changes:workbookState.changes(),effects:structuredClone(effects)};
+ },publicRegistration(token,input){
+  const beforeRows=workbook.getSheetByName('Data_PSB')?.getLastRow()||0;
+  const result=kirimFormSalesPublik(token,input);
+  // The source rewrites unchanged headers while detecting an existing request.
+  // Public inputs cannot edit a record: no append means an idempotent retry.
+  const changes=(workbook.getSheetByName('Data_PSB')?.getLastRow()||0)===beforeRows?{}:workbookState.changes();
+  return {result,changes,notifications:structuredClone(notifications)};
+ },execute(method,args){
+  if(['kirimPengumumanAdministrator','sendTelegramMessage','kirimSOSTelegram'].includes(method))throw Error('Notifikasi Telegram sudah dinonaktifkan.');
+  if(!Object.hasOwn(handlers,method))throw Error('Unsupported operational write');
+  if(method==='deleteTicketProyek'&&(!context.permissions.proyek?.lihat||!context.permissions.proyek?.hapus))throw Error('Akses hapus proyek ditolak.');
+  const result=method==='deleteTicketProyek'?deleteTicketProyek_((args||[])[0]):['saveOpticalRecord','archiveOpticalRecord'].includes(method)?handlers[method]((args||[])[0],''):panggilDenganAkses('',method,args||[]);
+  return {result,changes:workbookState.changes(),notifications:structuredClone(notifications),effects:structuredClone(effects),properties:structuredClone(propertyChanges)};
+ }});

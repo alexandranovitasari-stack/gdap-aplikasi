@@ -1,0 +1,15 @@
+<script>
+// The existing authenticated dispatcher is the only transport. Never auto-retry writes.
+function gisCoreRpcScope(transport,session){
+ var disposed=false,sequence=0;
+ function runner(success,failure){
+  var api={withSuccessHandler:function(fn){return runner(fn,failure);},withFailureHandler:function(fn){return runner(success,fn);}};
+  ['pratinjauMatriksVisualGIS','simpanMatriksVisualGIS'].forEach(function(method){api[method]=function(payload){
+   if(disposed)return;var request=++sequence,owner=session(),settled=false;
+   function deliver(callback,value){if(settled||disposed||request!==sequence)return;settled=true;if(owner!==session()){if(failure)failure(new Error('Sesi berubah. Tutup editor dan login kembali sebelum melanjutkan.'));return;}if(callback)callback(value);}
+   try{transport.withSuccessHandler(function(value){deliver(success,value);}).withFailureHandler(function(error){deliver(failure,error);})[method](payload);}catch(error){deliver(failure,error);}
+  };});return api;
+ }
+ var api=runner(null,null);api.invalidate=function(){sequence++;};api.dispose=function(){disposed=true;sequence++;};return api;
+}
+</script>

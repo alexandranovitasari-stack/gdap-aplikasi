@@ -1,0 +1,252 @@
+<script>
+
+function formatTanggalIndonesia(value){return String(value||'').replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$3/$2/$1');}
+function tanggalIndonesiaKeISO(value){var m=String(value||'').trim().match(/^(\d{2})\/(\d{2})\/(\d{4})$/);if(!m)throw new Error('Gunakan format DD/MM/YYYY, contoh 19/10/2026.');var iso=m[3]+'-'+m[2]+'-'+m[1],d=new Date(iso+'T00:00:00Z');if(isNaN(+d)||d.toISOString().slice(0,10)!==iso)throw new Error('Tanggal tidak valid. Gunakan DD/MM/YYYY.');return iso;}
+function validasiInputTanggalJadwal(el){try{var iso=tanggalIndonesiaKeISO(el.value);el.setCustomValidity('');el.dataset.tanggalIso=iso;return true;}catch(e){el.setCustomValidity(e.message);el.reportValidity();return false;}}
+function inputTanggalJadwal(id){var el=document.getElementById(id);return {get value(){if(!el.value)return '';try{return tanggalIndonesiaKeISO(el.value);}catch(e){return el.dataset.tanggalIso||'';}},set value(iso){el.value=formatTanggalIndonesia(iso);el.dataset.tanggalIso=iso;el.setCustomValidity('');var picker=document.getElementById(id+'Kalender');if(picker)picker.value=iso;},get disabled(){return el.disabled;},set disabled(v){el.disabled=v;}};}
+function pilihKalenderJadwal(id,picker){if(!picker.value||document.getElementById(id).disabled)return;inputTanggalJadwal(id).value=picker.value;document.getElementById(id).dispatchEvent(new Event('change',{bubbles:true}));}
+
+function loadSettingsData() {
+    window.GDAP_VOICE_SETTINGS?.load();
+    logoProsesId++;logoSedangDiproses=false; logoDraft=null;pengaturanSiap=false;
+    muatIzinRole();
+    maintenanceReset();
+    credentialReset();
+    Swal.fire({title: 'Memuat Pengaturan...', allowOutsideClick: false, didOpen: () => {Swal.showLoading()}});
+    
+    gdapRun.withSuccessHandler(function(data) {
+        Swal.close();
+        if(data) {
+
+            logoTersimpan=data.logo_perusahaan||''; logoDraft=null; tampilkanPratinjauLogo(logoTersimpan); terapkanIdentitasPerusahaan(data);
+            document.getElementById('set_logo_perusahaan').value='';
+            // Sidebar identity is rendered by terapkanIdentitasPerusahaan above.
+
+            // Profil
+            if(data['nama_perusahaan']) document.getElementById('set_nama_perusahaan').value = data['nama_perusahaan'];
+            if(data['kontak_wa']) document.getElementById('set_kontak_wa').value = data['kontak_wa'];
+            if(data['alamat']) document.getElementById('set_alamat').value = data['alamat'];
+            
+            pengaturanSiap=true;
+
+            // Operasional
+            if(data['prefix_ritel']) document.getElementById('set_prefix_ritel').value = data['prefix_ritel'];
+            if(data['sla_ritel']) document.getElementById('set_sla_ritel').value = data['sla_ritel'];
+            if(data['interval_radar']) document.getElementById('set_interval_radar').value = data['interval_radar'];
+            
+            // Simpan cache ke memori lokal browser agar diakses cepat oleh modul lain
+            localStorage.setItem('gdap_settings', JSON.stringify(Object.fromEntries(Object.entries(data).filter(([k])=>!['token_telegram','chatid_noc','chatid_teknisi'].includes(k)))));
+        }
+    }).withFailureHandler(function(err) {
+        Swal.fire('Gagal', err.message, 'error');
+    }).getPengaturanSistem();
+}
+
+function simpanPengaturan() {
+    if(logoSedangDiproses){Swal.fire('Tunggu sebentar','Logo masih diproses.','info');return;}
+    if(!pengaturanSiap){Swal.fire('Belum siap','Tunggu pengaturan selesai dimuat sebelum menyimpan.','info');return;}
+    var objData = {
+        'nama_perusahaan': document.getElementById('set_nama_perusahaan').value,
+        'kontak_wa': document.getElementById('set_kontak_wa').value,
+        'alamat': document.getElementById('set_alamat').value,
+        'prefix_ritel': document.getElementById('set_prefix_ritel').value,
+        'sla_ritel': document.getElementById('set_sla_ritel').value,
+        'interval_radar': document.getElementById('set_interval_radar').value
+    };
+
+    if(logoDraft!==null)objData.logo_perusahaan=logoDraft;
+    var btn = document.querySelector('button[onclick="simpanPengaturan()"]');
+    btn.innerHTML = "⏳ Menyimpan..."; btn.disabled = true;
+    document.getElementById("set_logo_perusahaan").disabled=true;document.getElementById("btnResetLogo").disabled=true;
+
+    gdapRun.withSuccessHandler(function(res) {
+        if(logoDraft!==null)logoTersimpan=logoDraft;
+        logoDraft=null;objData.logo_perusahaan=logoTersimpan;terapkanIdentitasPerusahaan(objData);
+        document.getElementById('set_logo_perusahaan').value='';
+        document.getElementById('statusLogoPerusahaan').textContent='Logo perusahaan sudah tersimpan.';
+        Swal.fire('Tersimpan!', res, 'success');
+        btn.innerHTML = "<i class='bx bx-save'></i> Simpan"; btn.disabled = false; document.getElementById("set_logo_perusahaan").disabled=false;document.getElementById("btnResetLogo").disabled=false;
+        
+        // Update cache lokal
+        localStorage.setItem('gdap_settings', JSON.stringify(Object.fromEntries(Object.entries(objData).filter(([k])=>!['token_telegram','chatid_noc','chatid_teknisi'].includes(k)))));
+    }).withFailureHandler(function(err) {
+        Swal.fire('Gagal Menyimpan', err.message, 'error');
+        btn.innerHTML = "<i class='bx bx-save'></i> Simpan"; btn.disabled = false; document.getElementById("set_logo_perusahaan").disabled=false;document.getElementById("btnResetLogo").disabled=false;
+    }).simpanPengaturanSistem(objData);
+}
+</script>
+<script>
+var konfigurasiIzin=null,izinBelumDisimpan=false;
+function muatIzinRole(){google.script.run.withSuccessHandler(function(data){konfigurasiIzin=data;izinBelumDisimpan=false;renderIzinRole();}).withFailureHandler(function(e){document.getElementById('statusHakAkses').textContent=e.message;}).getHakAksesRole(localStorage.getItem('gdap_web_token')||'');}
+function renderIzinRole(){if(!konfigurasiIzin)return;var role=document.getElementById('pilihRoleAkses').value;var body=document.getElementById('tabelHakAkses');body.replaceChildren();konfigurasiIzin.modules.forEach(function(m){var tr=document.createElement('tr'),label=document.createElement('td');label.textContent=m[1];tr.appendChild(label);['lihat','tambah','edit','hapus'].forEach(function(a){var td=document.createElement('td'),input=document.createElement('input');input.type='checkbox';input.className='form-check-input';input.setAttribute('aria-label',role+' '+m[1]+' '+a);input.checked=role==='Administrator'||(m[0]!=='pengaturan'&&konfigurasiIzin.roles[role][m[0]][a]);input.disabled=role==='Administrator'||m[0]==='pengaturan';input.onchange=function(){var p=konfigurasiIzin.roles[role][m[0]];p[a]=input.checked;if(a==='lihat'&&!input.checked)['tambah','edit','hapus'].forEach(function(k){p[k]=false;});if(a!=='lihat'&&input.checked)p.lihat=true;izinBelumDisimpan=true;renderIzinRole();};td.appendChild(input);tr.appendChild(td);});body.appendChild(tr);});document.getElementById('btnSimpanHakAkses').disabled=!izinBelumDisimpan;document.getElementById('statusHakAkses').textContent=izinBelumDisimpan?'Ada perubahan yang belum disimpan.':role==='Administrator'?'Akses penuh Administrator dikunci agar pengelola sistem tidak kehilangan akses.':'Centang izin yang diberikan. Izin Tambah, Edit, dan Hapus memerlukan izin Lihat.';}
+function simpanIzinRole(){if(!konfigurasiIzin||!izinBelumDisimpan)return;var b=document.getElementById('btnSimpanHakAkses');b.disabled=true;google.script.run.withSuccessHandler(function(msg){izinBelumDisimpan=false;konfigurasiIzin.version++;renderIzinRole();perbaruiSesiAkses();Swal.fire('Tersimpan',msg,'success');}).withFailureHandler(function(e){b.disabled=false;Swal.fire('Gagal',e.message,'error');}).simpanHakAksesRole(localStorage.getItem('gdap_web_token')||'',{version:konfigurasiIzin.version,roles:konfigurasiIzin.roles});}
+</script>
+<script>
+var logoDraft=null,logoTersimpan='',logoSedangDiproses=false,pengaturanSiap=false,logoProsesId=0;
+function logoRasterValid(value){return typeof value==='string'&&value.length<=45000&&/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(value);}
+function logoBawaan(){var img=document.getElementById('logoPerusahaan');return img&&img.dataset.defaultSrc||'https://ui-avatars.com/api/?name=GD&background=random&color=fff';}
+function namaIdentitasBersih(value){
+ return String(value||'PT. GLOBAL DATA AKSES PERSADA').replace(/\s*CONNECTED\s+IN\s+YOUR\s+LIVE\s*$/i,'').trim().replace(/^PT\.?\s+/i,'PT. ').toUpperCase()||'PT. GLOBAL DATA AKSES PERSADA';
+}
+function terapkanIdentitasPerusahaan(data){
+ if(!data)return;var img=document.getElementById('logoPerusahaan');
+ if(img){if(!img.dataset.defaultSrc)img.dataset.defaultSrc=img.src;img.src=logoRasterValid(data.logo_perusahaan)?data.logo_perusahaan:logoBawaan();}
+ var brand=document.querySelector('.brand-text');
+ if(brand){
+  var current=brand.querySelector('.sidebar-company-name');
+  var nama=namaIdentitasBersih(data.nama_perusahaan||(current&&current.textContent)||'PT. GLOBAL DATA AKSES PERSADA');
+  var title=document.createElement('span');title.className='sidebar-company-name';title.textContent=nama;
+  var tagline=document.createElement('span');tagline.className='sidebar-company-tagline';tagline.textContent='CONNECTED IN YOUR LIVE';
+  brand.replaceChildren(title,tagline);
+ }
+}
+function muatIdentitasPerusahaan(){
+ try{terapkanIdentitasPerusahaan(JSON.parse(localStorage.getItem('gdap_settings')||'{}'));}catch(e){}
+ gdapRun.withSuccessHandler(function(data){terapkanIdentitasPerusahaan(data);try{var c=JSON.parse(localStorage.getItem('gdap_settings')||'{}');c.nama_perusahaan=data.nama_perusahaan;c.logo_perusahaan=data.logo_perusahaan;localStorage.setItem('gdap_settings',JSON.stringify(c));}catch(e){}}).withFailureHandler(function(e){console.warn('Identitas perusahaan belum dapat dimuat:',e.message);}).getIdentitasPerusahaan();
+}
+function tampilkanPratinjauLogo(value){var img=document.getElementById('previewLogoPerusahaan'),placeholder=document.getElementById('placeholderLogoPerusahaan');if(!img)return;img.hidden=!value;placeholder.hidden=!!value;if(value)img.src=value;else img.removeAttribute('src');}
+function resetLogoPerusahaan(){logoProsesId++;logoSedangDiproses=false;logoDraft='';document.getElementById('set_logo_perusahaan').value='';tampilkanPratinjauLogo('');document.getElementById('statusLogoPerusahaan').textContent='Logo bawaan akan digunakan setelah Anda menekan Simpan.';}
+async function pilihLogoPerusahaan(input){
+ var file=input.files&&input.files[0];if(!file)return;var id=++logoProsesId;
+ try{
+  if(!['image/png','image/jpeg','image/webp'].includes(file.type))throw new Error('Pilih gambar PNG, JPG, atau WebP.');
+  if(file.size>2*1024*1024)throw new Error('Ukuran logo maksimal 2 MB.');
+  logoSedangDiproses=true;document.getElementById('statusLogoPerusahaan').textContent='Memproses logo…';
+  var url=URL.createObjectURL(file),img=new Image();
+  try{await new Promise(function(resolve,reject){img.onload=resolve;img.onerror=function(){reject(new Error('File gambar tidak dapat dibaca.'));};img.src=url;});
+   if(img.naturalWidth>10000||img.naturalHeight>10000)throw new Error('Dimensi gambar terlalu besar. Maksimal 10.000 piksel per sisi.');
+   var canvas=document.createElement('canvas'),scale=Math.min(1,256/img.naturalWidth,256/img.naturalHeight);canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
+   var data=canvas.toDataURL('image/png');if(data.length>45000){for(var q of [0.9,0.75,0.6,0.4]){data=canvas.toDataURL('image/webp',q);if(data.length<=45000)break;}}
+   if(!logoRasterValid(data))throw new Error('Logo terlalu detail. Gunakan gambar yang lebih sederhana.');
+   if(id!==logoProsesId)return;logoDraft=data;tampilkanPratinjauLogo(data);document.getElementById('statusLogoPerusahaan').textContent='Pratinjau siap. Klik Simpan untuk menerapkan logo perusahaan.';
+  }finally{URL.revokeObjectURL(url);}
+ }catch(e){if(id===logoProsesId){input.value='';document.getElementById('statusLogoPerusahaan').textContent=e.message;Swal.fire('Logo belum dipilih',e.message,'warning');}}
+ finally{if(id===logoProsesId)logoSedangDiproses=false;}
+}
+</script>
+<script>
+var kebijakanFormAbsensi=null;
+var defaultFormAbsensi={"hari_kerja":"1,2,3,4,5,6,7","tanggal_libur":"","batas_absen_awal":0,"mode_lokasi_absen":"bebas","koordinat_kantor":"","radius_absen":100,"wajib_foto_masuk":true,"wajib_foto_pulang":true,"catatan_pulang_awal":true,"notifikasi_absensi":true,"notifikasi_lembur":true};
+function isiFormAturanAbsensi(data){
+ kebijakanFormAbsensi=data.kebijakan_absensi;if(!kebijakanFormAbsensi)throw new Error('Aturan perusahaan belum dapat dimuat. Muat ulang halaman.');
+ Object.keys(kebijakanFormAbsensi).forEach(function(k){var el=document.getElementById('set_'+k);if(!el)return;el.disabled=true;el.title='Aturan tetap perusahaan';if(el.type==='checkbox')el.checked=!!kebijakanFormAbsensi[k];else el.value=kebijakanFormAbsensi[k];});
+ var radiusLama=Number(data.radius_absen);Object.keys(defaultFormAbsensi).forEach(function(k){if(k==='hari_kerja')return;var el=document.getElementById('set_'+k);if(!el)return;var value=data[k];if(value===undefined||value===null||value==='')value=defaultFormAbsensi[k];if(k==='radius_absen'&&(!Number.isFinite(Number(value))||+value<10||+value>100000))value=100;if(el.type==='checkbox')el.checked=value===true||value==='true'||value===1||value==='1';else el.value=k==='tanggal_libur'?String(value).split(/[\s,;]+/).filter(Boolean).map(formatTanggalIndonesia).join(', '):value;});var days=String(data.hari_kerja||defaultFormAbsensi.hari_kerja).split(',');document.querySelectorAll('.hari-kerja-setting').forEach(function(el){el.checked=days.includes(el.value);});sinkronkanAturanLokasi();ringkasAturanAbsensiForm();if(radiusLama>100000)document.getElementById('catatanRadiusAbsensi').textContent='Radius lama melebihi batas wajar. Form menampilkan 100 meter; mode lapangan tetap tidak membatasi radius. Simpan untuk memperbarui nilainya.';}
+function ambilFormAturanAbsensi(){var r={};Object.keys(defaultFormAbsensi).forEach(function(k){if(k==='hari_kerja')return;var el=document.getElementById('set_'+k);r[k]=el.type==='checkbox'?el.checked:el.type==='number'?Number(el.value):el.value.trim();});r.tanggal_libur=r.tanggal_libur.split(/[\s,;]+/).filter(Boolean).map(tanggalIndonesiaKeISO).join(',');r.hari_kerja=Array.from(document.querySelectorAll('.hari-kerja-setting:checked')).map(function(el){return el.value;}).join(',');if(!r.hari_kerja)throw new Error('Pilih minimal satu hari kerja.');if(!kebijakanFormAbsensi)throw new Error('Aturan perusahaan belum dimuat.');return r;}
+function sinkronkanAturanLokasi(){var mode=document.getElementById('set_mode_lokasi_absen').value;['koordinat_kantor','radius_absen'].forEach(function(k){document.getElementById('set_'+k).disabled=mode==='bebas';});document.getElementById('catatanRadiusAbsensi').textContent=mode==='bebas'?'Mode lapangan: GPS dicatat, radius kantor tidak membatasi absensi.':'Server memeriksa jarak GPS terhadap koordinat dan radius kantor.';}
+</script>
+<script>
+function ringkasAturanAbsensiForm(){
+ var p=kebijakanFormAbsensi;if(!p)return;
+ var start=p.jam_masuk.split(':').map(Number),batas=start[0]*60+start[1]+p.toleransi_absen;
+ var jamBatas=String(Math.floor(batas/60)).padStart(2,'0')+':'+String(batas%60).padStart(2,'0');
+ document.getElementById('infoIstirahatOtomatis').textContent='Potongan '+p.durasi_istirahat_menit+' menit jika durasi kotor lebih dari '+p.istirahat_setelah_jam+' jam. Tidak memakai jadwal istirahat tetap.';
+ document.getElementById('infoTimerAbsensi').textContent='Sebelum '+p.jam_masuk+' WIB timer ditahan; setelah mulai, hitung mundur '+p.jam_kerja_standar+' jam, lalu durasi + bertambah.';
+ document.getElementById('infoLemburTetap').textContent='Pengajuan mulai durasi +'+p.timer_ekstra_minimal_menit/60+' jam ('+p.durasi_kotor_minimal_lembur_menit/60+' jam kotor). Potensi lembur minimal '+p.lembur_minimal_menit+' menit setelah potongan istirahat; sebelumnya lembur 0. ID WO teknisi, alasan, dan ACC tetap wajib. Maksimum 0 berarti tanpa batas durasi, tetap memerlukan ACC.';
+ document.getElementById('ringkasanAturanAbsensi').textContent='Aturan tetap aktif: '+p.jam_masuk+'–'+p.jam_pulang+' WIB · Batas tepat waktu '+jamBatas+' WIB · Kerja standar maksimal '+p.jam_kerja_standar+' jam. Tombol Simpan hanya menerapkan pengaturan yang dapat diubah.';
+}
+document.addEventListener('change',function(e){if(e.target.closest('#jadwalAbsensiView'))ringkasAturanAbsensiForm();});
+</script>
+<script>
+var dataJadwalKaryawan=null,jadwalSedangDimuat=false,jadwalKotor=false;
+var namaHariJadwal=['Senin','Selasa','Rabu','Kamis','Jumat','Sabtu','Minggu'];
+function tanggalLokalJadwal(){return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());}
+function tanggalTambahJadwal(value,days){var d=new Date(value+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+days);return d.toISOString().slice(0,10);}
+function tanggalSeninJadwal(value){var d=new Date(value+'T12:00:00Z');return tanggalTambahJadwal(value,1-(d.getUTCDay()||7));}
+function setKontrolJadwal(disabled){jadwalSedangDimuat=disabled;['jadwalPilihKaryawan','jadwalJenis','jadwalMingguMulai'].forEach(function(id){document.getElementById(id).disabled=disabled||(id==='jadwalMingguMulai'&&document.getElementById('jadwalJenis').value==='pola');});document.getElementById('btnSimpanJadwalKaryawan').disabled=disabled||!jadwalKotor;document.querySelectorAll('#barisJadwalKaryawan input,#barisJadwalKaryawan select').forEach(function(el){el.disabled=disabled||(el.type==='time'&&dataJadwalKaryawan.days[el.dataset.day].status!=='kerja');});}
+function muatJadwalKaryawan(){
+ if(jadwalSedangDimuat)return;var date=inputTanggalJadwal('jadwalMingguMulai');if(!date.value)date.value=tanggalSeninJadwal(tanggalLokalJadwal());date.value=tanggalSeninJadwal(date.value);var scope=document.getElementById('jadwalJenis').value==='pola'?'*':date.value;var user=document.getElementById('jadwalPilihKaryawan').value;
+ setKontrolJadwal(true);document.getElementById('statusJadwalKaryawan').textContent='Memuat jadwal…';
+ gdapRun.withSuccessHandler(function(res){dataJadwalKaryawan=res;jadwalKotor=false;var select=document.getElementById('jadwalPilihKaryawan');select.replaceChildren();res.users.forEach(function(u){var o=document.createElement('option');o.value=u.username;o.textContent=u.nama+' ('+u.username+') · '+u.role;select.appendChild(o);});select.value=res.username;renderJadwalKaryawan();setKontrolJadwal(false);}).withFailureHandler(function(e){dataJadwalKaryawan=null;jadwalKotor=false;document.getElementById('barisJadwalKaryawan').replaceChildren();setKontrolJadwal(false);document.getElementById('statusJadwalKaryawan').textContent=e.message;}).getJadwalMingguanKaryawan(user,scope);
+}
+function gantiPilihanJadwal(){if(jadwalSedangDimuat)return;if(jadwalKotor){var values={user:document.getElementById('jadwalPilihKaryawan').value,mode:document.getElementById('jadwalJenis').value,date:inputTanggalJadwal('jadwalMingguMulai').value};Swal.fire({title:'Ada jadwal belum disimpan',text:'Lanjut berpindah dan abaikan perubahan ini?',icon:'question',showCancelButton:true,confirmButtonText:'Lanjut',cancelButtonText:'Kembali'}).then(function(r){if(r.isConfirmed){jadwalKotor=false;muatJadwalKaryawan();}else{document.getElementById('jadwalPilihKaryawan').value=dataJadwalKaryawan.username;document.getElementById('jadwalJenis').value=dataJadwalKaryawan.scope==='*'?'pola':'minggu';if(dataJadwalKaryawan.scope!=='*')inputTanggalJadwal('jadwalMingguMulai').value=dataJadwalKaryawan.scope;}});return;}muatJadwalKaryawan();}
+function renderJadwalKaryawan(){if(!dataJadwalKaryawan)return;var info=dataJadwalKaryawan,body=document.getElementById('barisJadwalKaryawan');body.replaceChildren();for(var i=1;i<=7;i++){
+ let day=i,entry=info.days[day],tr=document.createElement('tr'),label=document.createElement('td');label.textContent=namaHariJadwal[day-1]+(info.scope==='*'?'': ' · '+formatTanggalIndonesia(tanggalTambahJadwal(info.scope,day-1)));tr.appendChild(label);
+ var td=document.createElement('td'),status=document.createElement('select');status.className='form-select form-select-sm';status.setAttribute('aria-label',namaHariJadwal[day-1]+' status');[['umum','Ikuti bawaan'],['kerja','Masuk'],['libur','Libur']].forEach(function(pair){var o=document.createElement('option');o.value=pair[0];o.textContent=pair[1];status.appendChild(o);});status.value=entry.status;status.onchange=function(){entry.status=this.value;if(entry.status==='kerja'){var base=info.scope!=='*'&&info.pattern[day]&&info.pattern[day].status==='kerja'?info.pattern[day]:info.teamPattern&&info.teamPattern[day]&&info.teamPattern[day].status==='kerja'?info.teamPattern[day]:info.global;['jam_masuk','jam_pulang','istirahat_mulai','istirahat_selesai'].forEach(function(k){if(!entry[k])entry[k]=base[k];});}jadwalKotor=true;renderJadwalKaryawan();};td.appendChild(status);tr.appendChild(td);
+ ['jam_masuk','jam_pulang'].forEach(function(k){var cell=document.createElement('td');cell.textContent=entry.status==='libur'?'—':info.global[k]+' WIB';tr.appendChild(cell);});var restCell=document.createElement('td');restCell.colSpan=2;restCell.className='small text-muted';restCell.textContent=entry.status==='libur'?'—':'Otomatis '+info.global.durasi_istirahat_menit+' menit setelah >'+info.global.istirahat_setelah_jam+' jam';tr.appendChild(restCell);body.appendChild(tr);
+ }document.getElementById('btnSimpanJadwalKaryawan').disabled=!jadwalKotor;document.getElementById('statusJadwalKaryawan').textContent=jadwalKotor?'Ada perubahan jadwal yang belum disimpan.':info.scope==='*'?'Pola ini berulang setiap Senin–Minggu.':'Minggu '+formatTanggalIndonesia(info.scope)+' sampai '+formatTanggalIndonesia(tanggalTambahJadwal(info.scope,6))+'. Ikuti bawaan memakai pola mingguan atau jadwal umum.';}
+function geserMingguJadwal(n){if(jadwalSedangDimuat)return;var date=inputTanggalJadwal('jadwalMingguMulai');date.value=tanggalTambahJadwal(date.value||tanggalSeninJadwal(tanggalLokalJadwal()),n);document.getElementById('jadwalJenis').value='minggu';gantiPilihanJadwal();}
+function resetPilihanHariJadwal(){if(!dataJadwalKaryawan||jadwalSedangDimuat)return;for(var i=1;i<=7;i++)dataJadwalKaryawan.days[i]={status:'umum'};jadwalKotor=true;renderJadwalKaryawan();}
+function salinPolaJadwalKeMinggu(){if(!dataJadwalKaryawan||jadwalSedangDimuat)return;if(dataJadwalKaryawan.scope==='*'){Swal.fire('Pilih minggu tertentu','Penyalinan pola hanya untuk minggu tertentu.','info');return;}dataJadwalKaryawan.days=JSON.parse(JSON.stringify(dataJadwalKaryawan.pattern));jadwalKotor=true;renderJadwalKaryawan();}
+function simpanJadwalKaryawan(){if(!dataJadwalKaryawan||!jadwalKotor||jadwalSedangDimuat)return;var payload={username:dataJadwalKaryawan.username,scope:dataJadwalKaryawan.scope,version:dataJadwalKaryawan.version,days:dataJadwalKaryawan.days};setKontrolJadwal(true);gdapRun.withSuccessHandler(function(res){dataJadwalKaryawan.version=res.version;jadwalKotor=false;renderJadwalKaryawan();setKontrolJadwal(false);muatPusatJadwal();Swal.fire('Jadwal tersimpan',res.message,'success');}).withFailureHandler(function(e){setKontrolJadwal(false);Swal.fire('Gagal menyimpan jadwal',e.message,'error');}).simpanJadwalMingguanKaryawan(payload);}
+</script>
+<script>
+var pusatTim=null,editHariTim=null,pilihanMassalTim=new Set(),pusatTimSibuk=false,polaTimKotor=false,editorTimId='';
+function elTim(id){return ['pusatMinggu','jadwalMingguMulai'].includes(id)?inputTanggalJadwal(id):document.getElementById(id);}
+function sibukPusatTim(value){pusatTimSibuk=value;elTim('pusatJadwalTim').querySelectorAll('button,input,select').forEach(function(e){e.disabled=value;});if(!value&&editHariTim)renderHariTim();}
+function muatPusatJadwal(force){if(pusatTimSibuk)return;if(polaTimKotor&&!force){Swal.fire({title:'Pola tim belum disimpan',text:'Muat ulang dan abaikan perubahan pola tim?',showCancelButton:true,confirmButtonText:'Muat ulang',cancelButtonText:'Kembali'}).then(function(r){if(r.isConfirmed){polaTimKotor=false;muatPusatJadwal(true);}else if(pusatTim)elTim('pusatMinggu').value=pusatTim.week;});return;}var date=elTim('pusatMinggu');if(!date.value)date.value=tanggalSeninJadwal(tanggalLokalJadwal());date.value=tanggalSeninJadwal(date.value);sibukPusatTim(true);elTim('statusPusatTim').textContent='Memuat jadwal seluruh karyawan…';gdapRun.withSuccessHandler(function(res){pusatTim=res;pilihanMassalTim.clear();var filter=elTim('pusatFilterTim').value,selected=elTim('pilihPolaTim').value;['pusatFilterTim','pilihPolaTim','polaMassalTim'].forEach(function(id){var s=elTim(id);s.replaceChildren();var o=document.createElement('option');o.value='';o.textContent=id==='pusatFilterTim'?'Semua karyawan':id==='pilihPolaTim'?'Buat tim baru':'Pilih pola tim';s.appendChild(o);res.state.teams.forEach(function(t){var option=document.createElement('option');option.value=t.id;option.textContent=t.name;s.appendChild(option);});});if(res.state.teams.some(function(t){return t.id===filter;}))elTim('pusatFilterTim').value=filter;if(res.state.teams.some(function(t){return t.id===selected;}))elTim('pilihPolaTim').value=selected;pilihEditorTim();renderGridTim();sibukPusatTim(false);}).withFailureHandler(function(e){pusatTim=null;sibukPusatTim(false);elTim('statusPusatTim').textContent=e.message;}).getPusatJadwal(date.value);}
+function geserPusatTim(n){if(pusatTimSibuk)return;elTim('pusatMinggu').value=tanggalTambahJadwal(elTim('pusatMinggu').value,n);muatPusatJadwal();}
+function pilihEditorTim(force){if(!pusatTim)return;if(polaTimKotor&&!force){var next=elTim('pilihPolaTim').value;elTim('pilihPolaTim').value=editorTimId;Swal.fire({title:'Pola tim belum disimpan',text:'Beralih dan abaikan perubahan pola tim?',showCancelButton:true,confirmButtonText:'Beralih',cancelButtonText:'Kembali'}).then(function(r){if(r.isConfirmed){elTim('pilihPolaTim').value=next;pilihEditorTim(true);}});return;}polaTimKotor=false;editorTimId=elTim('pilihPolaTim').value;var id=elTim('pilihPolaTim').value,t=pusatTim.state.teams.find(function(t){return t.id===id;});editHariTim=JSON.parse(JSON.stringify(t?t.days:Object.fromEntries([1,2,3,4,5,6,7].map(function(d){return [d,{status:'umum'}];}))));elTim('namaPolaTim').value=t?t.name:'';var box=elTim('anggotaPolaTim');box.replaceChildren();pusatTim.users.forEach(function(u){var label=document.createElement('label');label.className='col-md-4 small';var check=document.createElement('input');check.type='checkbox';check.value=u.username;check.className='form-check-input me-2';check.checked=!!t&&t.members.includes(u.username);label.append(check,document.createTextNode(u.nama+' · '+u.teamName));box.appendChild(label);});renderHariTim();}
+function renderHariTim(){if(!editHariTim)return;var body=elTim('polaHariTim');body.replaceChildren();for(let d=1;d<=7;d++){var tr=document.createElement('tr'),td=document.createElement('td');td.textContent=namaHariJadwal[d-1];tr.appendChild(td);let entry=editHariTim[d];var cell=document.createElement('td'),select=document.createElement('select');select.className='form-select form-select-sm';select.setAttribute('aria-label','Pola tim '+namaHariJadwal[d-1]+' status');[['umum','Ikuti umum'],['kerja','Masuk'],['libur','Libur']].forEach(function(v){var o=document.createElement('option');o.value=v[0];o.textContent=v[1];select.appendChild(o);});select.value=entry.status;select.onchange=function(){entry.status=this.value;if(entry.status==='kerja')['jam_masuk','jam_pulang','istirahat_mulai','istirahat_selesai'].forEach(function(k){if(!entry[k])entry[k]=pusatTim.global[k];});renderHariTim();};cell.appendChild(select);tr.appendChild(cell);['jam_masuk','jam_pulang'].forEach(function(k){var cell=document.createElement('td');cell.textContent=entry.status==='libur'?'—':pusatTim.global[k]+' WIB';tr.appendChild(cell);});var restCell=document.createElement('td');restCell.colSpan=2;restCell.className='small text-muted';restCell.textContent=entry.status==='libur'?'—':'Otomatis '+pusatTim.global.durasi_istirahat_menit+' menit setelah >'+pusatTim.global.istirahat_setelah_jam+' jam';tr.appendChild(restCell);body.appendChild(tr);}}
+function isiContohTim(last){if(!pusatTim||pusatTimSibuk)return;polaTimKotor=true;for(var i=1;i<=7;i++){editHariTim[i]=i<=last?Object.assign({status:'kerja'},Object.fromEntries(['jam_masuk','jam_pulang','istirahat_mulai','istirahat_selesai'].map(function(k){return [k,pusatTim.global[k]];}))):{status:'libur'};}renderHariTim();}
+function centangAnggotaTim(value){polaTimKotor=true;elTim('anggotaPolaTim').querySelectorAll('input').forEach(function(c){c.checked=value;});}
+function simpanPolaTim(){if(!pusatTim||pusatTimSibuk)return;var p={id:elTim('pilihPolaTim').value,name:elTim('namaPolaTim').value.trim(),version:pusatTim.state.version,days:editHariTim,members:Array.from(elTim('anggotaPolaTim').querySelectorAll('input:checked')).map(function(c){return c.value;})};if(!p.name){Swal.fire('Lengkapi nama tim','','info');return;}var moved=pusatTim.users.filter(function(u){return p.members.includes(u.username)&&u.team&&u.team!==p.id;});Swal.fire({title:'Simpan pola tim?',text:p.name+' · '+p.members.length+' anggota. '+(moved.length?moved.length+' karyawan akan dipindahkan dari tim lain. ':'')+'Pola berulang akan berlaku untuk anggota yang mengikuti jadwal bawaan.',icon:'question',showCancelButton:true,confirmButtonText:'Simpan tim',cancelButtonText:'Batal'}).then(function(r){if(!r.isConfirmed)return;sibukPusatTim(true);gdapRun.withSuccessHandler(function(res){polaTimKotor=false;sibukPusatTim(false);muatPusatJadwal();if(dataJadwalKaryawan&&!jadwalKotor)muatJadwalKaryawan();Swal.fire('Tim tersimpan',res.message,'success');}).withFailureHandler(function(e){sibukPusatTim(false);Swal.fire('Gagal menyimpan',e.message,'error');}).simpanTimJadwal(p);});}
+function renderGridTim(){if(!pusatTim)return;var filter=elTim('pusatFilterTim').value;pilihanMassalTim.clear();var head=elTim('kepalaGridTim');head.replaceChildren();var tr=document.createElement('tr'),th=document.createElement('th'),all=document.createElement('input');all.type='checkbox';all.className='form-check-input';all.setAttribute('aria-label','Pilih semua karyawan yang ditampilkan');all.onchange=function(){elTim('gridJadwalTim').querySelectorAll('input[type=checkbox]').forEach(function(c){c.checked=all.checked;if(all.checked)pilihanMassalTim.add(c.value);else pilihanMassalTim.delete(c.value);});jumlahTerpilihTim();};th.appendChild(all);tr.appendChild(th);['Karyawan / Tim',...namaHariJadwal.map(function(n,i){return n+' '+formatTanggalIndonesia(tanggalTambahJadwal(pusatTim.week,i));}), 'Aksi'].forEach(function(n){var th=document.createElement('th');th.textContent=n;th.style.whiteSpace='nowrap';tr.appendChild(th);});head.appendChild(tr);var body=elTim('gridJadwalTim');body.replaceChildren();pusatTim.users.filter(function(u){return !filter||u.team===filter;}).forEach(function(u){var tr=document.createElement('tr'),td=document.createElement('td'),check=document.createElement('input');check.type='checkbox';check.className='form-check-input';check.value=u.username;check.setAttribute('aria-label','Pilih '+u.nama);check.onchange=function(){if(this.checked)pilihanMassalTim.add(u.username);else pilihanMassalTim.delete(u.username);jumlahTerpilihTim();};td.appendChild(check);tr.appendChild(td);var td=document.createElement('td');var name=document.createElement('strong');name.textContent=u.nama;var sub=document.createElement('div');sub.className='small text-muted';sub.textContent=u.teamName;td.append(name,sub);tr.appendChild(td);u.days.forEach(function(d){var td=document.createElement('td');td.className=d.status==='libur'?'text-secondary bg-light small':'small';td.style.whiteSpace='nowrap';td.textContent=d.status==='libur'?'Libur':d.jam_masuk+'–'+d.jam_pulang;td.title=d.sumber;tr.appendChild(td);});var td=document.createElement('td'),btn=document.createElement('button');btn.type='button';btn.className='btn btn-sm btn-outline-primary';btn.textContent='Atur';btn.setAttribute('aria-label','Atur jadwal '+u.nama);btn.onclick=function(){bukaPengecualianTim(u.username);};td.appendChild(btn);tr.appendChild(td);body.appendChild(tr);});elTim('statusPusatTim').textContent='Minggu '+formatTanggalIndonesia(pusatTim.week)+' sampai '+formatTanggalIndonesia(tanggalTambahJadwal(pusatTim.week,6))+' · '+pusatTim.users.length+' karyawan · '+pusatTim.state.teams.length+' tim.';jumlahTerpilihTim();}
+function jumlahTerpilihTim(){elTim('jumlahPilihanTim').textContent=pilihanMassalTim.size+' dipilih';}
+function aksiMassalTim(mode){if(!pusatTim||pusatTimSibuk)return;if(!pilihanMassalTim.size){Swal.fire('Pilih karyawan terlebih dahulu','Centang karyawan pada tabel mingguan.','info');return;}var teamId=elTim('polaMassalTim').value;if(mode==='tim'&&!teamId){Swal.fire('Pilih pola tim terlebih dahulu','','info');return;}var p={week:pusatTim.week,mode:mode,teamId:teamId,teamVersion:pusatTim.state.version,users:pusatTim.users.filter(function(u){return pilihanMassalTim.has(u.username);}).map(function(u){return {username:u.username,version:u.version};})};var label=mode==='salin'?'Salin jadwal efektif minggu sebelumnya':mode==='tim'?'Terapkan pola tim':'Kembalikan ke jadwal bawaan';Swal.fire({title:label+'?',text:p.users.length+' karyawan · minggu '+formatTanggalIndonesia(p.week)+'. Pengecualian pada minggu ini akan diganti. '+(mode==='tim'?'Keanggotaan tim tidak berubah.':mode==='salin'?'Hari libur pada minggu sebelumnya juga akan disalin.':''),icon:'question',showCancelButton:true,confirmButtonText:'Terapkan',cancelButtonText:'Batal'}).then(function(r){if(!r.isConfirmed)return;sibukPusatTim(true);gdapRun.withSuccessHandler(function(res){sibukPusatTim(false);muatPusatJadwal();if(dataJadwalKaryawan&&!jadwalKotor)muatJadwalKaryawan();Swal.fire('Jadwal diperbarui',res.message,'success');}).withFailureHandler(function(e){sibukPusatTim(false);Swal.fire('Gagal memperbarui',e.message,'error');}).simpanJadwalMassal(p);});}
+function bukaPengecualianTim(username){if(jadwalSedangDimuat)return;if(jadwalKotor){Swal.fire('Simpan pengecualian terlebih dahulu','Masih ada perubahan individu yang belum disimpan.','info');return;}elTim('detailPengecualianTim').open=true;elTim('jadwalPilihKaryawan').value=username;elTim('jadwalJenis').value='minggu';elTim('jadwalMingguMulai').value=pusatTim.week;muatJadwalKaryawan();elTim('detailPengecualianTim').scrollIntoView({behavior:'smooth',block:'start'});}
+
+</script>
+<script>
+var aturanOperasionalSiap=false;
+function loadJadwalAbsensi(){
+ aturanOperasionalSiap=false;document.getElementById("btnSimpanAturanAbsensi").disabled=true;
+ muatJadwalKaryawan();muatPusatJadwal();
+ gdapRun.withSuccessHandler(function(data){try{isiFormAturanAbsensi(data);aturanOperasionalSiap=true;document.getElementById("btnSimpanAturanAbsensi").disabled=!(aksesSaya.jadwal&&aksesSaya.jadwal.edit);}catch(e){Swal.fire("Gagal memuat aturan",e.message,"error");}}).withFailureHandler(function(e){Swal.fire("Gagal memuat aturan",e.message,"error");}).getAturanOperasional();
+}
+function simpanAturanOperasional(){
+ if(!aturanOperasionalSiap)return;var data;try{data=ambilFormAturanAbsensi();}catch(e){Swal.fire("Periksa aturan absensi",e.message,"warning");return;}
+ var btn=document.getElementById("btnSimpanAturanAbsensi");btn.disabled=true;
+ gdapRun.withSuccessHandler(function(res){btn.disabled=false;Swal.fire("Tersimpan",res,"success");muatJadwalKaryawan();muatPusatJadwal();}).withFailureHandler(function(e){btn.disabled=false;Swal.fire("Gagal menyimpan",e.message,"error");}).simpanAturanOperasional(data);
+}
+</script>
+
+<script>
+(function(){
+  'use strict';
+  var pending=false,plan=null,epoch=0;
+  function el(id){return document.getElementById(id);}
+  function token(){return localStorage.getItem('gdap_web_token')||'';}
+  function busy(value){pending=value;['maintenanceRefresh','maintenancePreview','maintenanceAccessTest','maintenanceApply','maintenanceBackup','maintenanceExport'].forEach(function(id){el(id).disabled=value;});}
+  function status(text){el('maintenanceStatus').textContent=text;}
+  function clearPlan(){plan=null;el('maintenancePlan').hidden=true;el('maintenancePlan').open=false;el('maintenancePlanItems').replaceChildren();}
+  window.maintenanceReset=function(){epoch++;clearPlan();el('maintenanceRows').replaceChildren();el('maintenanceNotice').textContent='';el('maintenanceResult').replaceChildren();status('Tekan Periksa jadwal untuk memuat status pemeliharaan.');el('maintenancePreview').disabled=true;};
+  function render(data){
+    var body=el('maintenanceRows');body.replaceChildren();
+    data.jobs.forEach(function(job){var row=document.createElement('tr'),last=job.lastRun;
+      [job.label,job.window,job.secured?'Privat · terdaftar':job.legacyCount?'Perlu migrasi':job.privateCount?'Perlu pemeriksaan':'Belum terpasang',last?(last.ok?'Berhasil · ':'Gagal · ')+new Date(last.finished).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'}):'Belum dijalankan'].forEach(function(value){var td=document.createElement('td');td.textContent=value;row.appendChild(td);});body.appendChild(row);
+    });
+    status(data.jobs.every(function(j){return j.secured;})&&!data.obsoleteCount?'Jadwal pemeliharaan sudah menggunakan handler privat.':'Ditemukan jadwal yang memerlukan pemeriksaan atau migrasi.');
+    el('maintenanceNotice').textContent=data.notice+(data.obsoleteCount?' Ditemukan '+data.obsoleteCount+' pemicu GIS usang tanpa fungsi.':'');
+    el('maintenancePreview').disabled=pending;
+  }
+  function fail(error){busy(false);clearPlan();status(error&&error.message||'Permintaan pemeliharaan gagal. Muat ulang status.');}
+  el('maintenanceRefresh').addEventListener('click',function(){if(pending)return;var request=epoch;clearPlan();busy(true);status('Memeriksa jadwal…');google.script.run.withSuccessHandler(function(data){busy(false);if(request===epoch)render(data);}).withFailureHandler(fail).getMaintenanceStatus(token());});
+  el('maintenancePreview').addEventListener('click',function(){if(pending)return;var request=epoch;clearPlan();busy(true);google.script.run.withSuccessHandler(function(data){busy(false);if(request!==epoch)return;plan=data.plan;var list=el('maintenancePlanItems');data.actions.forEach(function(a){var li=document.createElement('li');li.textContent=a.label+' → privat, '+a.window;list.appendChild(li);});if(data.retireObsolete){var li=document.createElement('li');li.textContent='Pensiunkan '+data.retireObsolete+' pemicu GIS tanpa fungsi. Backup database utuh tetap mencakup GIS.';list.appendChild(li);}if(!data.actions.length&&!data.retireObsolete){status('Tidak ada perubahan jadwal yang diperlukan.');plan=null;return;}status('Pratinjau siap. Berlaku 10 menit untuk sesi ini.');el('maintenancePlan').hidden=false;el('maintenancePlan').open=true;}).withFailureHandler(fail).previewMaintenanceSecurity(token());});
+  el('maintenanceApply').addEventListener('click',async function(){if(pending||!plan)return;var selected=plan,answer=await Swal.fire({title:'Amankan jadwal pemeliharaan?',text:'Terapkan rencana yang ditampilkan. Data operasional dan berkas backup tidak dihapus.',icon:'question',showCancelButton:true,confirmButtonText:'Terapkan',cancelButtonText:'Batal'});if(!answer.isConfirmed||pending||plan!==selected)return;busy(true);google.script.run.withSuccessHandler(function(data){busy(false);clearPlan();render(data);}).withFailureHandler(fail).applyMaintenanceSecurity({plan:selected,confirm:'AMANKAN JADWAL'},token());});
+  function outputLink(url,text){var area=el('maintenanceResult');area.replaceChildren();if(typeof url!=='string'||!['https://drive.google.com/','https://docs.google.com/'].some(function(prefix){return url.indexOf(prefix)===0;})){area.textContent=text;return;}var link=document.createElement('a');link.href=url;link.target='_blank';link.rel='noopener';link.textContent=text;area.appendChild(link);}
+  el('maintenanceBackup').addEventListener('click',async function(){if(pending)return;var answer=await Swal.fire({title:'Buat backup database?',text:'Membuat salinan ke Drive dan menjalankan retensi 14 berkas pada folder backup.',showCancelButton:true,confirmButtonText:'Buat backup',cancelButtonText:'Batal'});if(!answer.isConfirmed||pending)return;busy(true);google.script.run.withSuccessHandler(function(data){busy(false);if(!data||!data.sukses){status(data&&data.pesan||'Backup gagal.');return;}status('Backup database selesai.');outputLink(data.url,'Buka backup database');}).withFailureHandler(fail).backupDatabaseSpreadsheet(token());});
+  el('maintenanceExport').addEventListener('click',async function(){if(pending)return;var answer=await Swal.fire({title:'Ekspor kode ke Drive?',text:'ZIP berisi sumber project dan manifest. Simpan hanya pada penyimpanan yang berwenang.',showCancelButton:true,confirmButtonText:'Ekspor',cancelButtonText:'Batal'});if(!answer.isConfirmed||pending)return;busy(true);google.script.run.withSuccessHandler(function(url){busy(false);status('Ekspor kode selesai.');outputLink(url,'Buka ZIP sumber project');}).withFailureHandler(fail).exportSemuaKodeKeDrive(token());});
+  el('maintenanceAccessTest').addEventListener('click',async function(){
+    if(pending)return;busy(true);status('Menguji penolakan permintaan tanpa sesi…');
+    var probes=[['exportSemuaKodeKeDrive',undefined],['backupDatabaseSpreadsheet',undefined],['pasangJadwalBackupOtomatisHarian',undefined],['robotSapuBersihAbsensi',undefined],['robotSapuBersihAbsensi',{triggerUid:'audit-forged-clock-event'}]],passed=0;
+    for(var i=0;i<probes.length;i++){var probe=probes[i];var denied=await new Promise(function(resolve){var rpc=google.script.run.withSuccessHandler(function(){resolve(false);}).withFailureHandler(function(error){resolve(!!error&&/Pemeliharaan memerlukan sesi Administrator/.test(error.message));});rpc[probe[0]](probe[1]===undefined?null:probe[1]);});if(!denied){busy(false);status('Pengujian dihentikan: pembatasan akses perlu diperiksa.');return;}passed++;}
+    busy(false);status(passed+' dari '+probes.length+' permintaan tanpa sesi/berkedok pemicu ditolak. Tidak ada pekerjaan pemeliharaan dijalankan.');
+  });
+})();
+</script>
+
+<script>
+(function(){'use strict';var pending=false,epoch=0;function el(id){return document.getElementById(id);}function busy(value){pending=value;el('credentialRefresh').disabled=value;el('credentialTest').disabled=value;}function token(){return localStorage.getItem('gdap_web_token')||'';}
+ window.credentialReset=function(){if(window.credentialActivationReset)window.credentialActivationReset();epoch++;el('credentialStatus').textContent='Tekan Periksa format akun. Password tidak ditampilkan.';el('credentialCounts').hidden=true;};
+ el('credentialRefresh').addEventListener('click',function(){if(pending)return;var request=epoch;busy(true);el('credentialStatus').textContent='Memeriksa format akun…';google.script.run.withSuccessHandler(function(data){busy(false);if(request!==epoch)return;el('credentialStatus').textContent=data.notice+' '+data.algorithm+' · '+data.iterations.toLocaleString('id-ID')+' iterasi.';el('credentialLegacy').textContent=data.counts.legacy;el('credentialHashed').textContent=data.counts.pbkdf2;el('credentialInvalid').textContent=data.counts.empty+data.counts.invalid;el('credentialCounts').hidden=false;}).withFailureHandler(function(e){busy(false);el('credentialStatus').textContent=e.message||'Pemeriksaan gagal.';}).getCredentialSecurityStatus(token());});
+ el('credentialTest').addEventListener('click',function(){if(pending)return;var request=epoch;busy(true);el('credentialStatus').textContent='Menguji derivasi dan verifikasi dengan data sintetis. Mohon tunggu…';google.script.run.withSuccessHandler(function(data){busy(false);if(request!==epoch)return;el('credentialStatus').textContent=data.notice+' Derivasi: '+(data.deriveMs/1000).toFixed(2)+' detik; total uji: '+(data.totalMs/1000).toFixed(2)+' detik.';}).withFailureHandler(function(e){busy(false);el('credentialStatus').textContent=e.message||'Uji gagal.';}).testCredentialSecurity(token());});
+})();
+</script>
+
+<script>
+(function(){'use strict';var pending=false;var button=document.getElementById('apiPerformanceProbe'),status=document.getElementById('apiPerformanceStatus');
+ button.addEventListener('click',function(){if(pending)return;pending=true;button.disabled=true;status.textContent='Mengukur respons baca server…';var start=performance.now();
+ google.script.run.withSuccessHandler(function(data){pending=false;button.disabled=false;status.textContent='Respons status pemeliharaan Supabase: '+Math.round(performance.now()-start).toLocaleString('id-ID')+' ms. Termasuk jaringan dan pemrosesan API; bukan waktu query database saja. Data tidak diubah.';}).withFailureHandler(function(error){pending=false;button.disabled=false;status.textContent=error.message||'Pengukuran gagal. Silakan coba kembali.';}).getMaintenanceStatus();
+ });
+})();
+</script>

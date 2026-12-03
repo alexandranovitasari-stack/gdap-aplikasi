@@ -1,0 +1,146 @@
+<script>
+    var globalRiwayatTeknisiData = []; 
+
+    function hitungKabel() { var tiang = parseFloat(document.getElementById('kalTiang').value) || 0; var rumah = parseFloat(document.getElementById('kalRumah').value) || 0; if (tiang === 0 && rumah === 0) return; var totalBase = tiang + rumah; var slack = totalBase * 0.10; var estimasi = totalBase + slack + 7 + 10; var box = document.getElementById('hasilKalkulator'); box.style.display = 'block'; box.innerHTML = '<span class="d-block small text-muted mb-1">Maka potong kabel dropcore sekitar:</span><span class="fs-1 fw-bold text-danger">' + Math.ceil(estimasi) + ' Meter</span>'; }
+    
+    function lihatRiwayat(nama, woId) {
+       document.getElementById('bodyRiwayat').innerHTML = '<p class="text-center text-primary mt-4 mb-4"><span class=woi-clock aria-hidden=true></span> Memuat riwayat work order…</p>'; riwayatModalObj.show();
+       gdapRun.withSuccessHandler(function(data) {
+          if (!data || data.length === 0) { document.getElementById('bodyRiwayat').innerHTML = '<div class="alert alert-success text-center"><b>Sangat Bersih!</b><br>Tidak ada riwayat masalah sebelumnya.</div>'; return; }
+          var html = '<p class="small text-muted mb-3 text-center">Menemukan ' + data.length + ' riwayat terakhir:</p>';
+          data.forEach(function(r) { var borderWarna = r.status === 'Selesai' ? 'border-success' : 'border-danger'; html += '<div class="card wo-history-card p-2 mb-2 border-0 border-start border-4 ' + borderWarna + ' shadow-sm bg-light"><div class="d-flex justify-content-between small text-muted mb-1"><span><span class=woi-calendar aria-hidden=true></span> ' + r.tanggal + '</span><span class="text-primary fw-bold">' + r.wo + '</span></div><div class="fw-bold text-dark" style="font-size:0.9rem;">' + r.masalah + '</div><div class="small text-dark mt-1"><span class=woi-note aria-hidden=true></span> ' + r.catatan + '</div><div class="small text-primary text-end mt-1 fw-bold"><span class=woi-user aria-hidden=true></span> Tim: ' + r.teknisi + '</div></div>'; });
+          document.getElementById('bodyRiwayat').innerHTML = html;
+       }).withFailureHandler(function(err){ document.getElementById('bodyRiwayat').innerHTML = '<div class="alert alert-danger"><b>Gagal Memuat:</b><br>'+err.message+'</div>'; }).getRiwayatPelanggan(nama, woId);
+    }
+    
+    function bukaFotoAdmin(urlRumah, urlKTP) { var btnR = document.getElementById('linkFotoRumahAwal'); if (urlRumah) { btnR.href = urlRumah; btnR.style.display = 'inline-block'; } else { btnR.style.display = 'none'; } var btnK = document.getElementById('linkFotoKtpAwal'); if (urlKTP) { btnK.href = urlKTP; btnK.style.display = 'inline-block'; } else { btnK.style.display = 'none'; } fotoAdminModal.show(); }
+
+    function bukaRiwayatTeknisi() {
+      var modalObj = new bootstrap.Modal(document.getElementById('riwayatTeknisiModal'));
+      document.getElementById('bodyRiwayatTeknisi').innerHTML = '<p class="text-center text-success mt-4 mb-4 fw-bold"><span class=woi-clock aria-hidden=true></span> Memuat riwayat pekerjaan…</p>';
+      document.getElementById('cariRiwayatTeknisi').style.display = 'none'; 
+      document.getElementById('cariRiwayatTeknisi').value = ''; 
+      modalObj.show();
+      
+      gdapRun.withSuccessHandler(function(data) {
+        if (!data || data.length === 0) { 
+          document.getElementById('bodyRiwayatTeknisi').innerHTML = '<div class="alert alert-warning text-center shadow-sm"><b>Masih Kosong!</b><br>Anda belum memiliki riwayat tugas yang tuntas direkam sistem.</div>'; 
+          return; 
+        }
+        globalRiwayatTeknisiData = data; 
+        document.getElementById('cariRiwayatTeknisi').style.display = 'block'; 
+        renderDaftarRiwayatTeknisi(data); 
+      }).withFailureHandler(function(err){ document.getElementById('bodyRiwayatTeknisi').innerHTML = '<div class="alert alert-danger shadow-sm"><b>Gagal Memuat Database:</b><br>'+err.message+'</div>'; }).getRiwayatPekerjaanTeknisi(userLogin.nama);
+    }
+
+    function renderDaftarRiwayatTeknisi(dataArray) {
+      var wadah = document.getElementById('bodyRiwayatTeknisi');
+      if (dataArray.length === 0) { wadah.innerHTML = '<div class="text-center text-muted mt-4"><i><span class=woi-search aria-hidden=true></span> Pencarian tidak ditemukan...</i></div>'; return; }
+
+      var html = '<p class="small text-muted mb-3 text-center">Menampilkan ' + dataArray.length + ' tiket riwayat:</p>';
+      dataArray.forEach(function(r) { 
+        var koordinatGPS = r.lokasiAktual || r.koordinatAwal; var mapLink = "";
+        if (koordinatGPS && koordinatGPS.includes(',')) { mapLink = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(koordinatGPS); } else { mapLink = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(r.alamat || r.pelanggan); }
+        html += '<div class="card wo-history-card p-3 mb-3 border-0 border-start border-5 border-success shadow-sm bg-white"><div class="d-flex justify-content-between align-items-start mb-2"><div><div class="small text-muted mb-1"><span class=woi-calendar aria-hidden=true></span> ' + r.tanggal + '</div><span class="text-success fw-bold fs-6">' + r.woId + '</span></div><div class="d-flex flex-column gap-1 align-items-end"><button class="btn btn-sm btn-outline-info shadow-sm fw-bold" onclick="lihatBASTTeknisi(\'' + r.woId + '\')" title="Lihat BAST" style="min-width: 85px;"><span class=woi-eye aria-hidden=true></span> BAST</button><a href="' + mapLink + '" target="_blank" class="btn btn-sm btn-outline-danger shadow-sm fw-bold" title="Buka Titik GPS" style="min-width: 85px;"><span class=woi-pin aria-hidden=true></span> Maps</a></div></div><div class="fw-bold text-dark fs-6 mb-1">' + r.pelanggan + '</div><div class="small text-muted mb-2"><span class=woi-pin aria-hidden=true></span> ' + (r.alamat || 'Alamat tidak dicantumkan') + '</div><div class="small text-secondary mb-2"><span class=woi-tool aria-hidden=true></span> ' + r.masalah + '</div><div class="d-flex flex-wrap gap-2 mb-2"><span class="badge bg-light text-dark border"><span class=woi-plug aria-hidden=true></span> ODP: ' + (r.odp || '-') + '</span><span class="badge bg-light text-dark border"><span class=woi-signal aria-hidden=true></span> ' + (r.redaman || '-') + ' dBm</span></div><div class="alert alert-light p-2 small mb-0 text-dark border"><span class=woi-note aria-hidden=true></span> <b>Catatan:</b> ' + (r.kendala || '-') + '</div></div>'; 
+      });
+      wadah.innerHTML = html;
+    }
+
+    function filterRiwayatTeknisi() {
+      var keyword = document.getElementById('cariRiwayatTeknisi').value.toLowerCase();
+      var filteredData = globalRiwayatTeknisiData.filter(function(r) { var matchNama = r.pelanggan && r.pelanggan.toLowerCase().includes(keyword); var matchWO = r.woId && r.woId.toLowerCase().includes(keyword); var matchAlamat = r.alamat && r.alamat.toLowerCase().includes(keyword); return matchNama || matchWO || matchAlamat; });
+      renderDaftarRiwayatTeknisi(filteredData);
+    }
+
+    function lihatBASTTeknisi(woId) {
+      var ticket = globalRiwayatTeknisiData.find(function(row) { return row.woId === woId; });
+      if (!ticket) { Swal.fire('Data tidak tersedia', 'Buka kembali riwayat pekerjaan lalu pilih BAST yang ingin dicetak.', 'warning'); return; }
+      var isProyek = String(ticket.woId || '').toUpperCase().startsWith('PRJ');
+      var suffix = isProyek ? 'prj' : 'reg';
+      var areaCetak = document.getElementById(isProyek ? 'printAreaPRJ' : 'printAreaWO');
+      var fields = {};
+      fields['p_wo_' + suffix] = ticket.woId;
+      fields['p_nama_' + suffix] = ticket.pelanggan || '-';
+      fields['p_masalah_' + suffix] = [ticket.paket, ticket.masalah].filter(Boolean).join(' / ') || '-';
+      fields['p_tgl_' + suffix] = ticket.tanggal || '-';
+      fields['p_tek_' + suffix] = ticket.teknisi || '-';
+      fields['p_alamat_' + suffix] = ticket.alamat || '-';
+      fields['p_catatan_' + suffix] = ticket.kendala || 'Tidak ada catatan.';
+      fields['p_ttd_tek_' + suffix] = '( ' + (ticket.teknisi || '........................................') + ' )';
+      if (isProyek) {
+        fields.p_area_prj = ticket.wilayah || '-';
+        fields.p_material_prj = 'Sesuai RAB / BoQ Proyek';
+        fields.p_rincian_area_prj = ticket.odp || '-';
+        fields.p_rincian_material_prj = ticket.material || '-';
+      } else {
+        fields.p_sn_reg = ticket.sn || '-';
+        fields.p_odp_reg = (ticket.odp || '-') + ' / Port ' + (ticket.port || '-');
+        fields.p_redaman_reg = ticket.redaman || '-';
+        fields.p_material_reg = ticket.material || 'Tidak ada';
+      }
+      var missing = Object.keys(fields).filter(function(id) { return !areaCetak || !areaCetak.querySelector('#' + id); });
+      var photoContainer = areaCetak && areaCetak.querySelector(isProyek ? '#img_foto1_prj' : '#img_perangkat_reg');
+      if (!areaCetak || !photoContainer || missing.length) {
+        console.error('Template BAST tidak lengkap:', missing);
+        Swal.fire('Template BAST belum lengkap', 'Muat ulang aplikasi untuk memperbarui template cetak, lalu coba kembali.', 'error');
+        return;
+      }
+      Object.keys(fields).forEach(function(id) { areaCetak.querySelector('#' + id).textContent = fields[id]; });
+      photoContainer.replaceChildren();
+      photoContainer.style.display = 'flex';
+      photoContainer.style.flexWrap = 'wrap';
+      photoContainer.style.gap = '10px';
+      var photoUrls = [ticket.foto1, ticket.foto2, ticket.foto3].filter(Boolean).map(function(url) { return konversiLinkDrive(url); }).filter(Boolean);
+      Array.from(new Set(photoUrls)).forEach(function(url, index) {
+        var img = document.createElement('img');
+        img.src = url;
+        img.alt = 'Bukti pekerjaan ' + (index + 1);
+        img.style.cssText = 'width:31%;height:250px;object-fit:contain;border:1px solid #cbd5e1;border-radius:6px;';
+        photoContainer.appendChild(img);
+      });
+      if (!photoUrls.length) photoContainer.textContent = 'Tidak ada foto bukti yang tersimpan.';
+      var modalEl = document.getElementById('riwayatTeknisiModal');
+      if (modalEl) {
+        var modalInstance = bootstrap.Modal.getInstance(modalEl);
+        if (modalInstance) { var focused = document.activeElement; if (focused && modalEl.contains(focused)) focused.blur(); modalInstance.hide(); }
+      }
+      setTimeout(function() { cetakTemplateBASTTeknisi(areaCetak, ticket.woId); }, 400);
+    }
+
+    async function cetakTemplateBASTTeknisi(areaCetak, woId) {
+      var iframe = document.createElement('iframe');
+      iframe.title = 'Dokumen BAST ' + woId;
+      iframe.style.cssText = 'position:fixed;left:-10000px;top:0;width:794px;height:1123px;border:0;';
+      document.body.appendChild(iframe);
+      try {
+        var printWindow = iframe.contentWindow;
+        var doc = printWindow.document;
+        doc.open();
+        doc.write('<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"><title>Cetak BAST - PT GDAP</title><style>@page{size:A4 portrait;margin:15mm}body{font-family:Arial,sans-serif;color:#17243b;background:white;font-size:12px;line-height:1.5}table{width:100%;border-collapse:collapse}td,th{overflow-wrap:anywhere}h2{font-size:18px}img{max-width:100%;break-inside:avoid}#ttd_area_reg,#ttd_area_prj{display:block!important;break-inside:avoid;page-break-inside:avoid}#p_catatan_reg,#p_catatan_prj{white-space:pre-wrap}#img_perangkat_reg,#img_foto1_prj{display:flex!important;flex-wrap:wrap;gap:10px}</style></head><body></body></html>');
+        doc.close();
+        var copy = areaCetak.cloneNode(true);
+        copy.removeAttribute('id');
+        copy.style.display = 'block';
+        doc.body.appendChild(copy);
+        await Promise.all(Array.from(doc.images).map(function(img) {
+          if (img.complete) return Promise.resolve();
+          return new Promise(function(resolve) {
+            var timer = setTimeout(resolve, 10000);
+            var finish = function() { clearTimeout(timer); resolve(); };
+            img.addEventListener('load', finish, { once: true });
+            img.addEventListener('error', finish, { once: true });
+          });
+        }));
+        var cleanup = function() { if (iframe.isConnected) iframe.remove(); };
+        printWindow.addEventListener('afterprint', cleanup, { once: true });
+        printWindow.focus();
+        printWindow.print();
+        setTimeout(cleanup, 300000);
+      } catch (err) {
+        iframe.remove();
+        console.error('Cetak BAST gagal:', err);
+        Swal.fire('Gagal membuka cetak', 'Dokumen tidak dapat dicetak: ' + err.message, 'error');
+      }
+    }
+
+</script>

@@ -1,0 +1,205 @@
+<script>
+// Presentation adapter. Data loading and persisted geometry remain in the GIS modules.
+(function installOpticalLeafletPresentation() {
+  var workspace=document.getElementById('gisWorkspace');
+  if(!workspace||document.getElementById('ocCommand'))return;
+  var toolbar=workspace.querySelector('.gis-map-toolbar');
+  var heading=toolbar.querySelector('h5');
+  if(heading)heading.textContent='Peta Jaringan · Optical Command';
+
+  var command=document.createElement('div');
+  command.id='ocCommand';
+  command.setAttribute('aria-label','Pencarian dan ringkasan jaringan');
+  var searchBox=document.createElement('div');
+  searchBox.className='oc-search';
+  var search=document.getElementById('nvSearch');
+  var results=document.getElementById('nvResults');
+  search.placeholder='Cari nama aset, kode, atau jenis perangkat…';
+  search.setAttribute('aria-controls','nvResults');
+  search.setAttribute('aria-expanded','false');
+  searchBox.append(search,results);
+  command.appendChild(searchBox);
+  var metrics=document.createElement('div');
+  metrics.id='ocMetrics';
+  metrics.setAttribute('aria-live','polite');
+  command.appendChild(metrics);
+  var bar=document.getElementById('nvBar');
+  bar.after(command);
+
+  var layers=document.createElement('div');
+  layers.id='ocLayers';
+  layers.setAttribute('role','group');
+  layers.setAttribute('aria-label','Layer jaringan');
+  command.after(layers);
+  var definitions=[
+    {label:'POP / OLT',keys:['DC','OLT'],filters:['filterDc','filterOlt']},
+    {label:'ODC',keys:['ODC'],filters:['filterOdc']},
+    {label:'ODP',keys:['ODP'],filters:['filterOdp']},
+    {label:'Joint',keys:['CLOSURE'],filters:['filterClosure']},
+    {label:'Pelanggan',keys:['ONT','CPE'],filters:['filterOnt','filterCpe']},
+    {label:'Kabel',keys:[],filters:['filterGarisKabel']}
+  ];
+  definitions.forEach(function(definition){
+    var button=document.createElement('button');
+    button.type='button';
+    button.appendChild(document.createTextNode(definition.label));
+    var count=document.createElement('span');
+    button.appendChild(count);
+    button.addEventListener('click',function(){
+      var controls=definition.filters.map(function(id){return document.getElementById(id);}).filter(Boolean);
+      if(!controls.length)return;
+      var checked=!controls.every(function(control){return control.checked;});
+      controls.forEach(function(control){control.checked=checked;});
+      controls[0].dispatchEvent(new Event('change',{bubbles:true}));
+    });
+    definition.button=button;
+    definition.count=count;
+    layers.appendChild(button);
+  });
+
+  function syncLayers() {
+    var summary=ringkasanAsetGIS(nvData());
+    definitions.forEach(function(definition){
+      var controls=definition.filters.map(function(id){return document.getElementById(id);}).filter(Boolean);
+      var checked=controls.length>0&&controls.every(function(control){return control.checked;});
+      definition.button.disabled=!controls.length;
+      definition.button.setAttribute('aria-pressed',String(checked));
+      definition.count.textContent=definition.keys.length?definition.keys.reduce(function(sum,key){return sum+(summary.counts[key]||0);},0):summary.cables;
+    });
+    metrics.replaceChildren();
+    [[summary.total,'aset'],[summary.cables,'kabel'],[Math.round(summary.length).toLocaleString('id-ID'),'m rute']].forEach(function(metric){
+      var item=document.createElement('span');
+      var value=document.createElement('strong');
+      value.textContent=metric[0];
+      item.append(value,document.createTextNode(metric[1]));
+      metrics.appendChild(item);
+    });
+  }
+  function showSearchResults() {
+    var open=!!search.value.trim();
+    results.hidden=!open;
+    search.setAttribute('aria-expanded',String(open));
+  }
+  results.hidden=true;
+  search.addEventListener('input',showSearchResults);
+  search.addEventListener('focus',showSearchResults);
+  search.addEventListener('keydown',function(event){
+    if(event.key==='Escape'){results.hidden=true;search.setAttribute('aria-expanded','false');}
+  });
+  results.addEventListener('click',function(event){
+    if(event.target.closest('button')){results.hidden=true;search.setAttribute('aria-expanded','false');}
+  });
+  document.addEventListener('click',function(event){
+    if(!searchBox.contains(event.target)){results.hidden=true;search.setAttribute('aria-expanded','false');}
+  });
+  workspace.addEventListener('change',syncLayers);
+  window.addEventListener('gis:load-end',syncLayers);
+  // Existing "Pilih semua" actions update checkboxes without a change event.
+  var previousApplyFilters=terapkanFilterGIS;
+  terapkanFilterGIS=function(){var value=previousApplyFilters.apply(this,arguments);syncLayers();return value;};
+  syncLayers();
+  if(typeof gisResizeMap==='function')gisResizeMap();
+})();
+</script>
+
+<style id="optical-network-suite-style">
+#networkManagementView#networkManagementView{--mg-surface:var(--bg-surface);--mg-ink:var(--text-main);--mg-muted:var(--text-muted);--mg-line:var(--border-color);--mg-soft:var(--bg-soft);--mg-accent:var(--primary);color:var(--mg-ink);--bs-body-color:var(--text-main);--bs-body-bg:var(--bg-surface);--bs-border-color:var(--border-color)}
+#networkManagementView .oc-suite-banner{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 0;margin-bottom:12px;border-bottom:1px solid var(--border-color)}
+#networkManagementView .oc-suite-label{font-size:11px;font-weight:700;letter-spacing:.12em;color:var(--primary)}
+#networkManagementView .oc-suite-badge{padding:6px 10px;border:1px solid var(--border-color);background:var(--bg-soft);color:var(--text-muted);border-radius:7px;font-size:11px}
+#networkManagementView .mg-heading{margin-bottom:22px;gap:16px}
+#networkManagementView h2{font-size:26px;letter-spacing:-.5px;color:var(--text-main)}
+#networkManagementView .text-muted{color:var(--text-muted)!important}
+#networkManagementView .mg-intro{max-width:680px;line-height:1.7}
+#networkManagementView .mg-surface{border-radius:16px;border-color:var(--border-color);box-shadow:0 12px 30px #08111e26}
+#networkManagementView .mg-tabs{background:var(--bg-body);gap:8px;padding:14px;border-color:var(--border-color)}
+#networkManagementView .btn{border-radius:8px;min-height:38px;font-size:12px}
+#networkManagementView .btn-outline-primary,#networkManagementView .btn-outline-secondary{color:var(--text-muted);border:1px solid var(--border-color);background:var(--bg-soft)}
+#networkManagementView .btn-primary{color:#fff;background:#087c98;border:1px solid #139bb8}
+#networkManagementView .btn:hover{filter:brightness(1.14)}
+#networkManagementView .btn:disabled{opacity:.5}
+#networkManagementView .mg-tabs button[aria-selected=true]{color:var(--primary)!important;background:var(--primary-light);border-color:var(--primary)}
+#networkManagementView :is(button,input,select,summary):focus-visible{outline:3px solid var(--primary);outline-offset:3px}
+#networkManagementView .mg-status{background:var(--bg-soft);color:var(--text-muted);padding:12px 18px}
+#networkManagementView .mg-pane{padding:20px}
+#networkManagementView .mg-grid{gap:18px}
+#networkManagementView .mg-asset{position:relative;background:linear-gradient(145deg,var(--bg-surface),var(--bg-surface));border:1px solid var(--border-color);border-top:3px solid var(--primary);border-radius:14px;padding:20px}
+#networkManagementView .mg-asset h3{font-size:18px;line-height:1.5;color:var(--text-main);padding-right:35px}
+#networkManagementView .oc-card-icon{position:absolute;right:18px;top:20px;color:var(--primary);background:var(--primary-light);border:1px solid var(--border-color);border-radius:10px;padding:8px;line-height:1}
+#networkManagementView .mg-rack{border:1px solid var(--border-color);background:var(--bg-soft);border-radius:10px;padding:12px 14px}
+#networkManagementView .mg-rack strong{color:var(--primary);letter-spacing:.02em}
+#networkManagementView .mg-rack div{line-height:1.8}
+#networkManagementView .mg-summary,#networkManagementView .mg-empty,#networkManagementView .am-empty{border:1px solid var(--border-color);background:var(--bg-soft);border-radius:12px;padding:18px}
+#networkManagementView .form-control,#networkManagementView .form-select{background-color:var(--bg-soft);color:var(--text-main);border-color:var(--border-color);border-radius:9px;min-height:42px;font-size:14px}
+#networkManagementView .form-control::placeholder{color:var(--text-muted)}
+#networkManagementView .mg-actions{gap:7px}
+#networkManagementView .mg-actions.mb-3{padding:15px;background:var(--bg-soft);border:1px solid var(--border-color);border-radius:12px;align-items:end}
+#networkManagementView .mg-actions.mb-3>div:first-child{flex:1;min-width:180px}
+#networkManagementView .mg-actions label{display:block;color:var(--text-muted);margin-bottom:7px}
+#networkManagementView .mg-actions.mb-3 input{width:100%}
+#networkManagementView .table-responsive{max-height:62vh;overflow:auto;border:1px solid var(--border-color);border-radius:12px;overscroll-behavior:contain}
+#networkManagementView .table,#networkManagementView .am-active table{--bs-table-color:var(--text-main);--bs-table-bg:var(--bg-soft);--bs-table-border-color:var(--border-color);--bs-table-hover-bg:var(--primary-light);--bs-table-hover-color:#fff;color:var(--text-main);margin:0}
+#networkManagementView table thead{position:sticky;top:0;z-index:1;background:var(--bg-soft);color:var(--text-muted)}
+#networkManagementView table th{font-size:11px;letter-spacing:.04em;padding:14px 12px;background:var(--bg-soft);color:var(--text-muted);white-space:nowrap}
+#networkManagementView table td{padding:13px 12px;border-color:var(--border-color);vertical-align:middle}
+#networkManagementView table tbody tr:nth-child(even)>td{background-color:var(--bg-soft)}
+#networkManagementView table tbody tr:hover>td{background-color:var(--primary-light)}
+#networkManagementView table .mg-actions{margin-top:0;min-width:195px}
+#networkManagementView .oc-suite-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:22px}
+#networkManagementView .oc-suite-metric{padding:18px;background:linear-gradient(145deg,var(--bg-surface),var(--bg-surface));border:1px solid var(--border-color);border-radius:12px;min-width:0}
+#networkManagementView .oc-suite-metric span{font-size:11px;color:var(--text-muted);display:block;line-height:1.5}
+#networkManagementView .oc-suite-metric strong{font-size:28px;display:block;color:var(--primary);margin-top:7px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#networkManagementView .oc-record-switch{display:flex;gap:6px;margin:0 0 15px;background:var(--bg-body);padding:5px;border:1px solid var(--border-color);border-radius:10px;width:fit-content}
+#networkManagementView .oc-record-switch button{padding:8px 17px;background:transparent;color:var(--text-muted);border:1px solid transparent;border-radius:7px;min-height:40px;font-size:13px}
+#networkManagementView .oc-record-switch button[aria-pressed=true]{color:var(--primary);background:var(--primary-light);border-color:var(--primary)}
+#networkManagementView .oc-no-matches{border:1px dashed var(--border-color);background:var(--bg-soft);padding:24px;text-align:center;border-radius:12px;color:var(--text-muted)}
+#networkManagementView .am-banner{border-color:var(--border-color);background:var(--bg-soft);border-left:3px solid var(--primary);border-radius:12px;line-height:1.7}
+#networkManagementView .am-banner h3{color:var(--text-main)}
+#networkManagementView .am-metric{border-color:var(--border-color);background:linear-gradient(145deg,var(--bg-surface),var(--bg-surface));border-radius:12px;padding:20px}
+#networkManagementView .am-metric strong{color:var(--primary);font-variant-numeric:tabular-nums}
+#networkManagementView .am-active{border:1px solid var(--border-color);border-radius:12px}
+#networkManagementView .am-issue{background:var(--bg-soft);border-color:var(--border-color);border-left:3px solid #b88d43}
+#networkManagementView .am-issue strong{color:var(--text-main)}
+#networkManagementView .am-issue p{color:var(--text-muted);line-height:1.6}
+#networkManagementView .am-list{max-height:520px;overscroll-behavior:contain}
+#networkManagementView #mgCableSummary{display:none}
+#networkManagementView [hidden]{display:none!important}
+@media(max-width:767px){
+ #networkManagementView h2{font-size:22px}
+ #networkManagementView .mg-heading-actions{width:100%;gap:6px}
+ #networkManagementView .mg-heading-actions .btn{min-height:42px}
+ #networkManagementView .mg-pane{padding:12px}
+ #networkManagementView .mg-grid{grid-template-columns:1fr}
+ #networkManagementView .mg-asset{padding:16px}
+ #networkManagementView .mg-tabs{gap:6px;padding:10px}
+ #networkManagementView .mg-tabs button{padding:9px 10px;min-height:42px}
+ #networkManagementView .oc-suite-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-bottom:16px}
+ #networkManagementView .oc-suite-metric{padding:13px}
+ #networkManagementView .oc-suite-metric strong{font-size:23px}
+ #networkManagementView .form-control,#networkManagementView .form-select{font-size:16px}
+ #networkManagementView .mg-actions.mb-3>div{width:100%;flex-basis:100%}
+ #networkManagementView .mg-actions .btn{min-height:42px}
+ #networkManagementView .table-responsive{max-height:65dvh}
+ #networkManagementView table{min-width:650px}
+ #networkManagementView .am-active table{min-width:580px}
+ #networkManagementView .am-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ #networkManagementView .am-metric{padding:13px}
+ #networkManagementView .am-metric strong{font-size:24px}
+ #networkManagementView .oc-suite-banner{align-items:flex-start}
+}
+#networkManagementView .oc-port-capacity{margin-top:7px;color:var(--text-muted);font-size:11px;line-height:1.5}
+#gisNetworkWorkspace#gisNetworkWorkspace{background:var(--bg-surface);color:var(--text-main);border-color:var(--border-color)}
+#gisNetworkWorkspace .gis-hub-head,#gisNetworkWorkspace .gis-hub-nav,#gisNetworkWorkspace #gisHubNotice{background:var(--bg-soft);color:var(--text-muted);border-color:var(--border-color)}
+#gisNetworkWorkspace .gis-hub-title{color:var(--text-main)}
+#gisNetworkWorkspace .modal-content{background:var(--bg-soft);color:var(--text-main);border-color:var(--border-color)}
+#gisNetworkWorkspace .modal-header,#gisNetworkWorkspace .modal-footer{background:var(--bg-surface);border-color:var(--border-color)}
+#gisNetworkWorkspace .form-control,#gisNetworkWorkspace .form-select{background:var(--bg-soft);color:var(--text-main);border-color:var(--border-color)}
+#gisNetworkWorkspace .text-muted{color:var(--text-muted)!important}
+#gisNetworkWorkspace .btn-outline-primary,#gisNetworkWorkspace .btn-outline-secondary{background:var(--bg-soft);color:var(--text-muted);border-color:var(--border-color)}
+#gisNetworkWorkspace .ve-canvas{background-color:var(--bg-body);background-image:linear-gradient(#253c554d 1px,transparent 1px),linear-gradient(90deg,#253c554d 1px,transparent 1px);background-size:20px 20px;border-color:var(--border-color)}
+#gisNetworkWorkspace .ve-card{background:var(--bg-surface);color:var(--text-main);border-color:var(--border-color);box-shadow:0 5px 16px #0004}
+#gisNetworkWorkspace .ve-handle{color:var(--text-main);border-color:var(--border-color)}
+#gisNetworkWorkspace .ve-port{background:var(--bg-soft);color:var(--text-main);border-color:var(--border-color)}
+#gisNetworkWorkspace .ve-port[aria-pressed=true]{outline:2px solid var(--primary);outline-offset:1px}
+#gisNetworkWorkspace .ve-status{background:var(--bg-soft);color:var(--text-muted);border-color:var(--border-color)!important}
+</style>

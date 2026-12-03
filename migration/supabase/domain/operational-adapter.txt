@@ -1,0 +1,31 @@
+ function sesiWeb_(){return context.actor;}
+ function bolehAkses_(user,module,action){return !!context.permissions[module]?.lihat&&!!context.permissions[module]?.[action];}
+ function getFotoPSB_(id,kind,user,woAccess){
+  if(!(woAccess&&kind==='rumah'))psbAssertRecord_(psbFind_(id).data,user);
+  if(!['ktp','rumah'].includes(kind))throw Error('Jenis foto tidak valid.');
+  if(kind==='ktp'&&!psbOpsCan_(user,'lihat'))throw Error('Foto identitas hanya untuk validator.');
+  const found=psbFind_(id),column=found.c.headers.indexOf(kind==='ktp'?'Foto KTP ID':'Foto Rumah ID'),reference=column<0?'':found.row[column];
+  if(!/^gdap-file:[0-9a-f-]{36}$/.test(reference))throw Error('Belum ada foto yang tersimpan di Storage.');return reference;
+ }
+ const handlers={
+  getSesiAkses:getSesiAkses,getOpticalWorkspace:getOpticalWorkspace,getAppUrl:getAppUrl_,getScriptAppUrl:getScriptAppUrl_,getJadwalAbsensiSaya:getJadwalAbsensiSaya_,getFotoPSB:getFotoPSB_,getFotoRumahPSBWO:getFotoRumahPSBWO_,getAkunSalesPSB:getAkunSalesPSB_,getGoogleEarthDraft:getGoogleEarthDraft_,
+  getDashboardData:getDashboardData_,getRekapHarian:getRekapHarian_,getWorkOrders:getWorkOrders_,getWorkOrderPage:getWorkOrderPage_,getWorkOrderDetail:getWorkOrderDetail_,
+  getRiwayatPelanggan:getRiwayatPelanggan_,getWorkOrderById:getWorkOrderById_,getRiwayatPekerjaanTeknisi:getRiwayatPekerjaanTeknisi_,
+  getUsersListForDropdown:getUsersListForDropdown_,getUsersListFull:getUsersListFull_,getIdentitasPerusahaan:getIdentitasPerusahaan_,
+  getAturanAbsensi:getAturanAbsensi_,cekStatusAbsenHariIni:cekStatusAbsenHariIni_,getPendingLembur:getPendingLembur_,
+  getJadwalKehadiranKaryawan:getJadwalKehadiranKaryawan_,getPusatJadwal:getPusatJadwal_,getJadwalMingguanKaryawan:getJadwalMingguanKaryawan_,
+  getAturanOperasional:getAturanOperasional_,getPengaturanSistem:getPengaturanSistem_,getSalesPSB:getSalesPSB_,getDaftarPelanggan:getDaftarPelanggan_
+ };
+ return Object.freeze({methods:Object.keys(handlers),workStatus(){
+  const work=context.actor.role.trim().toUpperCase()==='ADMINISTRATOR'?{working:false,attendanceStatus:'Administrator',shiftKey:'',startedAt:0,leaseMs:0}:statusKerjaRadar_(context.actor.nama);
+  return {...work,ok:true,startRequiresPhoto:true};
+ },publicSalesForm(token){return getFormSalesPublik(token);},execute(method,args){
+  if(!Object.hasOwn(handlers,method))throw Error('Unsupported operational read');
+  if(method==='getSesiAkses'){
+   const result=getSesiAkses(''),extra=result.permissions.pelanggan||{};result.permissions=structuredClone(context.permissions);
+   if(result.permissions.pelanggan){result.permissions.pelanggan.validasi=extra.validasi;if(extra.koordinatorId!==undefined)result.permissions.pelanggan.koordinatorId=extra.koordinatorId;}
+   return result;
+  }
+  if(method==='getOpticalWorkspace')return getOpticalWorkspace('');
+  return panggilDenganAkses('',method,args||[]);
+ }});

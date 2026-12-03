@@ -1,0 +1,192 @@
+<script>
+// Core/port model and immutable draft transformations. No DOM, RPC or database access.
+// Public function names are preserved for the existing editors and legacy callers.
+function gisVeKey(v){return String(v==null?'':v).trim().toUpperCase();}
+
+function gisVePayloadRow(m){return {arahIn:String(m.Arah_In||''),coreIn:String(m.Core_In||''),tipe:String(m.Tipe_Sambungan||''),arahOut:String(m.Arah_Out||''),coreOut:String(m.Core_Out||'1'),redaman:/^OLT\s+RAK/i.test(m.Arah_In||'')?String(m.Tx_Sumber_dBm==null||m.Tx_Sumber_dBm===''?m.Redaman_dBm||'':m.Tx_Sumber_dBm):String(m.Redaman_dBm||''),status:m.Status_Core||'Idle',keterangan:m.Keterangan||'',modeRedaman:m.Mode_Redaman||'Otomatis',redamanUkur:m.Redaman_Ukur_dBm||'',kondisi:m.Kondisi_Core||'Baik',lossUp:m.Loss_Upstream_dB||''};}
+
+function gisVeRow(m){return {Arah_In:m.arahIn,Core_In:m.coreIn,Tipe_Sambungan:m.tipe,Arah_Out:m.arahOut,Core_Out:m.coreOut,Status_Core:m.status,Kondisi_Core:m.kondisi};}
+
+function gisVeBaseType(r){return String(r.tipe||'').split(/\s*\|\s*Port\s*:/i)[0].trim();}
+
+function gisVePort(r){return Number((String(r.tipe||'').match(/\|\s*Port\s*:\s*(\d+)/i)||[])[1]||r.coreOut);}
+
+function gisVeModel(data,nodeId,rows){
+  var key=gisVeKey,inputs=[],outputs=[],modules=[],map={};
+  (data.kabel||[]).forEach(function(k){var incoming=key(k.Ke_Node)===key(nodeId),outgoing=key(k.Dari_Node)===key(nodeId);if(!incoming&&!outgoing)return;var card={id:k.ID_Kabel,name:incoming?k.Dari_Node:k.Ke_Node,capacity:Number(k.Kapasitas_Core)||0,cable:k,ports:[]};for(var n=1;n<=card.capacity;n++)card.ports.push({kind:incoming?'input':'output',cable:k.ID_Kabel,core:String(n),label:'Core '+n});(incoming?inputs:outputs).push(card);});
+  var boards={};(data.slots||[]).filter(function(s){return key(s.Lokasi)===key(nodeId);}).forEach(function(s){var id=s.Rak_Shelf+'/'+s.Nomor_Slot;if(!boards[id]){var existing=rows.find(function(r){var m=r.arahIn.match(/^OLT\s+Rak\s*(\d+)\s*\/\s*Slot\s*(\d+)/i);return m&&Number(m[1])===Number(s.Rak_Shelf)&&Number(m[2])===Number(s.Nomor_Slot);});boards[id]={id:existing?existing.arahIn:'OLT Rak '+s.Rak_Shelf+'/Slot '+s.Nomor_Slot+' ('+(s.Tipe_Board||'GPON')+')',name:'Rak '+s.Rak_Shelf+' / Slot '+s.Nomor_Slot,capacity:0,root:true,ports:[]};}boards[id].capacity=Math.max(boards[id].capacity,Number(s.Kapasitas_Port)||0,Number(s.PON)||0);});
+  Object.keys(boards).forEach(function(id){var b=boards[id];for(var n=1;n<=b.capacity;n++)b.ports.push({kind:'input',cable:b.id,core:String(n),label:'PON '+n,root:true});inputs.push(b);});
+  rows.forEach(function(r,i){var type=gisVeBaseType(r);if(!/PLC|FBT|OTB|PATCHCORD/i.test(type))return;var id=JSON.stringify([r.arahIn,r.coreIn,type]);if(!map[id]){map[id]={id:id,type:type,input:r.arahIn,core:r.coreIn,rows:[],ports:[],plc:(type.match(/PLC\s*1[:/](\d+)/i)||[])[1]||'',root:/^OLT\s+RAK/i.test(r.arahIn)};modules.push(map[id]);}map[id].rows.push(i);});
+  modules.forEach(function(m){var ports=m.plc?Array.from({length:Number(m.plc)},function(_,i){return i+1;}):Array.from(new Set(m.rows.map(function(i){return gisVePort(rows[i]);})));ports.forEach(function(p){m.ports.push({kind:'moduleOut',module:m.id,port:p,row:m.rows.find(function(i){return gisVePort(rows[i])===p;}),label:m.plc?'Port '+p:/FBT/.test(m.type)?'Out '+p+'%':'Port '+p});});});
+  // Project a shared FBT tap and its PLC as two physical blocks, without duplicating
+  // the FBT or introducing another connection store. Ambiguous pairs stay explicit.
+  modules.filter(function(m){return m.plc&&/FBT\s*\d+\s*%/i.test(m.type);}).forEach(function(m){var tap=Number(m.type.match(/FBT\s*(\d+)\s*%/i)[1]),parents=modules.filter(function(parent){var ratio=parent.type.match(/FBT\s*(\d+)\s*:\s*(\d+)/i);return !parent.plc&&parent.input===m.input&&parent.core===m.core&&ratio&&(Number(ratio[1])===tap||Number(ratio[2])===tap)&&parent.ports.some(function(p){return p.port===100-tap;});});if(parents.length!==1)return;var parent=parents[0];if(parent.children&&parent.children.length)return;m.parent=parent.id;m.sourceTap=tap;m.displayType='PLC 1:'+m.plc;parent.displayType=(parent.type.match(/FBT\s*\d+\s*:\s*\d+/i)||[])[0]||parent.type;parent.children=[m.id];parent.feedRows=parent.rows.concat(m.rows);parent.ports.push({kind:'couplerTap',module:parent.id,child:m.id,port:tap,label:'Out '+tap+'% → PLC'});});
+  modules=gisVeAdapterPanels(data,nodeId,rows,modules);
+  return {inputs:inputs,outputs:outputs,modules:modules};
+}
+
+function gisVeDriver(data,node,source){var k=(data.kabel||[]).find(function(k){return gisVeKey(k.ID_Kabel)===gisVeKey(source.cable)&&gisVeKey(k.Ke_Node)===gisVeKey(node);});if(!k)return null;var list=(data.matriks||[]).filter(function(m){return gisVeKey(m.ID_Node)===gisVeKey(k.Dari_Node)&&gisVeKey(m.Arah_Out)===gisVeKey(k.ID_Kabel)&&Number(m.Core_Out)===Number(source.core)&&m.Status_Core==='Aktif'&&m.Kondisi_Core!=='Rusak';});return list.length===1?list[0]:null;}
+
+function gisVeConnect(data,node,rows,source,target,method){
+  var next=JSON.parse(JSON.stringify(rows)),key=gisVeKey,cable=(data.kabel||[]).find(function(k){return key(k.ID_Kabel)===key(target.cable)&&key(k.Dari_Node)===key(node);});
+  if(!cable||!Number.isInteger(Number(target.core))||Number(target.core)<1||Number(target.core)>Number(cable.Kapasitas_Core))throw new Error('Pilih core keluar sesuai kabel di perangkat ini.');
+  if(/PUTUS|RUSAK|GAMAS|NONAKTIF/i.test(cable.Status_Jalur||''))throw new Error('Kabel keluar rusak atau nonaktif.');
+  if(source.kind==='moduleOut'){
+    var model=gisVeModel(data,node,next),module=model.modules.find(function(m){return m.id===source.module;});if(!module)throw new Error('Splitter tidak ditemukan.');var index=source.row,r=index===undefined?null:next[index];
+    if(!r){if(!module.plc)throw new Error('Pilih kaki splitter yang tercatat.');r=Object.assign({},next[module.rows[0]],{tipe:module.type+' | Port: '+source.port,status:'Idle',keterangan:'Port ODP '+source.port+' (Kosong)'});index=next.length;next.push(r);}
+    if(r.kondisi==='Rusak')throw new Error('Port splitter rusak.');
+    if(r.arahOut&&r.arahOut!=='Dropcore Pelanggan (ONT)'&&(r.arahOut!==target.cable||Number(r.coreOut)!==Number(target.core)))throw new Error('Port ini masih tersambung. Lepas sambungan terlebih dahulu.');
+    r.arahOut=target.cable;r.coreOut=String(target.core);r.status=/^OLT\s+RAK/i.test(r.arahIn)||gisVeDriver(data,node,{cable:r.arahIn,core:r.coreIn})?'Aktif':'Idle';r.keterangan='Diagram ke '+cable.Ke_Node;
+  }else{
+    if(source.root)throw new Error('Sumber PON memerlukan OTB dan daya sumber.');
+    var incoming=(data.kabel||[]).find(function(k){return key(k.ID_Kabel)===key(source.cable)&&key(k.Ke_Node)===key(node);});
+    if(!incoming||!Number.isInteger(Number(source.core))||Number(source.core)<1||Number(source.core)>Number(incoming.Kapasitas_Core))throw new Error('Core masuk tidak sesuai kabel di perangkat ini.');
+    if(/PUTUS|RUSAK|GAMAS|NONAKTIF/i.test(incoming.Status_Jalur||''))throw new Error('Kabel masuk rusak atau nonaktif.');
+    if(next.some(function(r){return r.arahIn===source.cable&&Number(r.coreIn)===Number(source.core);}))throw new Error('Core masuk sudah digunakan. Pilih keluaran splitter atau core kosong.');
+    next.push({arahIn:source.cable,coreIn:String(source.core),tipe:(method==='loop'?'Looping / Lewat Tanpa Splicing (0 dB)':'Direct Splicing (Lurus)')+' | Port: '+source.core,arahOut:target.cable,coreOut:String(target.core),redaman:'',status:gisVeDriver(data,node,source)?'Aktif':'Idle',keterangan:'Diagram ke '+cable.Ke_Node,modeRedaman:'Otomatis',redamanUkur:'',kondisi:'Baik',lossUp:''});
+  }
+  gisVeCheck(data,node,rows,next);return next;
+}
+
+function gisVeRelease(data,node,rows,index){var next=JSON.parse(JSON.stringify(rows)),r=next[index];if(!r)throw new Error('Pilih sambungan.');if(/PLC/i.test(r.tipe)){r.arahOut='Dropcore Pelanggan (ONT)';r.coreOut='1';r.status='Idle';r.keterangan='Port ODP '+gisVePort(r)+' (Kosong)';}else next.splice(index,1);gisVeCheck(data,node,rows,next);return next;}
+
+function gisVeAdapterPanels(data,nodeId,rows,modules){
+  var node=(data.nodes||[]).find(function(n){return gisVeKey(n.ID_Node)===gisVeKey(nodeId);})||{},panels={};
+  function panel(type,capacity,legacy){var id='adapter:'+gisVeKey(type);if(!panels[id])panels[id]={id:id,type:type,adapter:true,capacity:Number(capacity)||0,rows:[],ports:[],legacy:!!legacy};return panels[id];}
+  String(node.Topologi_Splitter||'').split(',').forEach(function(t){t=t.trim();var cap=t.match(/\(\s*(\d+)\s*[CP]\s*\)/i);if(/OTB|PATCH\s*PANEL/i.test(t))panel(t,cap?cap[1]:0,false);});
+  var removed={};modules.forEach(function(m){if(!/OTB|PATCHCORD|PATCH\s*PANEL/i.test(m.type)||/PLC|FBT/i.test(m.type))return;var odc=gisVeKey(node.Jenis_Node)==='ODC'&&/^PATCHCORD \/ Adapter ODC$/i.test(m.type),cap=m.type.match(/\(\s*(\d+)\s*[CP]\s*\)/i),a=panel(odc?'Terminasi ODC':m.type,odc?node.Kapasitas_Port:cap?cap[1]:0,odc);a.rows=a.rows.concat(m.rows);removed[m.id]=true;});
+  // Legacy ODC port numbers are shown explicitly; no silent conversion of splice records.
+  if(gisVeKey(node.Jenis_Node)==='ODC')rows.forEach(function(r,i){if(modules.some(function(m){return m.rows.indexOf(i)>=0;}))return;if(!/\|\s*Port\s*:\s*\d+/i.test(r.tipe)||!/Direct Splicing|Patchcord|Adapter/i.test(gisVeBaseType(r)))return;panel('Terminasi ODC',node.Kapasitas_Port,true).rows.push(i);});
+  Object.keys(panels).forEach(function(k){var m=panels[k];m.capacity=Math.max(m.capacity,0,...m.rows.map(function(i){return gisVePort(rows[i]);}));m.root=m.rows.some(function(i){return /^OLT\s+RAK/i.test(rows[i].arahIn);});
+    m.fixed=!m.legacy&&/OTB/i.test(m.type)&&(data.slots||[]).some(function(s){return gisVeKey(s.Lokasi)===gisVeKey(nodeId);});
+    var known=Array.from(new Set(m.rows.map(function(i){return rows[i].arahOut;}))),outgoing=(data.kabel||[]).filter(function(k){return gisVeKey(k.Dari_Node)===gisVeKey(nodeId)&&Number(k.Kapasitas_Core)>=m.capacity;}).map(function(k){return k.ID_Kabel;});m.fixedCables=known.length?known.filter(function(k){return outgoing.indexOf(k)>=0;}):outgoing;
+    for(var p=1;p<=m.capacity;p++){var matches=m.rows.filter(function(i){return gisVePort(rows[i])===p;}),index=matches.length===1?matches[0]:undefined;m.ports.push({kind:'moduleOut',module:m.id,port:p,row:index,adapter:true,fixed:m.fixed,conflict:matches.length>1,label:m.fixed?'P'+p+' → Core '+p:'Port '+p+' · kabel'});}
+  });return modules.filter(function(m){return !removed[m.id];}).concat(Object.keys(panels).map(function(k){return panels[k];}));
+}
+
+function gisVePatchPonRows(data,nodeId,rows,source,type,port,cable,tx){
+  port=Number(port);var node=(data.nodes||[]).find(function(n){return n.ID_Node===nodeId;}),panel=gisVeModel(data,nodeId,rows).modules.find(function(m){return m.type===type&&m.fixed;});
+  if(!node||!panel||!Number.isInteger(port)||port<1||port>panel.capacity)throw new Error('Pilih port OTB sesuai kapasitas panel.');
+  if(panel.fixedCables.indexOf(cable)<0)throw new Error('Kabel tidak sesuai terminasi panel OTB ini.');
+  var sourceIndex=rows.findIndex(function(r){return r.arahIn===source.cable&&Number(r.coreIn)===Number(source.core);}),occupied=rows.findIndex(function(r){return gisVeBaseType(r)===type&&gisVePort(r)===port;});
+  if(occupied>=0&&occupied!==sourceIndex)throw new Error('Port OTB '+port+' sudah digunakan PON lain. Lepas patchcord lama terlebih dahulu.');
+  if(sourceIndex>=0&&rows[sourceIndex].kondisi==='Rusak')throw new Error('Sambungan sumber tercatat rusak. Periksa kondisinya terlebih dahulu.');
+  var next=JSON.parse(JSON.stringify(rows)),r=sourceIndex>=0?next[sourceIndex]:{status:'Aktif',kondisi:'Baik',modeRedaman:'Otomatis',redamanUkur:'',lossUp:'',keterangan:'Patchcord PON melalui port OTB'};
+  Object.assign(r,{arahIn:source.cable,coreIn:String(source.core),tipe:type+' | Port: '+port,arahOut:cable,coreOut:String(port),redaman:String(tx)});if(sourceIndex<0)next.push(r);
+  gisVeCheck(gisVeSourceMoveData(data,nodeId,next),nodeId,rows,next);return next;
+}
+
+function gisVeFixOtbPorts(data,nodeId,rows){
+  var next=JSON.parse(JSON.stringify(rows)),models=gisVeModel(data,nodeId,rows).modules,seen={};
+  next.forEach(function(r,i){var m=models.find(function(m){return m.fixed&&m.rows.indexOf(i)>=0;});if(!m||!/^OLT\s+RAK/i.test(r.arahIn))return;var port=Number(r.coreOut);if(!Number.isInteger(port)||port<1||port>m.capacity)throw new Error('Core tidak sesuai kapasitas panel.');var key=m.id+'#'+port;if(seen[key])throw new Error('Dua PON menuju port OTB yang sama. Periksa pemetaan terlebih dahulu.');seen[key]=true;r.tipe=gisVeBaseType(r)+' | Port: '+port;});
+  gisVeCheck(gisVeSourceMoveData(data,nodeId,next),nodeId,rows,next);return next;
+}
+
+function gisVeSourceMoveData(data,node,rows){
+  var key=function(v){return String(v==null?'':v).trim().toUpperCase();},moves={},copy=Object.assign({},data,{matriks:JSON.parse(JSON.stringify(data.matriks||[]))});
+  rows.forEach(function(r){if(!r._veSourceMove)return;var m=r._veSourceMove,k=key(m.cable);if(!m.cable||!Number.isInteger(Number(m.from))||!Number.isInteger(Number(m.to))||Number(m.from)===Number(m.to)||key(r.arahIn)!==k||Number(r.coreIn)!==Number(m.to))throw new Error('Draf pindah core tidak valid.');if(moves[k]&&(Number(moves[k].from)!==Number(m.from)||Number(moves[k].to)!==Number(m.to)))throw new Error('Satu kabel hanya dapat dipindah ke satu core per draf.');moves[k]={cable:m.cable,from:Number(m.from),to:Number(m.to)};});
+  Object.keys(moves).forEach(function(k){var m=moves[k],c=(data.kabel||[]).find(function(c){return key(c.ID_Kabel)===k&&key(c.Ke_Node)===key(node);});if(!c||m.from<1||m.to<1||m.from>Number(c.Kapasitas_Core)||m.to>Number(c.Kapasitas_Core)||/PUTUS|RUSAK|GAMAS|NONAKTIF/i.test(c.Status_Jalur||''))throw new Error('Kabel pindah core tidak sesuai atau sedang rusak.');
+    var upstream=copy.matriks.filter(function(r){return key(r.ID_Node)===key(c.Dari_Node)&&key(r.Arah_Out)===k;}),drivers=upstream.filter(function(r){return Number(r.Core_Out)===m.from;});
+    if(drivers.length!==1||drivers[0].Status_Core!=='Aktif'||drivers[0].Kondisi_Core==='Rusak')throw new Error('Core lama tidak mempunyai satu sumber aktif yang sehat di '+c.Dari_Node+'.');
+    if(upstream.some(function(r){return Number(r.Core_Out)===m.to;}))throw new Error('Core '+m.to+' sudah digunakan/dicadangkan di '+c.Dari_Node+'.');
+    var original=(data.matriks||[]).filter(function(r){return key(r.ID_Node)===key(node)&&key(r.Arah_In)===k&&Number(r.Core_In)===m.from;});
+    if(!original.length||rows.some(function(r){return key(r.arahIn)===k&&Number(r.coreIn)===m.from;}))throw new Error('Seluruh sambungan pada core lama harus ikut dipindahkan.');
+    if((data.matriks||[]).some(function(r){return key(r.ID_Node)===key(node)&&key(r.Arah_In)===k&&Number(r.Core_In)===m.to;}))throw new Error('Core tujuan sudah digunakan di '+node+'.');
+    var marked=rows.filter(function(r){return r._veSourceMove&&key(r._veSourceMove.cable)===k;});
+    if(marked.length!==original.length)throw new Error('Pindahkan seluruh cabang FBT/PLC sekaligus; urungkan perubahan cabang lain terlebih dahulu.');
+    drivers[0].Core_Out=String(m.to);m.upstream=c.Dari_Node;m.node=node;
+  });
+  copy.veSourceMoves=Object.keys(moves).map(function(k){return moves[k];});
+  var outputMoves={};rows.forEach(function(r){if(!r._veOutputMove)return;var m=r._veOutputMove,k=key(m.cable);if(!m.cable||!Number.isInteger(Number(m.from))||!Number.isInteger(Number(m.to))||Number(m.from)===Number(m.to)||key(r.arahOut)!==k||Number(r.coreOut)!==Number(m.to)||outputMoves[k+'#'+Number(m.from)])throw new Error('Draf pindah core keluar tidak valid.');outputMoves[k+'#'+Number(m.from)]={cable:m.cable,from:Number(m.from),to:Number(m.to)};});
+  Object.keys(outputMoves).forEach(function(k){var m=outputMoves[k],c=(data.kabel||[]).find(function(c){return key(c.ID_Kabel)===key(m.cable)&&key(c.Dari_Node)===key(node);});if(!c||m.from<1||m.to<1||m.from>Number(c.Kapasitas_Core)||m.to>Number(c.Kapasitas_Core)||/PUTUS|RUSAK|GAMAS|NONAKTIF/i.test(c.Status_Jalur||''))throw new Error('Kabel keluar tidak sesuai kapasitas atau sedang rusak.');
+    var old=(data.matriks||[]).filter(function(r){return key(r.ID_Node)===key(node)&&key(r.Arah_Out)===key(c.ID_Kabel)&&Number(r.Core_Out)===m.from;});if(old.length!==1)throw new Error('Sambungan keluaran lama tidak tunggal.');
+    if((data.matriks||[]).some(function(r){return (key(r.ID_Node)===key(node)&&key(r.Arah_Out)===key(c.ID_Kabel)&&Number(r.Core_Out)===m.to)||(key(r.ID_Node)===key(c.Ke_Node)&&key(r.Arah_In)===key(c.ID_Kabel)&&Number(r.Core_In)===m.to);}))throw new Error('Core tujuan sudah digunakan/dicadangkan pada salah satu ujung kabel.');
+    if(rows.some(function(r){return key(r.arahOut)===key(c.ID_Kabel)&&Number(r.coreOut)===m.from;}))throw new Error('Core keluaran lama masih digunakan dalam draf.');
+    copy.matriks.filter(function(r){return key(r.ID_Node)===key(c.Ke_Node)&&key(r.Arah_In)===key(c.ID_Kabel)&&Number(r.Core_In)===m.from;}).forEach(function(r){r.Core_In=String(m.to);});m.upstream=node;m.node=c.Ke_Node;
+  });
+  copy.veOutputMoves=Object.keys(outputMoves).map(function(k){return outputMoves[k];});return copy;
+}
+
+function gisVeRewireModule(data,node,rows,moduleId,source,paired,adapterRow){
+  if(source.root||source.kind!=='input')throw new Error('Pilih core kabel masuk.');
+  var cable=(data.kabel||[]).find(function(k){return gisVeKey(k.ID_Kabel)===gisVeKey(source.cable)&&gisVeKey(k.Ke_Node)===gisVeKey(node);});if(!cable||!Number.isInteger(Number(source.core))||Number(source.core)<1||Number(source.core)>Number(cable.Kapasitas_Core)||/PUTUS|RUSAK|GAMAS|NONAKTIF/i.test(cable.Status_Jalur||''))throw new Error('Core masuk tidak sesuai kapasitas atau kabel sedang rusak.');
+  var model=gisVeModel(data,node,rows),m=model.modules.find(function(m){return m.id===moduleId;});if(!m)throw new Error('Modul tidak ditemukan.');if(m.adapter){if(adapterRow===undefined||m.rows.indexOf(adapterRow)<0)throw new Error('Pilih port adapter yang tersambung.');m=Object.assign({},m,{rows:[adapterRow],input:rows[adapterRow].arahIn,core:rows[adapterRow].coreIn});}if(m.parent)throw new Error('Ganti sumber melalui IN FBT agar cabang PLC ikut dipindahkan.');
+  var next=JSON.parse(JSON.stringify(rows)),indexes=m.feedRows||m.rows,originalMove=rows[indexes[0]]._veSourceMove,oldCore=originalMove?originalMove.from:m.core;
+  if(source.cable!==m.input&&originalMove)throw new Error('Urungkan pindah core sebelum mengganti kabel sumber.');
+  var hasActive=indexes.some(function(i){return rows[i].status==='Aktif';}),live=!!gisVeDriver(data,node,source),needsPair=!live&&hasActive;
+  if(needsPair&&source.cable!==m.input)throw new Error('Sumber baru belum aktif. Gunakan pengalihan kabel/PON untuk jalur yang berbeda.');
+  if(needsPair&&!paired){var e=new Error('Core baru belum diteruskan oleh hulu. Pindahkan kedua ujung kabel bersama.');e.needsPair=true;throw e;}
+  indexes.forEach(function(i){next[i].arahIn=source.cable;next[i].coreIn=String(source.core);delete next[i]._veSourceMove;if(needsPair&&Number(source.core)!==Number(oldCore))next[i]._veSourceMove={cable:source.cable,from:Number(oldCore),to:Number(source.core)};});
+  var effective=gisVeSourceMoveData(data,node,next);gisVeCheck(effective,node,rows,next);return next;
+}
+
+function gisVeRoute(data,node,rows,source,target){
+  if(source.kind!=='moduleOut')return {rows:gisVeConnect(gisVeSourceMoveData(data,node,rows),node,rows,source,target,'splice')};
+  var model=gisVeModel(data,node,rows),module=model.modules.find(function(m){return m.id===source.module;}),index=source.row,r=rows[index];if(!module)throw new Error('Splitter tidak ditemukan.');
+  var occupied=rows.findIndex(function(m,i){return i!==index&&m.arahOut===target.cable&&Number(m.coreOut)===Number(target.core);});
+  if(occupied>=0){
+    var old=rows[occupied],oldModule=model.modules.find(function(m){return m.rows.indexOf(occupied)>=0;}),c=(data.kabel||[]).find(function(c){return c.ID_Kabel===target.cable;}),customer=c&&(data.nodes||[]).find(function(n){return n.ID_Node===c.Ke_Node;});
+    if(!module.plc||!oldModule||oldModule.id!==module.id||!customer||!/ONT|CPE/i.test(customer.Jenis_Node||''))throw new Error('Core tujuan sudah digunakan/dicadangkan. Pilih core kosong.');
+    if(!r||r.arahOut!=='Dropcore Pelanggan (ONT)'||r.status!=='Idle'||r.kondisi==='Rusak')throw new Error('Port tujuan belum kosong atau sedang rusak.');
+    var next=JSON.parse(JSON.stringify(rows));Object.assign(next[index],{arahOut:old.arahOut,coreOut:old.coreOut,status:old.status,keterangan:old.keterangan,modeRedaman:old.modeRedaman,redamanUkur:old.redamanUkur,redaman:old.redaman});if(old._veOutputMove)next[index]._veOutputMove=JSON.parse(JSON.stringify(old._veOutputMove));
+    next[occupied].arahOut='Dropcore Pelanggan (ONT)';next[occupied].coreOut='1';next[occupied].status='Idle';next[occupied].keterangan='Port ODP '+gisVePort(old)+' (Kosong)';next[occupied].modeRedaman='Otomatis';next[occupied].redamanUkur='';delete next[occupied]._veOutputMove;
+    gisVeCheck(gisVeSourceMoveData(data,node,next),node,rows,next);return {rows:next,confirm:true,title:'Pindahkan port pelanggan?',text:(customer.Nama_Lokasi||customer.ID_Node)+': Port '+gisVePort(old)+' → Port '+source.port+'. Kabel pelanggan dan identitas ONT tetap; port lama kembali kosong.'};
+  }
+  if(r&&r.arahOut&&r.arahOut!=='Dropcore Pelanggan (ONT)'&&(r.arahOut!==target.cable||Number(r.coreOut)!==Number(target.core))){
+    if(r.arahOut!==target.cable)throw new Error('Untuk mengganti kabel fisik, gunakan Ganti kabel / perangkat. Pengalihan core memakai kabel yang sama.');if(r.kondisi==='Rusak')throw new Error('Port splitter sedang rusak.');
+    var next=JSON.parse(JSON.stringify(rows)),oldMove=r._veOutputMove,from=oldMove?oldMove.from:Number(r.coreOut);next[index].coreOut=String(target.core);delete next[index]._veOutputMove;if(Number(target.core)!==Number(from))next[index]._veOutputMove={cable:target.cable,from:Number(from),to:Number(target.core)};
+    var effective=gisVeSourceMoveData(data,node,next);gisVeCheck(effective,node,rows,next);return {rows:next,confirm:true,title:'Pindahkan core keluaran?',text:target.cable+': Core '+r.coreOut+' → Core '+target.core+'. Masukan perangkat di ujung kabel ikut dipindahkan; keluaran berikutnya, splitter, dan port pelanggan tetap.'};
+  }
+  return {rows:gisVeConnect(gisVeSourceMoveData(data,node,rows),node,rows,source,target,'splice')};
+}
+
+function gisVeMoveCustomerPort(data,node,rows,index,port){var old=rows[index],module=gisVeModel(data,node,rows).modules.find(function(m){return m.plc&&m.rows.indexOf(index)>=0;}),source=module&&module.ports.find(function(p){return Number(p.port)===Number(port);});if(!old||!source||Number(port)===gisVePort(old))throw new Error('Pilih port pelanggan kosong yang berbeda.');return gisVeRoute(data,node,rows,source,{kind:'output',cable:old.arahOut,core:old.coreOut});}
+
+function gisVeFiberLabel(core){var n=Number(core),names=['Biru','Oranye','Hijau','Coklat','Abu-abu','Putih','Merah','Hitam','Kuning','Ungu','Pink','Toska'],tube=Math.ceil(n/12);return {tube:tube,tubeColor:names[(tube-1)%12],fiberColor:names[(n-1)%12],label:'Core '+n+' · T'+tube+' '+names[(tube-1)%12],title:'Tube '+tube+' '+names[(tube-1)%12]+' · Core '+n+' '+names[(n-1)%12]+' · 12 core per tube (sesuai konvensi matriks)'};}
+
+function gisVeZoomView(view,next,x,y){var z=Math.max(.2,Math.min(2,next)),ratio=z/view.scale;return {scale:z,x:x-(x-view.x)*ratio,y:y-(y-view.y)*ratio};}
+
+function gisCustomerKey(v){return String(v==null?'':v).trim().toUpperCase();}
+
+function gisCustomerCable(data,nodeId,id){return (data.kabel||[]).find(function(k){return gisCustomerKey(k.ID_Kabel)===gisCustomerKey(id)&&gisCustomerKey(k.Dari_Node)===gisCustomerKey(nodeId);});}
+
+function gisCustomerIsClient(data,cable){return !!cable&&(data.nodes||[]).some(function(n){return gisCustomerKey(n.ID_Node)===gisCustomerKey(cable.Ke_Node)&&/ONT|CPE/.test(gisCustomerKey(n.Jenis_Node));});}
+
+function gisCustomerPortFree(row){return /PLC\s*1\s*[:/]\s*\d+/i.test(row.Tipe_Sambungan||'')&&gisCustomerKey(row.Arah_Out)==='DROPCORE PELANGGAN (ONT)'&&gisCustomerKey(row.Status_Core)==='IDLE'&&gisCustomerKey(row.Kondisi_Core)!=='RUSAK';}
+
+function gisCustomerLegacyMatches(row,receiver){var key=gisCustomerKey,note=key(row.Keterangan),name=key(receiver.Nama_Lokasi),id=key(receiver.ID_Node);return !!note&&(note.indexOf(id)>=0||name&&note.indexOf(name)>=0||note.length>=3&&!/KOSONG|PORT ODP|^DARI |^CORE /.test(note)&&name&&(' '+name+' ').indexOf(' '+note+' ')>=0);}
+
+function gisCustomerPlan(data,nodeId,rows,index,cableId,core,editing){
+  var key=gisCustomerKey,row=rows[index],cable=gisCustomerCable(data,nodeId,cableId),node=(data.nodes||[]).find(function(n){return key(n.ID_Node)===key(nodeId);});
+  if(!node||key(node.Jenis_Node)!=='ODP')throw new Error('Pemetaan pelanggan dimulai dari ODP.');
+  if(!row)throw new Error('Pilih port splitter yang tersedia.');
+  var plc=String(row.Tipe_Sambungan||'').match(/PLC\s*1\s*[:/]\s*(\d+)/i),port=Number((String(row.Tipe_Sambungan||'').match(/\|\s*Port\s*:\s*(\d+)\s*$/i)||[])[1]);
+  if(!plc||!Number.isInteger(port)||port<1||port>Number(plc[1]))throw new Error('Port PLC belum valid. Periksa konfigurasi splitter.');
+  var receiver=cable&&(data.nodes||[]).find(function(n){return key(n.ID_Node)===key(cable.Ke_Node);});
+  var legacyBinding=receiver&&key(row.Arah_Out)==='DROPCORE PELANGGAN (ONT)'&&key(row.Status_Core)==='AKTIF'&&gisCustomerLegacyMatches(row,receiver);
+  if(!gisCustomerPortFree(row)&&!editing&&!legacyBinding)throw new Error('Port ini sudah dialokasikan. Pilih port kosong atau pelanggan yang sesuai alokasi lama.');
+  if(key(row.Kondisi_Core)==='RUSAK'||key(row.Status_Core)==='RUSAK')throw new Error('Port rusak tidak dapat dipakai untuk pelanggan.');
+  if(!gisCustomerIsClient(data,cable))throw new Error('Pilih kabel dari ODP ini menuju perangkat ONT / CPE yang terdaftar.');
+  if(/PUTUS|RUSAK|GAMAS|NONAKTIF/.test(key(cable.Status_Jalur)))throw new Error('Kabel pelanggan sedang rusak atau nonaktif.');
+  if(/RUSAK|NONAKTIF|OFFLINE/.test(key(receiver.Status_Fisik)))throw new Error('Perangkat pelanggan sedang rusak atau nonaktif.');
+  var number=Number(core);if(!Number.isInteger(number)||number<1||number>Number(cable.Kapasitas_Core))throw new Error('Core dropcore di luar kapasitas kabel.');
+  if(rows.some(function(m,i){return i!==index&&key(m.Arah_Out)===key(cable.ID_Kabel)&&Number(m.Core_Out)===number;}))throw new Error('Core kabel pelanggan sudah dipetakan pada port lain.');
+  var oldCable=gisCustomerCable(data,nodeId,row.Arah_Out);
+  if(oldCable&&(key(oldCable.ID_Kabel)!==key(cable.ID_Kabel)||Number(row.Core_Out)!==number))throw new Error('Port ini sudah tersambung ke kabel fisik. Gunakan Ganti kabel / perangkat untuk pengalihan.');
+  var incoming=(data.kabel||[]).find(function(k){return key(k.ID_Kabel)===key(row.Arah_In)&&key(k.Ke_Node)===key(nodeId);});
+  if(!incoming||/PUTUS|RUSAK|GAMAS|NONAKTIF/.test(key(incoming.Status_Jalur)))throw new Error('Kabel hulu port belum valid atau sedang rusak.');
+  var driver=(data.matriks||[]).filter(function(m){return key(m.ID_Node)===key(incoming.Dari_Node)&&key(m.Arah_Out)===key(row.Arah_In)&&Number(m.Core_Out)===Number(row.Core_In)&&key(m.Status_Core)==='AKTIF'&&key(m.Kondisi_Core)!=='RUSAK';});
+  if(driver.length!==1)throw new Error('Core hulu belum memiliki satu sumber aktif yang valid. Periksa pemetaan hulu terlebih dahulu.');
+  var receiverRows=(data.matriks||[]).filter(function(m){return key(m.ID_Node)===key(receiver.ID_Node)&&/^(AKTIF|RUSAK)$/.test(key(m.Status_Core));});
+  if(receiverRows.some(function(m){return key(m.Arah_In)!==key(cable.ID_Kabel)||Number(m.Core_In)!==number;}))throw new Error('ONT sudah memiliki jalur masuk lain. Gunakan Ganti kabel / perangkat untuk pengalihan.');
+  var others=rows.filter(function(m,i){if(i===index||!/^(AKTIF|RUSAK)$/.test(key(m.Status_Core)))return false;var k=gisCustomerCable(data,nodeId,m.Arah_Out);return k&&key(k.Ke_Node)===key(receiver.ID_Node);});
+  if(others.length)throw new Error('Pelanggan ini sudah dihubungkan dari port ODP lain.');
+  var legacy=rows.find(function(m,i){return i!==index&&/^(AKTIF|RUSAK)$/.test(key(m.Status_Core))&&key(m.Arah_Out)==='DROPCORE PELANGGAN (ONT)'&&gisCustomerLegacyMatches(m,receiver);});
+  if(legacy)throw new Error('Pelanggan sudah tercatat pada '+legacy.Tipe_Sambungan+'. Klik port yang sudah dialokasikan untuk menghubungkan kabel fisiknya.');
+  return Object.assign({},row,{Arah_Out:cable.ID_Kabel,Core_Out:String(number),Status_Core:'Aktif',Keterangan:'Pelanggan '+receiver.ID_Node+' · '+(receiver.Nama_Lokasi||receiver.ID_Node)});
+}
+
+function gisMvUiList(node){try{var a=JSON.parse(node&&node.Manuver_JSON||'[]');if(!Array.isArray(a))throw Error();return a;}catch(e){throw Error('Data titik manuver tidak dapat dibaca. Muat ulang dan periksa perangkat.');}}
+
+function gisMvHasDriverV1(st,future,node,row){return (st.nodes||[]).some(function(n){return gisMvUiList(n).some(function(e){return e.status==='Tersambung';});});}
+</script>

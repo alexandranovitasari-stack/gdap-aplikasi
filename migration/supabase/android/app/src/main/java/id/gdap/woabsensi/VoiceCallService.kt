@@ -1,0 +1,172 @@
+package id.gdap.woabsensi
+
+import android.Manifest
+import android.app.*
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.pm.ServiceInfo
+import android.os.*
+import io.livekit.android.LiveKit
+import io.livekit.android.events.RoomEvent
+import io.livekit.android.events.collect
+import io.livekit.android.room.Room
+import kotlinx.coroutines.*
+import org.json.JSONObject
+import java.util.concurrent.Executors
+
+/** User-started microphone-only audio, independent of WebView and GPS. */
+class VoiceCallService : Service() {
+    companion object {
+        const val CHANNEL = "gdap-call-active-v1"
+        const val STATE_EVENT = "id.gdap.NATIVE_VOICE_STATE"
+        private const val NOTIFICATION = 7002
+        @Volatile private var liveId = ""
+        @Volatile private var liveState = "idle"
+        @Volatile private var liveMuted = false
+        @JvmStatic fun snapshot(): JSONObject = JSONObject().put("id",liveId).put("state",liveState).put("muted",liveMuted)
+    }
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate + CoroutineExceptionHandler { _,_ -> finishCall("Koneksi audio belum dapat dipertahankan.") })
+    private val handler = Handler(Looper.getMainLooper())
+    private var room: Room? = null
+    private var callId = ""
+    private var sessionToken = ""
+    private var sessionTag = ""
+    private var startedAt = 0L
+    private var lastServer = 0L
+    private var closing = false
+    private var ownsLeg = false
+    private var everConnected = false
+    private var muteBusy = false
+    private var wake: PowerManager.WakeLock? = null
+    private val watchdog = object: Runnable {
+        override fun run() {
+            if(closing)return
+            val currentTag = CallPush.sessionTag(SessionStore(this@VoiceCallService).read())
+            val now = SystemClock.elapsedRealtime()
+            if(!NativeVoicePolicy.healthy(sessionTag,currentTag,now-lastServer,now-startedAt)) {
+                finishCall("Audio dihentikan karena sesi atau koneksi belum terkonfirmasi.")
+                return
+            }
+            handler.postDelayed(this,1000)
+        }
+    }
+    override fun onBind(intent: Intent?) = null
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if(intent==null){if(callId.isEmpty())stopSelf();return START_NOT_STICKY}
+        val action=intent.action.orEmpty()
+        val id=intent.getStringExtra("callId").orEmpty()
+        val current=SessionStore(this).read()
+        val tag=CallPush.sessionTag(current)
+        if(action=="END"||action=="MUTE") {
+            if(callId==id&&sessionTag==tag&&tag==intent.getStringExtra("sessionTag")) {
+                if(action=="END")finishCall("Panggilan ditutup.") else toggleMute()
+            }
+            return START_NOT_STICKY
+        }
+        if(action!="JOIN"){if(callId.isEmpty())stopSelf();return START_NOT_STICKY}
+        if(callId.isNotEmpty()) {publish();return START_NOT_STICKY}
+        if(current==null||!CallPushPolicy.validId(id)||tag.isEmpty()||
+            !NativeVoicePermit.consume(intent.getStringExtra("permit"),id,tag,SystemClock.elapsedRealtime())||
+            checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED||!GpsRuntime.notificationPermission(this)) {
+            stopSelf();return START_NOT_STICKY
+        }
+        callId=id;sessionToken=current.optString("token");sessionTag=tag
+        CallEndTone.stop()
+        startedAt=SystemClock.elapsedRealtime();lastServer=startedAt
+        liveId=id;liveState="connecting";liveMuted=false
+        val manager=getSystemService(NotificationManager::class.java)
+        val channel=NotificationChannel(CHANNEL,"Audio panggilan aktif",NotificationManager.IMPORTANCE_LOW)
+        channel.setSound(null,null);channel.lockscreenVisibility=Notification.VISIBILITY_PRIVATE
+        manager.createNotificationChannel(channel)
+        try {
+            if(Build.VERSION.SDK_INT>=30)startForeground(NOTIFICATION,notification(),ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+            else startForeground(NOTIFICATION,notification())
+            wake=getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"GDAP:VoiceCall").apply { acquire(3600000) }
+        } catch(_: Exception){finishCall("Layanan mikrofon belum dapat dimulai.");return START_NOT_STICKY}
+        publish();handler.post(watchdog)
+        scope.launch {
+            try {
+                val attached=api("voice_attach")
+                if(attached.optString("state")!="accepted"||!attached.optBoolean("canControl"))throw IllegalStateException()
+                ownsLeg=true;lastServer=SystemClock.elapsedRealtime()
+                launch {heartbeatLoop()}
+                val grant=api("voice_token")
+                if(grant.optString("serverUrl")!="wss://gdap-dev-unconfigured.livekit.cloud"||grant.optString("token").length !in 20..8192)throw IllegalStateException()
+                ensureActive()
+                val connectedRoom=LiveKit.create(applicationContext);room=connectedRoom
+                launch {
+                    connectedRoom.events.collect { event ->
+                        when(event) {
+                            is RoomEvent.Disconnected -> if(!closing)finishCall("Sambungan audio terputus.")
+                            is RoomEvent.Reconnecting -> {liveState="reconnecting";publish()}
+                            is RoomEvent.Reconnected -> {liveState="active";publish()}
+                            else -> {}
+                        }
+                    }
+                }
+                withTimeout(20000){connectedRoom.connect(grant.getString("serverUrl"),grant.getString("token"))}
+                ensureActive()
+                connectedRoom.localParticipant.setMicrophoneEnabled(true)
+                ensureActive();everConnected=true;liveState="active";publish()
+            }catch(_: CancellationException){if(!closing)finishCall("Sambungan audio dibatalkan.")}
+            catch(_: Exception){finishCall("Audio belum dapat tersambung. Periksa izin dan koneksi internet.")}
+        }
+        return START_NOT_STICKY
+    }
+    private suspend fun api(action: String): JSONObject = withContext(Dispatchers.IO) {
+        val current=SessionStore(this@VoiceCallService).read()
+        if(current==null||current.optString("token")!=sessionToken)throw IllegalStateException()
+        ApiClient.call(JSONObject().put("action",action).put("token",sessionToken).put("callId",callId)).getJSONObject("data")
+    }
+    private suspend fun heartbeatLoop() {
+        try{while(currentCoroutineContext().isActive&&!closing) {
+                val state=api("voice_heartbeat")
+                if(state.optString("state")!="accepted"||!state.optBoolean("canControl")){finishCall("Panggilan sudah berakhir.");return}
+                lastServer=SystemClock.elapsedRealtime();delay(10000)
+            }
+        }catch(_: CancellationException){}catch(_: Exception){finishCall("Status panggilan belum dapat dikonfirmasi.")}
+    }
+    private fun toggleMute() {
+        val current=room?:return
+        if(closing||muteBusy||liveState!="active")return
+        muteBusy=true
+        scope.launch {
+            try{current.localParticipant.setMicrophoneEnabled(liveMuted);liveMuted=!liveMuted;publish()}
+            catch(_: Exception){finishCall("Mikrofon belum dapat diatur.")}
+            finally{muteBusy=false}
+        }
+    }
+    private fun actionIntent(action: String): PendingIntent = PendingIntent.getService(this,action.hashCode(),
+        Intent(this,VoiceCallService::class.java).setAction(action).putExtra("callId",callId).putExtra("sessionTag",sessionTag),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    private fun notification(): Notification {
+        val open=PendingIntent.getActivity(this,7002,Intent(this,MainActivity::class.java).putExtra("gdapVoiceControls",true).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val text=when(liveState){"active"->if(liveMuted)"Mikrofon disenyapkan." else "Mikrofon aktif. Audio panggilan berjalan.";"reconnecting"->"Menyambungkan kembali audio…";else->"Menyiapkan sambungan audio…"}
+        val builder=Notification.Builder(this,CHANNEL).setSmallIcon(R.drawable.ic_notification).setContentTitle("GDAP · Panggilan aktif").setContentText(text).setContentIntent(open).setVisibility(Notification.VISIBILITY_PRIVATE).setOngoing(true).setOnlyAlertOnce(true).setCategory(Notification.CATEGORY_CALL)
+        if(liveState=="active")builder.addAction(Notification.Action.Builder(null,if(liveMuted)"Aktifkan mikrofon" else "Senyapkan",actionIntent("MUTE")).build())
+        return builder.addAction(Notification.Action.Builder(null,"Tutup panggilan",actionIntent("END")).build()).build()
+    }
+    private fun publish(message: String="") {
+        if(!closing)getSystemService(NotificationManager::class.java).notify(NOTIFICATION,notification())
+        sendBroadcast(Intent(STATE_EVENT).setPackage(packageName).putExtra("state",snapshot().put("message",message).toString()))
+    }
+    private fun finishCall(message: String) {
+        if(closing)return
+        closing=true;handler.removeCallbacks(watchdog)
+        val playEnd=everConnected&&sessionTag.isNotEmpty()&&sessionTag==CallPush.sessionTag(SessionStore(this).read())
+        android.util.Log.i("GdapCallTone","finish connected=$everConnected cue=$playEnd")
+        val output=if(playEnd)CallEndTone.output(this) else null
+        room?.disconnect();room?.release();room=null
+        // Capture the call route first; microphone/room are closed before local playback.
+        if(playEnd)CallEndTone.play(applicationContext,output)
+        liveState="ended";liveMuted=false;publish(message)
+        if(wake?.isHeld==true)wake?.release();wake=null
+        val token=sessionToken;val id=callId;val endLeg=ownsLeg
+        sessionToken="";sessionTag="";scope.cancel()
+        stopForeground(STOP_FOREGROUND_REMOVE);stopSelf()
+        if(endLeg&&token.isNotEmpty()) {
+            val worker=Executors.newSingleThreadExecutor()
+            worker.execute{try{ApiClient.call(JSONObject().put("action","voice_end").put("token",token).put("callId",id))}catch(_: Exception){}finally{worker.shutdown()}}
+        }
+    }
+    override fun onDestroy() {if(!closing&&callId.isNotEmpty())finishCall("Layanan audio dihentikan.");scope.cancel();handler.removeCallbacksAndMessages(null);if(wake?.isHeld==true)wake?.release();super.onDestroy()}
+}

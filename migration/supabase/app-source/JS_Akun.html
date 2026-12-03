@@ -1,0 +1,87 @@
+<script>
+function loadUsersData() {
+    var tbody = document.getElementById('usersTbody'); 
+    if(!tbody) return;
+    
+    tbody.innerHTML = '<tr><td colspan="4" class="text-center text-muted py-3"><i class="bx bx-loader bx-spin"></i> Mengambil data akun dari database...</td></tr>';
+    
+    if(typeof google !== 'undefined' && google.script && gdapRun) {
+        gdapRun.withSuccessHandler(function(data) {
+            if (!data || data.length === 0) { 
+                tbody.innerHTML = '<tr><td colspan="4" class="text-center text-muted py-3">Tidak ada data akun.</td></tr>'; 
+                return; 
+            }
+            globalUsersData = data;
+            var html = '';
+            data.forEach(function(u) {
+                var roleBadge = (u.role === 'Teknisi') ? '<span class="badge bg-secondary">Teknisi</span>' : (u.role === 'Admin' ? '<span class="badge bg-info text-dark">Admin</span>' : '<span class="badge bg-danger">' + u.role + '</span>');
+                html += '<tr><td class="fw-bold text-primary">' + u.user + '</td><td>' + u.nama + '</td><td>' + roleBadge + (u.salesUtama?'<br><span class="badge bg-success mt-1">+ Sales Utama</span>':'') + '</td><td class="text-center"><button class="btn btn-sm btn-outline-warning fw-bold me-2" onclick="bukaEditUserModal(\'' + u.user + '\')"><i class="bx bx-edit"></i> Edit</button><button class="btn btn-sm btn-outline-danger fw-bold" onclick="hapusAkunAdmin(\'' + u.user + '\')"><i class="bx bx-trash"></i> Hapus</button></td></tr>';
+            });
+            tbody.innerHTML = html;
+        }).withFailureHandler(function(err) { 
+            tbody.innerHTML = '<tr><td colspan="4" class="text-center text-danger py-3">Gagal mengambil data: ' + err.message + '</td></tr>'; 
+        }).getUsersListFull(); // KITA HANYA MEMANGGILNYA DI SINI!
+    } else {
+        tbody.innerHTML = '<tr><td colspan="4" class="text-center text-danger py-3">Error: Koneksi ke Google Script terputus.</td></tr>';
+    }
+}
+function buatAkunAdmin() {
+    var u = document.getElementById('newUser').value.trim().toLowerCase(); var p = document.getElementById('newPass').value.trim(); var n = document.getElementById('newName').value.trim(); var r = document.getElementById('newRole').value;
+    if (!u || !p || !n) { Swal.fire('Perhatian', 'Username, Password, dan Nama wajib diisi!', 'warning'); return; }
+    var btn = document.querySelector('button[onclick="buatAkunAdmin()"]'); var oriText = btn.innerHTML; btn.innerHTML = "<i class='bx bx-loader bx-spin'></i> Menyimpan..."; btn.disabled = true;
+    if(typeof google !== 'undefined' && google.script && gdapRun.createNewUser) {
+        gdapRun.withSuccessHandler(function(res) {
+            Swal.fire('Berhasil!', res, 'success');
+            document.getElementById('newUser').value = ''; document.getElementById('newPass').value = ''; document.getElementById('newName').value = '';document.getElementById('newSalesUtama').checked=false;
+            loadUsersData(); btn.innerHTML = oriText; btn.disabled = false;
+        }).withFailureHandler(function(err) { Swal.fire('Gagal!', err.message, 'error'); btn.innerHTML = oriText; btn.disabled = false; }).createNewUser(u, p, n, r, document.getElementById('newSalesUtama').checked);
+    }
+}
+function hapusAkunAdmin(username) {
+    if(username === userLogin.nama) { Swal.fire('Ditolak', 'Bapak tidak boleh menghapus akun sendiri!', 'error'); return; }
+    Swal.fire({ title: 'Hapus Akun?', text: "Akun " + username + " tidak akan bisa login lagi!", icon: 'warning', showCancelButton: true, confirmButtonColor: '#d33', confirmButtonText: 'Ya, Hapus!'
+    }).then((result) => {
+        if (result.isConfirmed) {
+            if(typeof google !== 'undefined' && google.script && gdapRun.deleteUserApp) {
+                gdapRun.withSuccessHandler(function(res) { Swal.fire('Dihapus!', res, 'success'); loadUsersData();
+                }).withFailureHandler(function(err) { Swal.fire('Gagal!', err.message, 'error'); }).deleteUserApp(username);
+            }
+        }
+    });
+}
+
+function bukaEditUserModal(username) {
+    var user = globalUsersData.find(function(u) { return u.user === username; });
+    if (!user) { Swal.fire('Gagal', 'Data akun tidak ditemukan. Muat ulang daftar akun.', 'error'); return; }
+    document.getElementById('editUsername').value = user.user;
+    document.getElementById('editUserPass').value = '';
+    document.getElementById('editUserPass').type = 'password';
+    document.getElementById('editUserPass').placeholder = 'Kosongkan jika password tetap';
+    document.getElementById('editUserNameLengkap').value = user.nama;
+    if(user.role==='Sales Utama'&&!Array.from(document.getElementById('editUserRole').options).some(function(o){return o.value==='Sales Utama';})){var option=document.createElement('option');option.value='Sales Utama';option.textContent='Sales Utama (akun lama)';document.getElementById('editUserRole').appendChild(option);}document.getElementById('editUserRole').value = user.role;document.getElementById('editSalesUtama').checked=!!user.salesUtama;akunSalesRole('edit');
+    editUserModal = bootstrap.Modal.getOrCreateInstance(document.getElementById('editUserModal'));
+    editUserModal.show();
+}
+function simpanEditUser() {
+    var username = document.getElementById('editUsername').value;
+    var nama = document.getElementById('editUserNameLengkap').value.trim();
+    var role = document.getElementById('editUserRole').value;
+    if (!nama || !role) { Swal.fire('Perhatian', 'Nama lengkap dan role wajib diisi!', 'warning'); return; }
+    var btn = document.querySelector('#editUserModal button[onclick="simpanEditUser()"]');
+    var original = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<i class="bx bx-loader bx-spin"></i> Menyimpan...';
+    gdapRun.withSuccessHandler(function(res) {
+        btn.disabled = false; btn.innerHTML = original;
+        document.getElementById('editUserPass').value = '';
+        editUserModal.hide();
+        Swal.fire('Tersimpan', res, 'success');
+        loadUsersData();
+        if (typeof loadUsersDropdown === 'function') loadUsersDropdown();
+    }).withFailureHandler(function(err) {
+        btn.disabled = false; btn.innerHTML = original;
+        Swal.fire('Gagal', err.message, 'error');
+    }).updateUserApp(username, document.getElementById('editUserPass').value, nama, role, document.getElementById('editSalesUtama').checked);
+}
+function akunSalesRole(prefix){var role=document.getElementById(prefix==='new'?'newRole':'editUserRole').value,box=document.getElementById(prefix+'SalesUtama');box.disabled=role==='Administrator';if(box.disabled)box.checked=false;}
+</script>

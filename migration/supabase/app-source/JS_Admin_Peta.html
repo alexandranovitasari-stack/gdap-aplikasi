@@ -1,0 +1,145 @@
+<script>
+function adminMapGps(value){
+ var p=Array.isArray(value)?value:String(value==null?'':value).trim().split(',');
+ if(p.length!==2)return null;
+ var decimal=/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/;
+ if(!p.every(function(v){return decimal.test(String(v).trim());}))return null;
+ var lat=Number(p[0]),lng=Number(p[1]);
+ return Number.isFinite(lat)&&Number.isFinite(lng)&&Math.abs(lat)<=85.05112878&&Math.abs(lng)<=180&&!(lat===0&&lng===0)?[lat,lng]:null;
+}
+function adminMapInfraPoints(){
+ var api=petaAdmin&&petaAdmin.ossInfraApi,points=[];
+ if(api)Object.keys(api.layers).forEach(function(k){var group=api.layers[k];if(k==='kabel'||!petaAdmin.hasLayer(group))return;group.eachLayer(function(m){if(m.getLatLng){var p=m.getLatLng(),gps=adminMapGps([p.lat,p.lng]);if(gps)points.push(gps);}});});
+ return points;
+}
+function adminMapFocus(bounds){
+ var map=petaAdmin,el=document.getElementById('mapAdmin'),panel=document.getElementById('wadahPetaAdmin');
+ if(!map||!el||!el.clientWidth||!el.clientHeight||(panel&&panel.tagName==='DETAILS'&&!panel.open))return;
+ map.invalidateSize({pan:false});if(map.modeNavigasi)return;
+ var points=bounds.length?bounds:adminMapInfraPoints();
+ if(points.length)map.fitBounds(points,{padding:[40,40],maxZoom:16,animate:false});
+ else if(map.markerLokasiSaya)map.setView(map.markerLokasiSaya.getLatLng(),14,{animate:false});
+ else map.setView([-7.559659,112.725372],12,{animate:false});
+}
+
+    function renderPetaAdmin() { 
+      if (!document.getElementById('mapAdmin')) return;
+      var mapPanel=document.getElementById('wadahPetaAdmin');
+      if(mapPanel&&mapPanel.tagName==='DETAILS'&&!mapPanel.open)return;
+      if (!petaAdmin) { 
+        petaAdmin = L.map('mapAdmin',{minZoom:5,maxBounds:[[-85.05112878,-180],[85.05112878,180]],maxBoundsViscosity:1}).setView([-7.559659, 112.725372], 12); 
+        petaAdmin.ossInfraApi=ossReadOnlySetup(petaAdmin);
+        petaAdmin.ossWorkOrders=L.layerGroup().addTo(petaAdmin);
+        petaAdmin.adaWO = false;
+
+        if (window.GDAP_MAP_LOCATION) {
+            GDAP_MAP_LOCATION.watch('mapAdmin',function(position) {
+                var latlng=adminMapGps([position.coords.latitude,position.coords.longitude]); if(!latlng)return;
+                if (!petaAdmin.markerLokasiSaya) {
+                    var ikonBiru = L.divIcon({ className: 'gps-titik-biru', iconSize: [18, 18], iconAnchor: [9, 9] });
+                    petaAdmin.markerLokasiSaya = L.marker(latlng, {icon: ikonBiru}).addTo(petaAdmin);
+                    petaAdmin.markerLokasiSaya.isLokasiSaya = true; 
+                    petaAdmin.markerLokasiSaya.bindPopup("<div class='fw-bold text-primary text-center px-2 py-1'>📍 Lokasi Anda Saat Ini</div>");
+                } else { petaAdmin.markerLokasiSaya.setLatLng(latlng); }
+                
+                if (petaAdmin.modeNavigasi === true) { petaAdmin.setView(latlng, petaAdmin.getZoom()); } 
+                else if (!petaAdmin.adaWO&&!adminMapInfraPoints().length&&!petaAdmin.ossGpsCentered) {petaAdmin.setView(latlng,14);petaAdmin.ossGpsCentered=true;}
+            }, function(error) { console.warn("Sensor GPS diblokir atau belum siap: " + error.message); }, { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 });
+        }
+      } else { 
+        petaAdmin.ossWorkOrders.clearLayers(); 
+      } 
+      
+      ossReadOnlyLoad(petaAdmin);
+      var bounds = [], invalidGps=0, missingGps=0; petaAdmin.adaWO = false; 
+      
+      if ((woMapRows&&woMapRows.length)||(globalAdminData&&globalAdminData.length)) { 
+          var ticketBody=document.getElementById('adminTbody'),matchingIds=new Set();
+          if(ticketBody)Array.from(ticketBody.rows).forEach(function(tr){if(tr.cells.length>=4&&tr.style.display!=='none'){var id=tr.cells[0].firstElementChild;if(id)matchingIds.add(id.textContent.trim());}});
+          // Pagination hides rows with hidden; all filter matches remain on the map.
+          var dataUntukPeta=woMapRows||globalAdminData.filter(function(row){return matchingIds.has(String(row.ID_WO||'').trim());}); 
+          dataUntukPeta.forEach(function(row) { 
+            var gps=adminMapGps(row.Lokasi_Aktual_GPS)||adminMapGps(row.Koordinat_Awal); if(!gps){if(row.Lokasi_Aktual_GPS||row.Koordinat_Awal)invalidGps++;else missingGps++;} var status = row.Status_Pengerjaan || row.Status || 'Baru'; var alamat = row.Lokasi || row.Alamat || "Tidak ada detail alamat"; var masalah = row.Detail_Masalah || row.Jenis_Masalah || row.Detail_Keluhan || "-"; var tanggal = row.Waktu || row.Tanggal_Dibuat || "-";
+            if (gps) {
+              var lat=gps[0],lon=gps[1];
+              { 
+                var warnaPin = status === 'Selesai' ? '#198754' : (status === 'Pending' ? '#ffc107' : '#dc3545'); 
+                var marker = L.circleMarker([lat, lon], { radius: 8, fillColor: warnaPin, color: "#fff", weight: 2, opacity: 1, fillOpacity: 0.9 }).addTo(petaAdmin.ossWorkOrders); 
+                var popupTxt = `
+                  <div style="min-width: 230px; font-family: 'Inter', sans-serif;">
+                    <div class="fw-bold text-primary mb-1 pb-1" style="font-size: 1.05rem; border-bottom: 2px dashed #dee2e6;">${row.ID_WO}</div>
+                    <div class="fw-bold text-dark mb-1" style="font-size: 0.95rem; text-transform: uppercase;">${row.Nama_Pelanggan}</div>
+                    <div class="small text-muted mb-2 lh-sm">📍 ${alamat}</div>
+                    <div class="mb-2"><span class="badge bg-danger shadow-sm">${masalah}</span></div>
+                    <div class="small mb-1">📅 Waktu: <span class="fw-bold text-dark">${tanggal}</span></div>
+                    <div class="small mb-1">📊 Status: <span class="fw-bold text-dark">${status}</span></div>
+                    <div class="small mb-3">👨‍🔧 Tim: <span class="fw-bold text-primary">${row.Nama_Teknisi || "Belum ditugaskan"}</span></div>
+                    <div class="d-flex gap-1 mt-1"><button class="btn btn-sm btn-primary w-50 fw-bold shadow-sm" onclick="lihatDetailAdmin('${row.ID_WO}')" style="font-size: 0.8rem;">👁️ DETAIL</button><a href="https://www.google.com/maps/dir/?api=1&destination=${lat},${lon}" target="_blank" class="btn btn-sm btn-success w-50 fw-bold shadow-sm d-flex align-items-center justify-content-center text-white" style="font-size: 0.8rem; text-decoration: none; color: #ffffff !important;">🗺️ BUKA MAPS</a></div>
+                  </div>`;
+                marker.bindPopup(popupTxt); bounds.push([lat, lon]); 
+              } 
+            } 
+          });
+      }
+      
+      if (bounds.length > 0) { petaAdmin.adaWO = true; }
+      
+      petaAdmin.ossBounds=bounds;
+      var caption=document.getElementById('adminMapStatus');
+      if(!caption){caption=document.createElement('p');caption.id='adminMapStatus';caption.className='small text-muted px-3 py-2 mb-0';caption.setAttribute('role','status');document.getElementById('mapAdmin').before(caption);}
+      caption.textContent=bounds.length+' titik tiket ditampilkan.'+(invalidGps?' '+invalidGps+' tiket dilewati: koordinat tidak valid.':'')+(missingGps?' '+missingGps+' tiket belum memiliki koordinat.':'')+(!bounds.length?' Peta menampilkan area jaringan atau lokasi cadangan.':'');
+      clearTimeout(petaAdmin.ossFocusTimer);
+      petaAdmin.ossFocusTimer=setTimeout(function(){adminMapFocus(petaAdmin.ossBounds||[]);},400);
+      if(!petaAdmin.ossResizeObserver&&typeof ResizeObserver==='function'){
+        petaAdmin.ossResizeObserver=new ResizeObserver(function(){var el=document.getElementById('mapAdmin');if(el&&el.clientWidth&&el.clientHeight)petaAdmin.invalidateSize({pan:false});});
+        petaAdmin.ossResizeObserver.observe(document.getElementById('mapAdmin'));
+      }
+
+    }
+
+    function toggleLayarPenuhPeta() {
+        var wadah = document.getElementById('wadahPetaAdmin'); var badanPeta = document.getElementById('badanPeta'); var btn = document.getElementById('btnFsPeta');
+        if (!badanPeta.classList.contains('show')) { badanPeta.classList.add('show'); }
+        if (wadah.classList.contains('card-peta-fullscreen')) {
+            wadah.classList.remove('card-peta-fullscreen'); btn.innerHTML = '🔲 Penuh'; btn.classList.replace('btn-danger', 'btn-outline-light');
+        } else {
+            wadah.classList.add('card-peta-fullscreen'); btn.innerHTML = '❌ Tutup'; btn.classList.replace('btn-outline-light', 'btn-danger');
+        }
+        setTimeout(function() { if (petaAdmin) { petaAdmin.invalidateSize(); } }, 300);
+    }
+
+    function buatRuteInternal(latTujuan, lonTujuan) {
+        if (!petaAdmin.markerLokasiSaya) { Swal.fire('Tunggu Sebentar', 'GPS Anda belum mengunci lokasi saat ini. Tunggu titik biru muncul.', 'warning'); return; }
+        var titikAsal = petaAdmin.markerLokasiSaya.getLatLng();
+        if (petaAdmin.kontrolRute) { petaAdmin.removeControl(petaAdmin.kontrolRute); }
+        
+        petaAdmin.modeNavigasi = true; 
+        Swal.fire({title: 'Memulai Navigasi...', timer: 1200, showConfirmButton: false, didOpen: () => {Swal.showLoading()}});
+        
+        petaAdmin.kontrolRute = L.Routing.control({
+            waypoints: [ L.latLng(titikAsal.lat, titikAsal.lng), L.latLng(latTujuan, lonTujuan) ],
+            routeWhileDragging: false, addWaypoints: false, fitSelectedRoutes: false, show: false,               
+            lineOptions: { styles: [{color: '#0dcaf0', opacity: 0.9, weight: 6}] }
+        }).addTo(petaAdmin);
+        
+        petaAdmin.setView(titikAsal, 17); petaAdmin.closePopup();
+        munculkanTombolStopNavigasi();
+    }
+
+    function munculkanTombolStopNavigasi() {
+        var btnStop = document.getElementById('btnStopNavigasi');
+        if (!btnStop) {
+            btnStop = document.createElement('button'); btnStop.id = 'btnStopNavigasi'; btnStop.innerHTML = '🛑 HENTIKAN NAVIGASI'; btnStop.className = 'btn btn-danger fw-bold shadow-lg';
+            btnStop.style.position = 'absolute'; btnStop.style.bottom = '20px'; btnStop.style.left = '50%'; btnStop.style.transform = 'translateX(-50%)'; btnStop.style.zIndex = '1000'; btnStop.style.borderRadius = '50px'; btnStop.style.padding = '12px 25px'; btnStop.style.letterSpacing = '1px';
+            btnStop.onclick = hentikanNavigasi; document.getElementById('mapAdmin').appendChild(btnStop);
+        }
+        btnStop.style.display = 'block';
+    }
+
+    function hentikanNavigasi() {
+        petaAdmin.modeNavigasi = false; 
+        if (petaAdmin.kontrolRute) { petaAdmin.removeControl(petaAdmin.kontrolRute); petaAdmin.kontrolRute = null; }
+        var btnStop = document.getElementById('btnStopNavigasi'); if (btnStop) { btnStop.style.display = 'none'; }
+        renderPetaAdmin();
+    }
+</script>

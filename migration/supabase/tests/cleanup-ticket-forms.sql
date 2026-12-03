@@ -1,0 +1,17 @@
+begin;
+do $$ declare subjects uuid[]:=array['efefefef-efef-4efe-8efe-efefefefef01','efefefef-efef-4efe-8efe-efefefefef02','efefefef-efef-4efe-8efe-efefefefef03']::uuid[]; saved jsonb; actual jsonb; table_key text;begin
+ select value into saved from gdap_private.configuration where key='migration_ticket_forms_fixture';if saved is null then raise exception 'Ticket fixture checkpoint missing';end if;
+ if exists(select 1 from storage.objects o join gdap_private.files f on f.object_path=o.name and o.bucket_id='gdap-private' where f.owner_id=any(subjects)) then raise exception 'Delete fixture Storage objects before metadata';end if;
+ if exists(select 1 from gdap_private.business_changes where actor=any(subjects) and method not in ('createTicket','simpanWOProyek','updateTicket','updateTicketProyek','deleteTicket','deleteTicketProyek')) then raise exception 'Unexpected fixture changes';end if;
+ delete from gdap_private.business_rows where table_name='WO_Proyek' and data->>0='PRJ-261122-125429-e15b71e5a358' and data->>2='Migration browser project filter 20261122';
+ foreach table_key in array array['WorkOrders','WO_Proyek'] loop
+  select coalesce(jsonb_agg(data order by ordinal),'[]'::jsonb) into actual from gdap_private.business_rows where table_name=table_key;
+  if actual is distinct from saved->table_key->'rows' then raise exception 'Original % rows differ; cleanup stopped',table_key;end if;
+  update gdap_private.business_tables set headers=saved->table_key->'headers',formats=saved->table_key->'formats',revision=gen_random_uuid() where name=table_key;
+ end loop;
+ delete from gdap_private.integration_outbox where change_id in(select id from gdap_private.business_changes where actor=any(subjects));delete from gdap_private.business_changes where actor=any(subjects);delete from gdap_private.wo_requests where actor=any(subjects);
+ delete from gdap_private.files where owner_id=any(subjects);
+ update gdap_private.sessions set revoked_at=coalesce(revoked_at,now()) where subject=any(subjects);delete from gdap_private.login_handoffs where parent_hash in(select token_hash from gdap_private.sessions where subject=any(subjects));delete from gdap_private.web_qr where parent_hash in(select token_hash from gdap_private.sessions where subject=any(subjects)) or result_hash in(select token_hash from gdap_private.sessions where subject=any(subjects));delete from gdap_private.sessions where subject=any(subjects) and parent_hash is not null;delete from gdap_private.sessions where subject=any(subjects);delete from gdap_private.login_attempts where subject=any(subjects);delete from gdap_private.login_limits where bucket in ('account:migration-ticket-admin','account:migration-ticket-reader','account:migration-ticket-worker');delete from gdap_private.permissions where subject=any(subjects);delete from gdap_private.credentials where subject=any(subjects);delete from gdap_private.accounts where subject=any(subjects);delete from gdap_private.configuration where key='migration_ticket_forms_fixture';
+end $$;
+commit;
+select (select count(*) from gdap_private.accounts where active) active_accounts,(select count(*) from gdap_private.accounts where username like 'migration-%') fixtures,(select count(*) from gdap_private.files) files,(select count(*) from gdap_private.business_rows) business_rows,(select count(*) from gdap_private.network_rows) network_rows,(select count(*) from gdap_private.permissions) permissions,(select count(*) from gdap_private.integration_outbox) outbox;

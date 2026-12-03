@@ -1,0 +1,55 @@
+<script>
+// Share reads only. Writes retain the existing authenticated dispatcher and locks.
+var gisDataRequests=(function(){
+ var session='',generation=0,pending=null,queued=null,view='',viewGeneration=0;
+ function owner(){return localStorage.getItem('gdap_web_token')||'';}
+ function stale(){var e=new Error('Permintaan jaringan sudah tidak berlaku.');e.gisCancelled=true;return e;}
+ function allowed(){return typeof bolehMenu==='function'&&(bolehMenu('odcView')||bolehMenu('networkManagementView'));}
+ function sync(){var current=owner();if(current!==session){session=current;generation++;pending=null;queued=null;}return current;}
+ function valid(data){if(!data||typeof data.revision!=='string'||!data.revision||!['nodes','kabel','slots','matriks'].every(function(k){return Array.isArray(data[k]);}))throw new Error('Snapshot jaringan tidak lengkap.');return data;}
+ function start(requestOwner,epoch){
+  if(sync()!==requestOwner||generation!==epoch||!requestOwner||!allowed())return Promise.reject(stale());
+  var request={promise:null};
+  request.promise=new Promise(function(resolve,reject){
+   try{gdapRun.withSuccessHandler(function(data){try{if(sync()!==requestOwner||generation!==epoch||!allowed())throw stale();resolve(valid(data));}catch(e){reject(e);}}).withFailureHandler(function(e){reject(sync()!==requestOwner||generation!==epoch?stale():e);}).getInfrastrukturGIS();}catch(e){reject(e);}
+  }).finally(function(){if(pending===request)pending=null;});
+  pending=request;return request.promise;
+ }
+ function read(options){
+  var requestOwner=sync(),epoch=generation;
+  if(!requestOwner||!allowed())return Promise.reject(stale());
+  // A read requested after a successful write must run after any older read.
+  // Several such requests share one trailing read; failures are never auto-retried.
+  if(queued)return queued.promise;
+  if(!pending)return start(requestOwner,epoch);
+  if(!options||!options.fresh)return pending.promise;
+  var trailing={promise:null},earlier=pending.promise;
+  trailing.promise=earlier.then(function(){},function(){}).then(function(){if(queued===trailing)queued=null;return start(requestOwner,epoch);});
+  queued=trailing;return trailing.promise;
+ }
+ function runner(success,failure){return {
+  withSuccessHandler:function(fn){return runner(fn,failure);},
+  withFailureHandler:function(fn){return runner(success,fn);},
+  getInfrastrukturGIS:function(options){var scope=ticket();return read(options).then(function(data){if(!current(scope)){if(failure)failure(stale());return;}if(success)success(data);},function(error){if(failure)failure(error);});}
+ };}
+ function enterView(next){sync();if(next===view)return;view=next;viewGeneration++;window.dispatchEvent(new Event('gis:view-change'));}
+ function ticket(){return {owner:sync(),generation:generation,view:viewGeneration};}
+ function current(t){return !!t&&t.owner===sync()&&t.generation===generation&&t.view===viewGeneration&&allowed();}
+ return {read:read,runner:function(){return runner(null,null);},enterView:enterView,ticket:ticket,current:current};
+})();
+// Retain unchanged Leaflet objects, including their existing drag/click handlers.
+var gisMapObjects=(function(){
+ var nodes=new Map(),cables=new Map(),seenNodes=new Set(),seenCables=new Set();
+ function remove(record){if(record)record.group.removeLayer(record.layer);}
+ function reuse(records,seen,id,signature,group){seen.add(id);var old=records.get(id);if(old&&old.signature===signature&&old.group===group&&group.hasLayer(old.layer))return true;remove(old);records.delete(id);return false;}
+ function prune(records,seen){records.forEach(function(record,id){if(!seen.has(id)){remove(record);records.delete(id);}});}
+ return {
+  begin:function(){seenNodes.clear();seenCables.clear();},
+  node:function(id,signature,group){return reuse(nodes,seenNodes,id,signature,group);},
+  cable:function(id,signature,group){return reuse(cables,seenCables,id,signature,group);},
+  keepNode:function(id,signature,group,layer){nodes.set(id,{signature:signature,group:group,layer:layer});},
+  keepCable:function(id,signature,group,layer){cables.set(id,{signature:signature,group:group,layer:layer});},
+  end:function(){prune(nodes,seenNodes);prune(cables,seenCables);}
+ };
+})();
+</script>

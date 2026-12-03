@@ -1,0 +1,158 @@
+<style>
+#gisWorkspace .gis-map-toolbar{background:#122947;color:#fff}#odcView #gisWorkspace .gis-map-toolbar h5{color:#fff!important}#odcView #gisWorkspace .gis-map-actions .btn-outline-primary{color:#fff!important;background:#254966!important;border-color:#6284a8!important}#gisWorkspace .gis-map-actions .btn-primary{background:#08acc5;border-color:#08acc5;color:#05263c}
+#gisWorkspace #gisHubButton{display:none}#odcView #gisWorkspace .gis-map-actions button[aria-pressed=true]{background:#08acc5!important;color:#05263c!important;border-color:#08acc5!important}#nvBar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:9px 12px;border-bottom:1px solid var(--gis-border);background:var(--gis-surface);font-size:12px}#nvAreaPicker{min-height:40px;max-width:100%;white-space:normal;text-align:left;overflow-wrap:anywhere}#nvArea[hidden]{display:none!important}.nv-area-results{display:grid;gap:6px;max-height:35vh;max-height:35dvh;overflow:auto}.nv-area-results button{min-height:44px;text-align:left;white-space:normal;overflow-wrap:anywhere}.nv-area-search input{font-size:16px}#nvStatus{flex:1;min-width:190px}#nvSearch{width:100%;margin-bottom:8px}#nvResults{max-height:230px;overflow:auto}#nvResults button{display:block;width:100%;text-align:left;margin-bottom:5px;font-size:12px}#nvDetail{position:absolute;left:12px;bottom:14px;z-index:1002;background:var(--gis-surface);color:var(--gis-ink);border:1px solid var(--gis-border);border-radius:14px;box-shadow:0 4px 24px #132b4530;padding:16px;width:min(340px,calc(100% - 24px));max-height:55%;overflow:auto}#nvDetail[hidden]{display:none}#nvDetail h3{font-size:17px}#nvDetail .nv-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}.nv-identity{font-size:12px;overflow-wrap:anywhere}.nv-fields{text-align:left;display:grid;gap:12px}.nv-fields label{display:block;font-size:13px}.nv-fields input,.nv-fields select{width:100%;margin-top:4px}.nv-ports{display:flex;flex-wrap:wrap;gap:5px}.nv-ports button{min-width:42px}.nv-connection{border:1px solid #dce4ef;border-radius:12px;padding:15px;margin-top:18px}body.dark-mode .nv-connection{border-color:#35435e}@media(max-width:767px){#gisWorkspace .gis-map-toolbar h5{width:auto}#gisWorkspace .gis-layout{height:calc(100dvh - 160px)}#nvDetail{max-height:48%}#nvBar{padding:7px}#gisWorkspace .gis-map-actions{width:auto}}
+</style>
+<script>
+// Visual documentation layer. Writes use the existing authenticated GIS transactions.
+var nv={mode:'select',from:null,route:[],line:null,area:'',busy:false,loading:false,map:null,selected:null,ready:false,drawHandler:null};
+var NV_PRESETS={ODP:8,ODC:144,'CLOSURE / SPLICING':24,'DATA CENTER / POP':0,OLT:8,OTB:24,ONT:1,CPE:0,ROUTER:8,SWITCH:24,AP:0,HTB:0,TIANG:0,SLACK:0,HANDHOLE:0};
+function nvEl(id){return document.getElementById(id);}
+function nvSay(text){if(nvEl('nvStatus'))nvEl('nvStatus').textContent=text;}
+function nvCan(){return typeof gisInventoryAllowed==='function'&&gisInventoryAllowed('add');}
+function nvData(){return typeof dataMasterGIS!=='undefined'?dataMasterGIS:{nodes:[],kabel:[],slots:[],matriks:[]};}
+function nvGps(n){var parts=String(n.Koordinat_GPS||'').split(',');if(parts.length!==2||parts.some(function(v){return !v.trim();}))return null;var p=parts.map(Number);return p.length===2&&p.every(Number.isFinite)&&Math.abs(p[0])<=90&&Math.abs(p[1])<=180?p:null;}
+function nvEndpoint(n,s){return {assetUid:n.UID_Aset||null,legacyId:n.ID_Node,rack:String(s.Rak_Shelf),slot:String(s.Nomor_Slot),pon:String(s.PON),key:n.UID_Aset?JSON.stringify([n.UID_Aset,String(s.Rak_Shelf),String(s.Nomor_Slot),String(s.PON)]):null};}
+function nvReset(){if(nv.line&&nv.map)nv.map.removeLayer(nv.line);nv.line=null;nv.route=[];nv.from=null;nv.mode='select';if(nvEl('nvSelect'))nvEl('nvSelect').setAttribute('aria-pressed','true');if(nvEl('nvUndo'))nvEl('nvUndo').hidden=true;if(nvEl('nvCancel'))nvEl('nvCancel').hidden=true;['nvAdd','nvCable'].forEach(function(id){if(nvEl(id))nvEl(id).setAttribute('aria-pressed','false');});nvSay('Pilih titik untuk melihat diagram. + Titik untuk menempatkan perangkat.');}
+function nvMode(mode){if(!nvCan()||nv.busy||nv.loading||!nvData().revision)return nvSay('Tunggu data termuat dan pastikan izin Tambah jaringan tersedia.');if(nv.mode===mode){nvReset();return;}if(nv.mode==='box')nvReset();if(nv.mode!=='select')return nvSay('Selesaikan gambar atau tekan Batal dahulu.');if(typeof modeGambarKabel!=='undefined'&&modeGambarKabel)return nvSay('Selesaikan rute kabel yang sedang terbuka.');if(mode==='cable'&&nvData().nodes.length<2)return nvSay('Tambahkan dua titik terlebih dahulu.');nv.mode=mode;nvEl('nvSelect').setAttribute('aria-pressed','false');nvEl('nvCancel').hidden=false;nvEl(mode==='box'?'nvAdd':'nvCable').setAttribute('aria-pressed','true');nvSay(mode==='box'?'Klik area kosong untuk tambah titik. Klik titik yang ada untuk kelola.':'Klik titik awal kabel di peta.');}
+function nvCancel(){if(nv.busy)return;nvReset();}
+function nvDraw(){if(!nv.line)nv.line=L.polyline(nv.route,{color:'#06a9c4',weight:5,dashArray:'7 5'}).addTo(nv.map);else nv.line.setLatLngs(nv.route);nvEl('nvUndo').hidden=nv.route.length<2;}
+function nvUndo(){if(nv.busy||nv.mode!=='cable'||nv.route.length<2)return;nv.route.pop();nvDraw();nvSay('Titik belokan terakhir dibatalkan. Klik tujuan atau lanjutkan menggambar.');}
+function nvContext(e){if(nv.mode!=='select'||nv.busy)return;nvMode('box');if(nv.mode==='box')nvCreate(e.latlng);}
+var nvMapScope=null;
+function nvAttach(){
+ if(!petaGIS||nv.map===petaGIS)return;
+ if(nvMapScope)nvMapScope.dispose();
+ if(nv.map)nvReset();
+ var map=petaGIS,scope=gisResourceScope();nv.map=map;nvMapScope=scope;
+ function click(e){if(nv.busy)return;if(nv.mode==='box')nvCreate(e.latlng);else if(nv.mode==='cable'&&nv.from){nv.route.push([e.latlng.lat,e.latlng.lng]);nvDraw();nvSay('Klik belokan berikutnya, lalu klik titik tujuan untuk menyimpan kabel.');}}
+ function unload(){scope.dispose();if(nv.map===map){nvReset();nv.map=null;nvMapScope=null;}}
+ map.on('click',click);map.on('unload',unload);
+ scope.add(function(){map.off('click',click);map.off('unload',unload);});
+}
+function nvInput(parent,label,type,value){var l=gisSimpleEl('label',label,parent),f=gisSimpleEl(type==='select'?'select':'input',undefined,l,'form-control');if(type!=='select')f.type=type;f.value=value==null?'':value;return f;}
+function nvOptions(f,values,selected){values.forEach(function(v){var o=gisSimpleEl('option',typeof v==='string'?v:v.label,f);o.value=typeof v==='string'?v:v.value;});f.value=selected;}
+function nvArea(){var area=nvEl('nvArea');return area&&area.value||'';}
+function nvSyncAreaPicker() {
+  var select=nvEl('nvArea');
+  var picker=nvEl('nvAreaPicker');
+  var selected=select.selectedOptions[0];
+  picker.disabled=select.disabled;
+  picker.textContent=select.value&&selected?selected.textContent+' · Cari':'Cari area';
+  picker.setAttribute('aria-label',select.value&&selected?'Cari area. Area aktif: '+selected.textContent:'Cari area kerja');
+}
+function nvSearchArea() {
+  var select=nvEl('nvArea');
+  if(select.disabled||nv.busy)return;
+
+  var box=gisSimpleEl('div',undefined,null,'nv-fields nv-area-search');
+  var input=nvInput(box,'Nama area, kode, atau kabupaten','search','');
+  input.placeholder='Contoh: Jabon, JBN15, atau Sidoarjo';
+  input.autocomplete='off';
+  var status=gisSimpleEl('p',undefined,box,'small text-muted mb-0');
+  status.setAttribute('role','status');
+  var results=gisSimpleEl('div',undefined,box,'nv-area-results');
+  var options=Array.from(select.options).filter(function(option){return option.value&&!option.disabled;});
+  var matches=[];
+  var limit=12;
+
+  function choose(option) {
+    select.value=option.value;
+    if(select.value!==option.value)return;
+    select.dispatchEvent(new Event('change',{bubbles:true}));
+    Swal.close();
+  }
+  function renderResults() {
+    var query=input.value.toLocaleLowerCase('id').trim();
+    var words=query.split(/\s+/);
+    matches=options.filter(function(option){
+      if(!query)return option.value===select.value;
+      var label=(option.value+' '+option.textContent).toLocaleLowerCase('id');
+      return words.every(function(word){return label.includes(word);});
+    });
+    results.replaceChildren();
+    if(!query)status.textContent=options.length?'Ketik untuk mencari area.':'Belum ada area tersedia.';
+    else if(!matches.length)status.textContent='Area tidak ditemukan.';
+    else if(matches.length>limit)status.textContent='Menampilkan '+limit+' dari '+matches.length+' hasil. Tambahkan kata untuk mempersempit pencarian.';
+    else status.textContent=matches.length+' area ditemukan.';
+    matches.slice(0,limit).forEach(function(option){
+      var active=option.value===select.value;
+      gisSimpleButton(results,option.textContent+(active?' · Aktif':''),function(){choose(option);},'btn btn-sm btn-outline-primary');
+    });
+  }
+  input.addEventListener('input',renderResults);
+  input.addEventListener('keydown',function(event){
+    if(event.key!=='Enter'||event.isComposing)return;
+    event.preventDefault();
+    event.stopPropagation();
+    if(matches.length===1&&input.value.trim())choose(matches[0]);
+  });
+  renderResults();
+  Swal.fire({title:'Pilih area kerja',html:box,showConfirmButton:false,showCancelButton:true,cancelButtonText:'Batal',focusCancel:false,allowEnterKey:false,didOpen:function(){input.focus();}});
+}
+function nvRpc(method,payload){return new Promise(function(resolve,reject){gdapRun.withSuccessHandler(resolve).withFailureHandler(reject)[method](payload);});}
+function nvSave(method,payload){if(nv.busy)return Promise.resolve(false);nv.busy=true;return nvRpc(method,payload).then(function(result){return result||true;}).catch(function(e){Swal.showValidationMessage(e.message+' Jika koneksi terputus, muat ulang dan periksa hasil sebelum mengulangi penyimpanan.');return false;}).finally(function(){nv.busy=false;});}
+function nvQuickSpec(kind,capacity,slackCable,slackLength,cables){
+  var schema=GIS_DEVICE_SPECS[kind];if(!schema)throw new Error('Jenis titik tidak didukung. Muat ulang aplikasi.');
+  var fields={},hasCapacity=schema.fields.some(function(f){return f.key==='kapasitas';});
+  if(hasCapacity||kind==='OLT'){
+    var amount=Number(capacity),maximum=kind==='OLT'?256:65536;
+    if(String(capacity).trim()===''||!Number.isInteger(amount)||amount<1||amount>maximum)throw new Error(kind==='OLT'?'Jumlah PON slot pertama antara 1 dan 256.':'Isi kapasitas fisik yang sesuai.');
+    if(hasCapacity)fields.kapasitas=amount;
+  }
+  if(kind==='SLACK'){
+    var length=Number(slackLength),cable=String(slackCable||'');
+    if(String(slackLength).trim()===''||!Number.isFinite(length)||length<0.001||length>100000)throw new Error('Isi panjang cadangan antara 0,001 dan 100.000 meter.');
+    if(cable&&!(cables||[]).some(function(k){return k.ID_Kabel===cable;}))throw new Error('Kabel terkait tidak ditemukan. Muat ulang peta.');
+    fields.panjangM=length;fields.idKabel=cable;
+  }
+  return {fields:fields,capacity:hasCapacity||kind==='OLT'?Number(capacity):NV_PRESETS[kind]||0};
+}
+async function nvCreate(ll,parent){
+  if(nv.busy||(!parent&&nv.mode!=='box'))return;
+  var area=parent&&parent.Kode_Area||nvArea();if(!area){nvSay('Pilih area kerja terlebih dahulu. Gunakan + Area bila belum ada.');return;}
+  var revision=nvData().revision,cables=nvData().kabel||[],box=gisSimpleEl('div',undefined,null,'nv-fields'),kind=nvInput(box,'Jenis titik','select'),name=nvInput(box,'Nama lokasi (opsional)','text',''),cap=nvInput(box,'Kapasitas fisik (port / core)','number',8);
+  name.maxLength=160;cap.min=1;cap.max=65536;
+  var kinds=parent?['OLT','OTB','ROUTER','SWITCH']:Object.keys(NV_PRESETS);
+  nvOptions(kind,kinds.map(function(k){return {value:k,label:GIS_DEVICE_SPECS[k].label};}),parent?'OLT':'ODP');
+  var slackCable=nvInput(box,'Kabel terkait (opsional)','select'),slackLength=nvInput(box,'Panjang cadangan (meter)','number','');
+  slackLength.min=0.001;slackLength.max=100000;slackLength.step='any';
+  nvOptions(slackCable,[{value:'',label:cables.length?'Pilih kabel atau lengkapi nanti':'Belum ada kabel; dapat ditautkan nanti'}].concat(cables.map(function(k){return {value:k.ID_Kabel,label:k.Nama_Kabel||k.ID_Kabel};})),cables.length===1?cables[0].ID_Kabel:'');
+  var help=gisSimpleEl('p',undefined,box,'small text-muted');
+  kind.onchange=function(){
+    var schema=GIS_DEVICE_SPECS[kind.value],hasCapacity=schema.fields.some(function(f){return f.key==='kapasitas';}),slack=kind.value==='SLACK';
+    cap.value=NV_PRESETS[kind.value];cap.max=kind.value==='OLT'?256:65536;cap.parentNode.firstChild.textContent=kind.value==='OLT'?'Jumlah PON pada slot pertama':/^(ROUTER|SWITCH)$/.test(kind.value)?'Jumlah port jaringan fisik':'Kapasitas fisik (port / core)';
+    cap.parentNode.hidden=!hasCapacity&&kind.value!=='OLT';slackCable.parentNode.hidden=!slack;slackLength.parentNode.hidden=!slack;
+    help.textContent=slack?'Lokasi dan kode otomatis. Panjang gulungan disimpan sebagai cadangan, terpisah dari panjang rute kabel. Kabel terkait dapat dilengkapi lewat Data aset.':hasCapacity||kind.value==='OLT'?'Lokasi diambil dari peta. Kode dibuat otomatis. Sambungan ditambahkan melalui diagram.':'Lokasi dan kode otomatis. Spesifikasi tambahan dapat dilengkapi lewat Data aset saat diperlukan.';
+  };kind.onchange();
+  var x=await Swal.fire({title:'Tambah titik',html:box,showCancelButton:true,confirmButtonText:'Simpan titik',cancelButtonText:'Batal',showLoaderOnConfirm:true,allowOutsideClick:function(){return !nv.busy;},allowEscapeKey:function(){return !nv.busy;},preConfirm:function(){
+    var spec;try{spec=nvQuickSpec(kind.value,cap.value,slackCable.value,slackLength.value,cables);}catch(e){Swal.showValidationMessage(e.message);return false;}
+    var p={autoKode:true,kodeArea:area,jenis:kind.value,namaLokasi:name.value.trim(),gps:ll.lat.toFixed(6)+','+ll.lng.toFixed(6),kapasitas:spec.capacity,splitter:'',status:'Normal',revision:revision,deviceSpec:{version:1,jenis:kind.value,fields:spec.fields}};
+    if(parent)p.penempatan={parent:parent.ID_Node,u:'',height:''};if(kind.value==='OLT')p.slotData=[{rak:1,slot:1,tipe:'GPON',kapasitas:spec.capacity}];
+    return nvSave('simpanDataNode',p);
+  }});
+  if(x.isConfirmed&&x.value){var savedKind=kind.value;nvReset();refreshPetaGIS();nvSay(savedKind==='SLACK'?'Slack tersimpan. Panjang cadangan dicatat terpisah dari rute kabel.':'Titik tersimpan. Pilih titik untuk mengelola data aset dan diagram.');}
+}
+
+function nvPickNode(n){if(nv.busy||nv.loading)return;if(nv.mode==='cable'){var gps=nvGps(n);if(!gps)return nvSay('Titik ini belum mempunyai koordinat valid.');if(!nv.from){nv.from=n;nv.route=[gps];nvDraw();nvSay('Awal: '+n.ID_Node+'. Klik belokan di peta, lalu klik titik tujuan.');return;}if(nv.from.ID_Node===n.ID_Node)return nvSay('Tujuan harus berbeda dari titik awal.');nvFinish(n);return;}if(nv.mode==='box')nvReset();nv.selected=n.ID_Node;var box=nvEl('nvDetail');box.replaceChildren();box.hidden=false;var close=gisSimpleButton(box,'×',function(){box.hidden=true;},'btn btn-sm btn-light float-end');close.setAttribute('aria-label','Tutup detail titik');gisSimpleEl('h3',n.Nama_Lokasi||n.ID_Node,box);gisSimpleEl('p',n.ID_Node+' · '+n.Jenis_Node,box,'small text-muted');var data=nvData(),rows=(data.matriks||[]).filter(function(r){return r.ID_Node===n.ID_Node;}),cables=(data.kabel||[]).filter(function(k){return k.Dari_Node===n.ID_Node||k.Ke_Node===n.ID_Node;});gisSimpleEl('p',cables.length+' kabel · '+rows.length+' sambungan tercatat',box,'small');if(n.Jenis_Node==='SLACK'){var spec;try{spec=JSON.parse(n.Spesifikasi_Perangkat||'{}');}catch(e){spec={};}var f=spec.fields||{};gisSimpleEl('p',(f.panjangM!==undefined&&f.panjangM!==''?f.panjangM+' m cadangan':'Panjang cadangan belum tercatat')+(f.idKabel?' · '+f.idKabel:''),box,'small');}else gisSimpleEl('p',n.Kapasitas_Port+' kapasitas fisik · '+(n.Port_Terpakai||0)+' terpakai',box,'small');var actions=gisSimpleEl('div',undefined,box,'nv-actions');gisSimpleButton(actions,'Buka diagram',function(){bukaPusatJaringanGIS(n.ID_Node,'diagram');},'btn btn-primary');if(nvCan())gisSimpleButton(actions,'Tarik kabel',function(){nvMode('cable');if(nv.mode==='cable')nvPickNode(n);},'btn btn-outline-primary');if(gisInventoryAllowed('edit'))gisSimpleButton(actions,'Data aset',function(){bukaPusatJaringanGIS(n.ID_Node,'device');},'btn btn-outline-secondary');gisSimpleButton(actions,'Identitas & PON',function(){nvIdentity(n);},'btn btn-outline-secondary');}
+async function nvFinish(to){var area=nvArea()||nv.from.Kode_Area;if(!area)return nvSay('Pilih area kabel dahulu.');var from=nv.from,route=nv.route.concat([nvGps(to)]),revision=nvData().revision,box=gisSimpleEl('div',undefined,null,'nv-fields'),cap=nvInput(box,'Kapasitas kabel','select'),name=nvInput(box,'Nama kabel (opsional)','text','');name.maxLength=160;nvOptions(cap,[1,2,4,6,8,12,24,36,48,72,96,144,288].map(function(v){return {value:String(v),label:v+' core'};}),'12');var length=0;for(var i=1;i<route.length;i++)length+=nv.map.distance(route[i-1],route[i]);gisSimpleEl('p',from.ID_Node+' → '+to.ID_Node+' · '+Math.round(length)+' m estimasi rute. Kode dan panjang dibuat otomatis; sambungan fiber diatur di diagram.',box,'small');var x=await Swal.fire({title:'Simpan jalur kabel',html:box,showCancelButton:true,confirmButtonText:'Simpan kabel',cancelButtonText:'Lanjut menggambar',showLoaderOnConfirm:true,allowOutsideClick:function(){return !nv.busy;},allowEscapeKey:function(){return !nv.busy;},preConfirm:function(){return nvSave('simpanDataKabel',{autoKode:true,kodeArea:area,namaKabel:name.value.trim(),dariNode:from.ID_Node,keNode:to.ID_Node,kapasitas:Number(cap.value),panjang:Math.round(length),koordinat:JSON.stringify(route),merk:'',status:'Normal',revision:revision});}});if(x.isConfirmed&&x.value){nvReset();refreshPetaGIS();nvSay('Kabel tersimpan. Buka diagram di salah satu ujung untuk menyambungkan fiber.');}}
+function nvSearch(){var q=nvEl('nvSearch').value.trim().toLowerCase(),box=nvEl('nvResults');box.replaceChildren();var list=(nvData().nodes||[]).filter(function(n){return [n.ID_Node,n.Nama_Lokasi,n.Jenis_Node].join(' ').toLowerCase().includes(q);});list.slice(0,35).forEach(function(n){gisSimpleButton(box,(n.Nama_Lokasi||n.ID_Node)+' · '+n.Jenis_Node,function(){if(!nv.map)return;var gps=nvGps(n);if(gps)nv.map.setView(gps,18);nvPickNode(n);},'btn btn-outline-secondary');});if(!list.length)gisSimpleEl('p','Belum ada titik yang cocok.',box,'small text-muted');if(list.length>35)gisSimpleEl('p','Ketik nama untuk mempersempit '+list.length+' titik.',box,'small text-muted');}
+function nvIdentity(n){var box=gisSimpleEl('div',undefined,null,'text-start'),data=nvData(),slots=(data.slots||[]).filter(function(s){return s.Lokasi===n.ID_Node;});gisSimpleEl('p','Dokumentasi · belum terhubung ke perangkat nyata',box,'badge bg-secondary');gisSimpleEl('p','UID aset: '+(n.UID_Aset||'Data lama: belum memiliki UID. Perlu migrasi sebelum integrasi.'),box,'nv-identity');gisSimpleEl('p','Identitas port memakai UID aset + rak + slot + PON. Klik PON untuk membuka diagram sumber.',box,'small');var ports=gisSimpleEl('div',undefined,box,'nv-ports');slots.forEach(function(s){var e=nvEndpoint(n,s);var b=gisSimpleButton(ports,'R'+e.rack+'/S'+e.slot+'/P'+e.pon,function(){Swal.close();bukaPusatJaringanGIS(n.ID_Node,'diagram');},'btn btn-sm btn-outline-primary');b.title=e.key||'UID belum tersedia';});if(!slots.length)gisSimpleEl('p','Belum ada port PON pada aset ini.',box,'small');gisSimpleEl('p','Tahap integrasi berikutnya: baca kondisi perangkat, cocokkan identitas port, dan tampilkan perbedaan dengan dokumentasi.',box,'small text-muted');Swal.fire({title:n.Nama_Lokasi||n.ID_Node,html:box,confirmButtonText:'Tutup'});}
+function nvCenter(){if(nv.mode!=='select')return nvSay('Selesaikan gambar atau tekan Batal dahulu.');if(bolehMenu('networkManagementView'))switchView('networkManagementView');}
+function nvRefreshUI(){nvAttach();nvSearch();var can=nvCan()&&!nv.loading&&!!nvData().revision;['nvAdd','nvCable'].forEach(function(id){nvEl(id).disabled=!can;});if(nv.selected){var n=(nvData().nodes||[]).find(function(n){return n.ID_Node===nv.selected;});if(n&&nv.mode==='select')nvPickNode(n);else nvEl('nvDetail').hidden=true;}}
+async function nvLoadAreas(){try{await gisAssetLoadAreas(true);var select=nvEl('nvArea');gisAssetFillArea(select,nv.area,false);if(!select.value){var active=gisAssetCatalog.areas.filter(function(a){return a.status==='Aktif';});if(active.length===1)select.value=active[0].kode;}nv.area=select.value;select.disabled=false;nvSyncAreaPicker();}catch(e){nvSay('Daftar area gagal dimuat: '+e.message);}}
+async function nvAddArea(){if(!nvCan()||nv.busy)return;var box=gisSimpleEl('div',undefined,null,'nv-fields'),name=nvInput(box,'Nama area','text',''),code=nvInput(box,'Kode area (3–6 huruf/angka)','text','');name.maxLength=80;code.maxLength=6;name.oninput=function(){if(!code.dataset.typed)code.value=name.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6);};code.oninput=function(){code.dataset.typed='1';};var x=await Swal.fire({title:'Tambah area kerja',html:box,showCancelButton:true,confirmButtonText:'Simpan area',cancelButtonText:'Batal',showLoaderOnConfirm:true,preConfirm:function(){var c=code.value.trim().toUpperCase(),n=name.value.trim();if(!/^[A-Z][A-Z0-9]{2,5}$/.test(c)||n.length<2){Swal.showValidationMessage('Isi nama dan kode area yang valid.');return false;}return nvSave('tambahAreaGIS',{kode:c,nama:n,status:'Aktif',revision:gisAssetCatalog.revision});},allowOutsideClick:function(){return !nv.busy;}});if(x.isConfirmed&&x.value){nv.area=x.value.selected||code.value.trim().toUpperCase();nvLoadAreas();}}
+function nvBoot(){var toolbar=document.querySelector('#gisWorkspace .gis-map-toolbar'),bar=gisSimpleEl('div');var select=gisSimpleButton(toolbar.querySelector('.gis-map-actions'),'Pilih / kelola',nvCancel,'btn btn-sm btn-outline-primary');select.id='nvSelect';select.setAttribute('aria-pressed','true');toolbar.querySelector('.gis-map-actions').prepend(select);bar.id='nvBar';toolbar.after(bar);gisSimpleEl('span','Area kerja',bar);var area=gisSimpleEl('select',undefined,bar);area.id='nvArea';area.hidden=true;area.disabled=true;gisSimpleEl('option','Memuat area…',area).value='';area.onchange=function(){nv.area=area.value;nvSyncAreaPicker();};var picker=gisSimpleButton(bar,'Memuat area…',nvSearchArea,'btn btn-sm btn-outline-primary');picker.id='nvAreaPicker';picker.disabled=true;picker.setAttribute('aria-haspopup','dialog');gisSimpleButton(bar,'+ Area',nvAddArea,'btn btn-sm btn-outline-secondary');gisSimpleEl('span','Dokumentasi · belum terhubung perangkat',bar,'badge bg-secondary');var status=gisSimpleEl('span','Memuat jaringan…',bar);status.id='nvStatus';status.setAttribute('role','status');var undo=gisSimpleButton(bar,'Urungkan belokan',nvUndo,'btn btn-sm btn-outline-secondary');undo.id='nvUndo';undo.hidden=true;var cancel=gisSimpleButton(bar,'Batal',nvCancel,'btn btn-sm btn-outline-danger');cancel.id='nvCancel';cancel.hidden=true;var details=gisSimpleEl('section');details.id='nvDetail';details.hidden=true;details.setAttribute('aria-label','Detail titik terpilih');document.querySelector('#gisWorkspace .gis-map-column').appendChild(details);var panel=document.querySelector('#gisFilters .p-3'),search=gisSimpleEl('input',undefined,null,'form-control');search.id='nvSearch';search.type='search';search.placeholder='Cari nama, kode, atau jenis titik…';search.setAttribute('aria-label','Cari titik jaringan');search.oninput=nvSearch;var results=gisSimpleEl('div');results.id='nvResults';panel.prepend(search,results);nvReset();}
+nvBoot();
+(function(){var p=nvEl('menuOdcOdp'),d=nvEl('menuNetworkManagement');if(p){p.querySelector('div').lastChild.textContent=' Peta Jaringan';p.setAttribute('onclick',"navigasiAman('odcView', this);");}if(d)d.querySelector('div').lastChild.textContent=' Data Center & Inventaris';var add=nvEl('mgAdd');if(add){add.textContent='+ Titik di peta';add.onclick=function(){if(!nvCan())return;switchView('odcView');nvMode('box');};}})();
+window.addEventListener('gis:load-start',function(){nv.loading=true;nvEl('nvAdd').disabled=true;nvEl('nvCable').disabled=true;});
+window.addEventListener('gis:load-end',function(e){nv.loading=false;nvAttach();if(e.detail&&e.detail.error){nv.ready=false;nvEl('nvAdd').disabled=true;nvEl('nvCable').disabled=true;nvSay('Data gagal dimuat. Muat ulang sebelum mengubah jaringan.');return;}nv.ready=true;nvRefreshUI();nvLoadAreas();});
+var nvOldInit=inisialisasiPetaGIS;inisialisasiPetaGIS=function(){nvOldInit();nvAttach();};
+var nvOldSwitch=switchView;switchView=function(view){if(nv.busy||nv.mode!=='select'){nvSay('Selesaikan gambar atau tekan Batal sebelum berpindah halaman.');return;}nvOldSwitch(view);};
+var nvOldManagement=gisManagementRender;gisManagementRender=function(){nvOldManagement();var centers=nvEl('mgDataCenters');if(!centers||!gisManagementAllowed())return;Array.from(centers.children).forEach(function(card){var n=(nvData().nodes||[]).find(function(n){return n.ID_Node===card.dataset.assetId;});if(!n)return;Array.from(card.querySelectorAll('button')).forEach(function(b){if(b.textContent==='+ Perangkat internal')b.hidden=true;});if(n.Jenis_Node==='DATA CENTER / POP'&&nvCan())gisSimpleButton(card,'+ Perangkat di lokasi ini',function(){var gps=nvGps(n);if(gps)nvCreate({lat:gps[0],lng:gps[1]},n);else Swal.fire('Lokasi belum lengkap','Lengkapi koordinat POP terlebih dahulu.','info');},'btn btn-sm btn-primary mt-2 me-2');gisSimpleButton(card,'Identitas perangkat & port PON',function(){nvIdentity(n);},'btn btn-sm btn-outline-secondary mt-2');});};
+window.addEventListener('beforeunload',function(e){if(nv.busy||nv.from){e.preventDefault();e.returnValue='';}});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!document.querySelector('.swal2-container')&&nv.mode!=='select')nvCancel();});
+</script>
+
+<style>
+.am-operations{margin-top:22px;border-top:1px solid #74829b40;padding-top:12px}.sidebar .am-nav-button{color:#cbd5e1}.sidebar .am-nav-button.active{color:#fff}.am-operations-title{color:#cbd5e1;padding:12px 16px;font-weight:600;font-size:13px}.am-nav-button{width:100%;border:0;background:transparent;text-align:left;color:inherit;font:inherit}.am-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:16px 0}.am-metric{border:1px solid var(--mg-line);border-radius:12px;padding:16px;background:var(--mg-soft)}.am-metric strong{display:block;font-size:26px}.am-banner{padding:18px;border-radius:12px;background:var(--mg-soft);border:1px solid var(--mg-line);margin-bottom:16px}.am-banner h3{font-size:19px!important}.am-list{display:grid;gap:8px;max-height:460px;overflow:auto}.am-issue{border:1px solid var(--mg-line);border-radius:10px;padding:12px;display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}.am-issue p{margin:3px 0;font-size:12px}.am-active{overflow:auto}.am-active th,.am-active td{padding:10px;border-bottom:1px solid var(--mg-line)}#amFilter{max-width:460px;margin:12px 0}.am-empty{padding:20px;background:var(--mg-soft);border-radius:10px}.am-operations[hidden],.am-nav-button[hidden]{display:none!important}
+</style>

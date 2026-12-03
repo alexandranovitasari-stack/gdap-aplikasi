@@ -1,0 +1,56 @@
+<script>
+// Frontend core/port invariants. The server remains authoritative at preview and save.
+// Keep validation order and error messages identical to the production baseline.
+function gisCheckMatrixLinksV1(st,nodeId,oldRows,newRows,allowPlanned){
+    function key(v){return String(v==null?'':v).trim().toUpperCase();}
+    function same(a,b){return key(a)===key(b);}
+    function allocated(row){return /^(AKTIF|RUSAK)$/.test(key(row.Status_Core));}
+    function fiber(a,b){return Number(a)===Number(b);}
+    var rest=(st.matriks||[]).filter(function(row){return !same(row.ID_Node,nodeId);}), future=rest.concat(newRows);
+    function drivers(cable,core){return future.filter(function(row){return same(row.ID_Node,cable.Dari_Node)&&same(row.Arah_Out,cable.ID_Kabel)&&fiber(row.Core_Out,core)&&allocated(row);});}
+    newRows.forEach(function(row){
+        var incoming=(st.kabel||[]).find(function(k){return same(k.ID_Kabel,row.Arah_In);});
+        var previous=oldRows.some(function(old){return same(old.Arah_In,row.Arah_In)&&fiber(old.Core_In,row.Core_In);});
+        if(incoming&&!previous&&(!allowPlanned||allocated(row))&&drivers(incoming,row.Core_In).length!==1&&!gisMvHasDriverV1(st,future,nodeId,row))throw new Error('Jalur masuk belum tersambung: '+incoming.Dari_Node+' harus meneruskan core '+row.Core_In+' ke '+incoming.ID_Kabel+'. Gunakan Ganti kabel / perangkat untuk mengalihkan kedua ujung.');
+        var outgoing=(st.kabel||[]).find(function(k){return same(k.ID_Kabel,row.Arah_Out);});
+        if(outgoing&&allocated(row)&&drivers(outgoing,row.Core_Out).length>1)throw new Error('Core keluar '+row.Core_Out+' pada '+outgoing.ID_Kabel+' sudah memiliki sambungan lain. Pilih core yang belum dialokasikan.');
+    });
+    oldRows.filter(allocated).forEach(function(row){
+        var cable=(st.kabel||[]).find(function(k){return same(k.ID_Kabel,row.Arah_Out);});
+        if(!cable||drivers(cable,row.Core_Out).length)return;
+        var dependents=rest.filter(function(other){return same(other.ID_Node,cable.Ke_Node)&&same(other.Arah_In,cable.ID_Kabel)&&fiber(other.Core_In,row.Core_Out);});
+        if(dependents.length)throw new Error('Perubahan akan memutus pemetaan '+cable.Ke_Node+' core '+row.Core_Out+'. Gunakan Ganti kabel / perangkat agar kedua ujung diperbarui sekaligus.');
+    });
+    return true;
+}
+
+function gisVeTopologyV1(st,nodeId,rows){
+  function key(v){return String(v==null?'':v).trim().toUpperCase();}
+  var outs={},groups={};
+  rows.forEach(function(m){
+    var cable=(st.kabel||[]).find(function(k){return key(k.ID_Kabel)===key(m.Arah_Out);});
+    if(cable){var o=key(cable.ID_Kabel)+'#'+Number(m.Core_Out);if(outs[o])throw new Error('Core keluar '+m.Core_Out+' pada '+cable.ID_Kabel+' sudah dicadangkan.');outs[o]=true;}
+    var g=key(m.Arah_In)+'#'+Number(m.Core_In);(groups[g]||(groups[g]=[])).push(m);
+  });
+  Object.keys(groups).forEach(function(k){
+    var g=groups[k],plain=g.filter(function(m){return !/PLC|FBT/i.test(m.Tipe_Sambungan||'');});
+    if(plain.length&&g.length>1)throw new Error('Satu core masuk tidak dapat dicabang tanpa splitter: '+k+'. Pilih keluaran splitter atau core lain.');
+    var types={},ratios={},legs={};g.forEach(function(m){var t=String(m.Tipe_Sambungan||'').split('|')[0].trim(),plc=t.match(/PLC\s*1[:/]\s*(\d+)/i),fbt=t.match(/FBT\s*(\d+)\s*:\s*(\d+)/i),pct=t.match(/FBT\s*(\d+)\s*%/i),port=(String(m.Tipe_Sambungan||'').match(/\|\s*Port\s*:\s*(\d+)/i)||[])[1];
+      if(plc)types[t]=true;if(fbt){if(Number(fbt[1])+Number(fbt[2])!==100)throw new Error('Rasio FBT harus berjumlah 100%.');ratios[[Number(fbt[1]),Number(fbt[2])].sort(function(a,b){return a-b;}).join(':')]=true;var leg=(t.match(/Out\s*(\d+)\s*%/i)||[])[1]||port;legs[Number(leg)]=(legs[Number(leg)]||0)+1;}
+      if(pct){var n=Number(pct[1]);ratios[[n,100-n].sort(function(a,b){return a-b;}).join(':')]=true;}
+    });
+    if(Object.keys(types).length>1)throw new Error('Beberapa PLC berbeda pada core yang sama memerlukan sambungan splitter yang jelas.');
+    if(Object.keys(ratios).length>1)throw new Error('Rasio FBT pada sumber yang sama tidak cocok.');
+    Object.keys(legs).forEach(function(l){if(legs[l]>1)throw new Error('Kaki FBT '+l+'% sudah dipakai lebih dari sekali.');});
+  });
+  return true;
+}
+
+function gisOtbFixedCheckV1(oldRows,newRows){
+  function val(r,a,b){return String(r[a]===undefined?r[b]||'':r[a]).trim();}
+  function sig(r){return ['arahIn','coreIn','tipe','arahOut','coreOut'].map(function(k,i){return val(r,k,['Arah_In','Core_In','Tipe_Sambungan','Arah_Out','Core_Out'][i]).toUpperCase();}).join('\u0001');}
+  newRows.forEach(function(r){var input=val(r,'arahIn','Arah_In'),type=val(r,'tipe','Tipe_Sambungan'),port=Number((type.match(/\|\s*Port\s*:\s*(\d+)/i)||[])[1]),core=Number(val(r,'coreOut','Core_Out'));if(!/^OLT\s+RAK/i.test(input)||!/OTB/i.test(type)||!port||port===core)return;if(oldRows.some(function(old){return sig(old)===sig(r);}))return;throw new Error('Terminasi OTB tetap: Port '+port+' harus ke Core '+port+'. Pilih port OTB tujuan patchcord PON; jangan mengubah core di sisi kabel.');});
+}
+
+function gisVeCheck(data,node,oldRows,rows){gisOtbFixedCheckV1(oldRows,rows);gisVeTopologyV1(data,node,rows.map(gisVeRow));gisCheckMatrixLinksV1(data,node,oldRows.map(function(r){return Object.assign({ID_Node:node},gisVeRow(r));}),rows.map(function(r){return Object.assign({ID_Node:node},gisVeRow(r));}),true);return true;}
+</script>

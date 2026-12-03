@@ -1,0 +1,466 @@
+<script>
+function generatePonSlotOLT(namaSlot, jumlahPon) {
+    var daftarOtbDC = daftarOpsiOtbSplitter.filter(o => !o.includes("PLC") && !o.includes("FBT") && !o.includes("Looping") && !o.includes("Direct"));
+    if (daftarOtbDC.length === 0) daftarOtbDC = ["OTB-1 (24C)"];
+    var daftarKabelFeeder = daftarOpsiOut.filter(k => !k.includes("Dropcore"));
+    if (daftarKabelFeeder.length === 0) daftarKabelFeeder = daftarOpsiOut;
+
+    var opsiOtbHtml = daftarOtbDC.map(o => `<option value="${o}">${o}</option>`).join('');
+    var opsiKabelHtml = daftarKabelFeeder.map(k => `<option value="${k}">${k}</option>`).join('');
+
+    Swal.fire({
+        title: ' Petakan Modul PON ke OTB & Feeder',
+        html: `
+            <div class="text-start small">
+                <div class="alert alert-primary py-1 px-2 mb-2 small">
+                    <b>Modul Aktif:</b> ${namaSlot} (<b>${jumlahPon} Port PON</b>)
+                </div>
+                <div class="row g-2 mb-2">
+                    <div class="col-7">
+                        <label class="fw-bold">1. Masuk ke Unit OTB di Data Center:</label>
+                        <select id="dcPilihOtb" class="form-select form-select-sm border-warning fw-bold">${opsiOtbHtml}</select>
+                    </div>
+                    <div class="col-5">
+                        <label class="fw-bold">Mulai Port OTB:</label>
+                        <input type="number" id="dcPortOtbAwal" class="form-control form-control-sm text-center fw-bold" value="1">
+                    </div>
+                </div>
+                <div class="row g-2 mb-2">
+                    <div class="col-7">
+                        <label class="fw-bold text-success">2. Keluar ke Kabel Feeder (OUT ):</label>
+                        <select id="dcPilihKabelOut" class="form-select form-select-sm border-success fw-bold">${opsiKabelHtml}</select>
+                    </div>
+                    <div class="col-5">
+                        <label class="fw-bold">Mulai Core Out:</label>
+                        <input type="number" id="dcCoreOutAwal" class="form-control form-control-sm text-center fw-bold" value="1">
+                    </div>
+                </div>
+                <div class="mb-1">
+                    <label class="fw-bold text-danger">3. Daya Pancar SFP PON Rata-rata (dBm):</label>
+                    <input type="text" id="dcRedamanSfp" class="form-control form-control-sm border-danger fw-bold text-center" value="+5.5" placeholder="Contoh: +5.5 (Kosongkan jika belum aktif)">
+                    <small class="text-muted">Otomatis mengisi redaman keluar (setelah melewati Adapter OTB -0.4 dB menjadi <b>+5.1 dBm</b>).</small>
+                </div>
+            </div>
+        `,
+        showCancelButton: true,
+        confirmButtonText: ` Buat ${jumlahPon} Baris PON`,
+        cancelButtonText: 'Batal',
+        preConfirm: () => {
+            return {
+                otb: document.getElementById('dcPilihOtb').value,
+                portAwal: parseInt(document.getElementById('dcPortOtbAwal').value) || 1,
+                kabelOut: document.getElementById('dcPilihKabelOut').value,
+                coreAwal: parseInt(document.getElementById('dcCoreOutAwal').value) || 1,
+                redamanSfp: document.getElementById('dcRedamanSfp').value.trim()
+            };
+        }
+    }).then((res) => {
+        if (!res.isConfirmed) return;
+        var v = res.value;
+        var wadah = document.getElementById('wadahBarisMatriks');
+        var barisAda = wadah.querySelectorAll('.baris-matriks-item');
+
+        if (barisAda.length === 1) {
+            var ket1 = (barisAda[0].querySelector('.m-ket').value || "").trim();
+            var aIn1 = (barisAda[0].querySelector('.m-arah-in').value || "").trim();
+            if (!ket1 || !aIn1) wadah.innerHTML = "";
+        }
+
+        wadah.querySelectorAll('.baris-matriks-item').forEach(function(tr) {
+            if ((tr.querySelector('.m-arah-in').value || "").trim() === namaSlot) tr.remove();
+        });
+
+        var rdmKeluar = "";
+        var statusPon = "Idle";
+        if (v.redamanSfp !== "") {
+            var angkaSfp = parseFloat(v.redamanSfp.replace(/[^\d.-]/g, ''));
+            if (!isNaN(angkaSfp)) {
+                var netOut = (angkaSfp - 0.4).toFixed(1);
+                rdmKeluar = (netOut > 0 ? "+" : "") + netOut;
+                statusPon = "Aktif";
+                document.getElementById('matriksRedamanIn').value = (angkaSfp > 0 ? "+" : "") + angkaSfp.toFixed(1) + " dBm (SFP PON)";
+                document.getElementById('matriksRedamanOut').value = rdmKeluar + " dBm (Out OTB)";
+            }
+        }
+
+        for (var pon = 1; pon <= jumlahPon; pon++) {
+            var noPortOtb = v.portAwal + pon - 1;
+            var noCoreOut = v.coreAwal + pon - 1;
+            tambahBarisMatriks(namaSlot, pon, v.otb, noPortOtb, v.kabelOut, noCoreOut, rdmKeluar, statusPon, `Port PON ${pon}`);
+        }
+        perbaruiKotakSilsilahHuluUI();
+    });
+}
+
+function generateMassalCore(jumlahCore, paksaTipe = "", paksaKabelOut = "") {
+    var wadah = document.getElementById('wadahBarisMatriks');
+    var barisAda = wadah.querySelectorAll('.baris-matriks-item');
+
+    if (barisAda.length === 1) {
+        var rPertama = barisAda[0];
+        var ketPertama = (rPertama.querySelector('.m-ket').value || "").trim();
+        var tipePertama = (rPertama.querySelector('.m-tipe-otb').value || "").trim();
+        if (!ketPertama && !tipePertama.includes("➔")) {
+            wadah.innerHTML = "";
+            barisAda = [];
+        }
+    }
+
+    var coreSudahAda = {};
+    wadah.querySelectorAll('.baris-matriks-item').forEach(function(tr) {
+        var cVal = parseInt(tr.querySelector('.m-core-in').value);
+        if (!isNaN(cVal)) coreSudahAda[cVal] = true;
+    });
+
+    var nodeSkrg = (dataMasterGIS.nodes || []).find(n => (n.ID_Node || "").trim().toUpperCase() === (nodeAktifMatriks || "").trim().toUpperCase());
+    var jenisNodeUpper = nodeSkrg ? (nodeSkrg.Jenis_Node || "").toUpperCase() : "";
+
+    var modePilihanEl = document.getElementById('modeIsiOtomatisCore');
+    var modePilihan = paksaTipe || (modePilihanEl ? modePilihanEl.value : "AUTO");
+
+    var defaultPerantara = "Looping / Lewat Tanpa Splicing (0 dB)";
+    if (modePilihan !== "AUTO") {
+        defaultPerantara = modePilihan;
+    } else if (jenisNodeUpper.includes("OTB") || isJenisSentralOlt(jenisNodeUpper)) {
+        defaultPerantara = daftarOpsiOtbSplitter[0] || "OTB-1 (Tray 1)";
+    } else if (jenisNodeUpper.includes("CLOSURE") || jenisNodeUpper.includes("ODC")) {
+        defaultPerantara = "Direct Splicing (Lurus)";
+    }
+
+    var kabelDefaultIn = daftarOpsiIn[0] || "";
+    var kabelTerusanOut = paksaKabelOut || daftarOpsiOut.find(k => !k.includes("Dropcore")) || daftarOpsiOut[0] || "";
+
+    var jumlahDitambahkan = 0;
+    for (var c = 1; c <= jumlahCore; c++) {
+        if (coreSudahAda[c]) continue;
+        var ketDefault = "";
+        if (defaultPerantara.includes("Looping")) ketDefault = `Core ${c} Lewat Tanpa Splicing`;
+        else if (defaultPerantara.includes("Direct")) ketDefault = `Core ${c} Direct Splicing`;
+        tambahBarisMatriks(kabelDefaultIn, c, defaultPerantara, c, kabelTerusanOut, c, "", "Idle", ketDefault);
+        jumlahDitambahkan++;
+    }
+
+    perbaruiKotakSilsilahHuluUI();
+
+    if (jumlahDitambahkan === 0) {
+        Swal.fire({
+            title: 'Core 1 s/d ' + jumlahCore + ' Sudah Terisi',
+            text: 'Ingin mereset ulang seluruh tabel menjadi ' + jumlahCore + ' Core (' + defaultPerantara + ')?',
+            icon: 'question',
+            showCancelButton: true,
+            confirmButtonColor: '#0d6efd',
+            confirmButtonText: ' Ya, Reset & Isi ' + jumlahCore + ' Core',
+            cancelButtonText: 'Batal'
+        }).then((res) => {
+            if (res.isConfirmed) {
+                wadah.innerHTML = "";
+                for (var c = 1; c <= jumlahCore; c++) {
+                    var ketReset = defaultPerantara.includes("Looping") ? `Core ${c} Lewat Tanpa Splicing` : "";
+                    tambahBarisMatriks(kabelDefaultIn, c, defaultPerantara, c, kabelTerusanOut, c, "", "Idle", ketReset);
+                }
+                perbaruiKotakSilsilahHuluUI();
+            }
+        });
+    }
+}
+
+function bukaGeneratorOdpBertingkat() {
+    var kabelInDefault = daftarOpsiIn[0] || "";
+    var daftarKabelOutFisik = daftarOpsiOut.filter(k => !k.includes("Dropcore"));
+    var kabelEstafetDefault = daftarKabelOutFisik[0] || "";
+
+    var objKabelIn = (dataMasterGIS.kabel || []).find(k => (k.ID_Kabel || "").trim().toUpperCase() === kabelInDefault.trim().toUpperCase());
+    var jarakMeterIn = objKabelIn ? (parseFloat(objKabelIn.Panjang_Kabel_M) || 0) : 0;
+    var lossKabelOtomatis = parseFloat(((jarakMeterIn / 1000) * 0.35).toFixed(2));
+
+    var warisanHulu = cariWarisanCoreHulu("1", kabelInDefault, "");
+    var redamanAwal = (warisanHulu && warisanHulu.Redaman_dBm) ? warisanHulu.Redaman_dBm : document.getElementById('matriksRedamanIn').value.trim();
+    var infoSumberHulu = (warisanHulu && warisanHulu.ID_Node) ? `Dari ${warisanHulu.ID_Node} (${redamanAwal} dBm) | Jarak: ${jarakMeterIn}m (-${lossKabelOtomatis} dB)` : `Input manual | Jarak: ${jarakMeterIn}m`;
+
+    var angkaHulu = parseFloat((redamanAwal || "+5.5").replace(/[^\d.-]/g, ''));
+    if (isNaN(angkaHulu)) angkaHulu = 5.5;
+    var angkaRedamanIn = parseFloat((angkaHulu - lossKabelOtomatis).toFixed(2));
+
+    var opsiFbtHtml = Object.keys(LOSS_FBT_KAMUS).map(r => {
+        var d = LOSS_FBT_KAMUS[r];
+        var sel = (r === "10:90") ? "selected" : "";
+        return `<option value="${r}" ${sel}>FBT ${r} (${d.pKecil}: -${d.kecil} dB | ${d.pBesar}: -${d.besar} dB)</option>`;
+    }).join('');
+
+    var opsiKabelEstafetHtml = daftarKabelOutFisik.length > 0 
+        ? daftarKabelOutFisik.map(k => `<option value="${k}">${k}</option>`).join('')
+        : `<option value="">(Tidak ada kabel terusan)</option>`;
+
+    Swal.fire({
+        title: ' Kalkulator ODP Multi-Splitter (FBT + PLC)',
+        html: `
+            <div class="text-start small">
+                <div class="alert alert-info py-1 px-2 mb-2 small">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="display:inline-block;vertical-align:-3px;flex-shrink:0"><path d="M2 8a16 16 0 0 1 20 0M5 12a11 11 0 0 1 14 0M8 16a6 6 0 0 1 8 0"/><circle cx="12" cy="20" r="1"/></svg> <b>Kabel In:</b> ${kabelInDefault || '-'}<br>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="display:inline-block;vertical-align:-3px;flex-shrink:0"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10h.01"/></svg> <b>Info Hulu:</b> ${infoSumberHulu}
+                </div>
+                <div class="row g-2 mb-2">
+                    <div class="col-4">
+                        <label class="fw-bold">No. Core In:</label>
+                        <input type="number" id="swCoreIn" class="form-control form-control-sm fw-bold" value="1" oninput="
+                            var w = cariWarisanCoreHulu(this.value, '${kabelInDefault}', '');
+                            if(w && w.Redaman_dBm) {
+                                var rHulu = parseFloat(w.Redaman_dBm.replace(/[^\\d.-]/g, '')) || 0;
+                                document.getElementById('swRedamanIn').value = (rHulu - ${lossKabelOtomatis}).toFixed(2);
+                            }
+                        ">
+                    </div>
+                    <div class="col-4">
+                        <label class="fw-bold text-danger">Redaman Tiba (dBm):</label>
+                        <input type="number" step="0.1" id="swRedamanIn" class="form-control form-control-sm border-danger fw-bold" value="${angkaRedamanIn}">
+                    </div>
+                    <div class="col-4">
+                        <label class="fw-bold text-secondary">Loss Splice/Konektor:</label>
+                        <input type="text" id="swLossSplice" class="form-control form-control-sm fw-bold" value="Otomatis sesuai sambungan" readonly title="Mengikuti model perhitungan server">
+                    </div>
+                </div>
+                <div class="mb-2">
+                    <label class="fw-bold">1. Pilih Splitter Tahap 1 (FBT Rasio Lapangan):</label>
+                    <select id="swRasioFbt" class="form-select form-select-sm border-warning fw-bold">
+                        <option value="TANPA_FBT">Tanpa FBT (Langsung Masuk PLC / ODP Ujung)</option>
+                        ${opsiFbtHtml}
+                    </select>
+                </div>
+                <div class="mb-2">
+                    <label class="fw-bold">Arah Pembagian Kaki FBT:</label>
+                    <select id="swArahKaki" class="form-select form-select-sm">
+                        <option value="kecil_lokal" selected>Kaki % Kecil ke PLC ODP Ini | Kaki % Besar Lanjut ke ODP Berikutnya</option>
+                        <option value="besar_lokal">Kaki % Besar ke PLC ODP Ini | Kaki % Kecil Lanjut ke ODP Berikutnya</option>
+                    </select>
+                </div>
+                <div class="row g-2 mb-2">
+                    <div class="col-6">
+                        <label class="fw-bold">2. Splitter Pelanggan ODP Ini:</label>
+                        <select id="swPlcPort" class="form-select form-select-sm border-primary fw-bold">
+                            <option value="2">PLC 1:2 (-4.0 dB)</option>
+                            <option value="4">PLC 1:4 (-7.5 dB)</option>
+                            <option value="8">PLC 1:8 (-10.8 dB)</option>
+                            <option value="16" selected>PLC 1:16 (-14.0 dB)</option>
+                            <option value="32">PLC 1:32 (-17.5 dB)</option>
+                        </select>
+                    </div>
+                    <div class="col-6">
+                        <label class="fw-bold text-danger">3. Bagi Kaki Estafet (Out 90%):</label>
+                        <select id="swBagiEstafet" class="form-select form-select-sm border-danger fw-bold">
+                            <option value="1" selected>1 Tujuan Lurus (Tanpa PLC Cabang)</option>
+                            <option value="2">Bagi 2 Tujuan ODP (Pakai PLC 1:2 | -4.0 dB)</option>
+                            <option value="4">Bagi 4 Tujuan ODP (Pakai PLC 1:4 | -7.5 dB)</option>
+                            <option value="8">Bagi 8 Tujuan ODP (Pakai PLC 1:8 | -10.8 dB)</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="row g-2 mb-2">
+                    <div class="col-8">
+                        <label class="fw-bold text-primary">Kabel Keluar Estafet Utama (OUT ):</label>
+                        <select id="swKabelEstafetOut" class="form-select form-select-sm border-primary fw-bold">${opsiKabelEstafetHtml}</select>
+                    </div>
+                    <div class="col-4">
+                        <label class="fw-bold">Mulai Core Out:</label>
+                        <input type="number" id="swCoreEstafet" class="form-control form-control-sm fw-bold text-center" value="1">
+                    </div>
+                </div>
+                <div class="mb-1 pt-1 border-top">
+                    <label class="fw-bold text-success">4. Sisa Core Lainnya di Kabel Ini (Looping / Lewat Tanpa Splicing):</label>
+                    <select id="swSisaCorePass" class="form-select form-select-sm border-success fw-bold">
+                        <option value="0" selected>Biarkan Sisa Core yang Sudah Ada di Tabel</option>
+                        <option value="4">Sekalian Buat Lewat Tanpa Splicing (0 dB) - Kabel 4 Core</option>
+                        <option value="6">Sekalian Buat Lewat Tanpa Splicing (0 dB) - Kabel 6 Core</option>
+                        <option value="8">Sekalian Buat Lewat Tanpa Splicing (0 dB) - Kabel 8 Core</option>
+                        <option value="12">Sekalian Buat Lewat Tanpa Splicing (0 dB) - Kabel 12 Core</option>
+                        <option value="24">Sekalian Buat Lewat Tanpa Splicing (0 dB) - Kabel 24 Core</option>
+                        <option value="48">Sekalian Buat Lewat Tanpa Splicing (0 dB) - Kabel 48 Core</option>
+                        <option value="96">Sekalian Buat Lewat Tanpa Splicing (0 dB) - Kabel 96 Core</option>
+                        <option value="144">Sekalian Buat Lewat Tanpa Splicing (0 dB) - Kabel 144 Core</option>
+                    </select>
+                </div>
+            </div>
+        `,
+        showCancelButton: true,
+        confirmButtonText: ' Hitung & Buat Baris Matriks',
+        cancelButtonText: 'Batal',
+        preConfirm: () => {
+            return {
+                coreIn: document.getElementById('swCoreIn').value || "1",
+                redamanIn: parseFloat(document.getElementById('swRedamanIn').value) || 0,
+                lossSplice: parseFloat(document.getElementById('swLossSplice').value) || 0,
+                rasio: document.getElementById('swRasioFbt').value,
+                arah: document.getElementById('swArahKaki').value,
+                plc: document.getElementById('swPlcPort').value,
+                bagiEstafet: parseInt(document.getElementById('swBagiEstafet').value) || 1,
+                coreEstafet: parseInt(document.getElementById('swCoreEstafet').value) || 1,
+                kabelEstafet: document.getElementById('swKabelEstafetOut').value || kabelEstafetDefault,
+                sisaCoreTotal: parseInt(document.getElementById('swSisaCorePass').value) || 0
+            };
+        }
+    }).then((res) => {
+        if (!res.isConfirmed) return;
+        var v = res.value;
+        var lossPlc = LOSS_PLC_KAMUS[v.plc] || 14.0;
+        var jmlPortPlc = parseInt(v.plc) || 16;
+        var strIn = (v.redamanIn > 0 ? "+" : "") + v.redamanIn.toFixed(1) + " dBm";
+
+        var wadah = document.getElementById('wadahBarisMatriks');
+        wadah.querySelectorAll('.baris-matriks-item').forEach(function(tr) {
+            var cAda = (tr.querySelector('.m-core-in').value || "").trim();
+            var ketAda = (tr.querySelector('.m-ket').value || "").trim();
+            var tipeAda = (tr.querySelector('.m-tipe-otb').value || "").trim();
+            if (cAda === v.coreIn.toString() || (!cAda && !ketAda) || (cAda === "1" && !ketAda && !tipeAda.includes("➔") && wadah.querySelectorAll('.baris-matriks-item').length === 1)) {
+                tr.remove();
+            }
+        });
+
+        if (v.rasio === "TANPA_FBT") {
+            var rOutPlcSaja = (v.redamanIn - hitungLossTitikGIS('PLC 1:'+jmlPortPlc,0,'')).toFixed(1);
+            var strPlcSaja = (rOutPlcSaja > 0 ? "+" : "") + rOutPlcSaja;
+            document.getElementById('matriksRedamanIn').value = strIn;
+            document.getElementById('matriksRedamanOut').value = `1:${jmlPortPlc}: ${strPlcSaja} dBm`;
+
+            for (var p1 = 1; p1 <= jmlPortPlc; p1++) {
+                tambahBarisMatriks(kabelInDefault, v.coreIn, `PLC 1:${jmlPortPlc}`, p1, "Dropcore Pelanggan (ONT)", 1, strPlcSaja, "Idle", `Port ODP ${p1} (Kosong)`);
+            }
+        } else {
+            var dataFbt = LOSS_FBT_KAMUS[v.rasio];
+            var lossKePlc = (v.arah === "kecil_lokal") ? dataFbt.kecil : dataFbt.besar;
+            var persenKePlc = (v.arah === "kecil_lokal") ? dataFbt.pKecil : dataFbt.pBesar;
+            var lossEstafet = (v.arah === "kecil_lokal") ? dataFbt.besar : dataFbt.kecil;
+            var persenEstafet = (v.arah === "kecil_lokal") ? dataFbt.pBesar : dataFbt.pKecil;
+
+            var lossPlcEstafet = (v.bagiEstafet > 1) ? (LOSS_PLC_KAMUS[v.bagiEstafet.toString()] || 0) : 0;
+            var rOutEstafet = (v.redamanIn - hitungLossTitikGIS('FBT '+persenEstafet+(v.bagiEstafet>1?' ➔ PLC 1:'+v.bagiEstafet:''),0,'')).toFixed(1);
+            var rOutPelanggan = (v.redamanIn - hitungLossTitikGIS('FBT '+persenKePlc+' ➔ PLC 1:'+jmlPortPlc,0,'')).toFixed(1);
+
+            var strEstafet = (rOutEstafet > 0 ? "+" : "") + rOutEstafet;
+            var strPelanggan = (rOutPelanggan > 0 ? "+" : "") + rOutPelanggan;
+
+            var labelRingkasEstafet = (v.bagiEstafet > 1) ? `${persenEstafet}(1:${v.bagiEstafet}): ${strEstafet} dBm` : `${persenEstafet}: ${strEstafet} dBm`;
+            document.getElementById('matriksRedamanIn').value = strIn;
+            document.getElementById('matriksRedamanOut').value = `${labelRingkasEstafet} | 1:${jmlPortPlc}: ${strPelanggan} dBm`;
+
+            if (v.bagiEstafet === 1) {
+                var labelFbtEstafet = `FBT ${v.rasio} ➔ Out ${persenEstafet} (Terusan ODP)`;
+                tambahBarisMatriks(
+                    kabelInDefault,
+                    v.coreIn,
+                    labelFbtEstafet,
+                    persenEstafet.replace('%',''),
+                    v.kabelEstafet,
+                    v.coreEstafet,
+                    strEstafet,
+                    "Aktif",
+                    `Estafet ${persenEstafet} ke ${v.kabelEstafet || 'ODP Berikutnya'}`
+                );
+            } else {
+                var labelFbtCabang = `FBT ${persenEstafet} ➔ PLC 1:${v.bagiEstafet} (Cabang ODP)`;
+                for (var b = 1; b <= v.bagiEstafet; b++) {
+                    var punyaBanyakKabelOut = (daftarKabelOutFisik.length >= b);
+                    var kabelTargetCabang = punyaBanyakKabelOut ? daftarKabelOutFisik[b - 1] : v.kabelEstafet;
+                    var coreTargetCabang = punyaBanyakKabelOut ? v.coreEstafet : (v.coreEstafet + b - 1);
+
+                    tambahBarisMatriks(
+                        kabelInDefault,
+                        v.coreIn,
+                        labelFbtCabang,
+                        b,
+                        kabelTargetCabang,
+                        coreTargetCabang,
+                        strEstafet,
+                        "Aktif",
+                        `Cabang ${persenEstafet} (Out ${b}/${v.bagiEstafet}) ke ${kabelTargetCabang || ('Tujuan ' + b)}`
+                    );
+                }
+            }
+
+            var labelFbtPlc = `FBT ${persenKePlc} ➔ PLC 1:${jmlPortPlc}`;
+            for (var p = 1; p <= jmlPortPlc; p++) {
+                tambahBarisMatriks(
+                    kabelInDefault,
+                    v.coreIn,
+                    labelFbtPlc,
+                    p,
+                    "Dropcore Pelanggan (ONT)",
+                    1,
+                    strPelanggan,
+                    "Idle",
+                    `Port ODP ${p} (Kosong)`
+                );
+            }
+        }
+
+        if (v.sisaCoreTotal > 0) {
+            generateMassalCore(v.sisaCoreTotal, "Looping / Lewat Tanpa Splicing (0 dB)", v.kabelEstafet);
+        }
+        perbaruiKotakSilsilahHuluUI();
+    });
+}
+
+function simpanDataMatriksCore() {
+    if (!gisMatrixValidateForm()) return;
+    var barisEls = document.querySelectorAll('#wadahBarisMatriks .baris-matriks-item');
+    var dataBaris = [];
+
+    barisEls.forEach(function(tr) {
+        var arahIn = tr.querySelector('.m-arah-in').value.trim();
+        var coreIn = tr.querySelector('.m-core-in').value.trim();
+        var namaOtb = tr.querySelector('.m-tipe-otb').value.trim();
+        var portOtb = tr.querySelector('.m-port-otb').value.trim();
+        var arahOut = tr.querySelector('.m-arah-out').value.trim();
+        var coreOut = tr.querySelector('.m-core-out').value.trim();
+        var redaman = tr.querySelector('.m-redaman').value.trim();
+        var status = tr.querySelector('.m-status').value;
+        var ket = tr.querySelector('.m-ket').value.trim();
+
+        var gabunganOtb = portOtb ? `${namaOtb} | Port: ${portOtb}` : namaOtb;
+        var jejakOtomatis = bangunTeksJejakBaris(arahIn, coreIn, namaOtb, portOtb, arahOut, coreOut);
+
+        if (arahIn || coreIn || arahOut || coreOut || ket) {
+            dataBaris.push({
+                arahIn: arahIn,
+                coreIn: coreIn,
+                tipe: gabunganOtb,
+                arahOut: arahOut,
+                coreOut: coreOut,
+                redaman: redaman,
+                modeRedaman: tr.querySelector('.m-mode-redaman') ? tr.querySelector('.m-mode-redaman').value : 'Otomatis',
+                redamanUkur: tr.querySelector('.m-mode-redaman') && tr.querySelector('.m-mode-redaman').value === 'Ukur' ? redaman : '',
+                status: status,
+                kondisi: tr.querySelector('.m-kondisi') ? tr.querySelector('.m-kondisi').value : 'Baik',
+                lossUp: tr.querySelector('.m-loss-up') ? tr.querySelector('.m-loss-up').value.trim() : '',
+                keterangan: ket,
+                jejakHulu: jejakOtomatis
+            });
+        }
+    });
+
+    var payload = {
+        idNode: nodeAktifMatriks,
+        revision: matriksVersiSaatBuka ? matriksVersiSaatBuka.revision : dataMasterGIS.revision,
+        matrixRevision: matriksVersiSaatBuka ? matriksVersiSaatBuka.matrixRevision : null,
+        redamanIn: document.getElementById('matriksRedamanIn').value.trim(),
+        redamanOut: document.getElementById('matriksRedamanOut').value.trim(),
+        barisMatriks: dataBaris
+    };
+
+    try{if(gisMatrixSavePaired(payload))return;}catch(e){gisSimpleDialog('Jalur belum cocok',e.message,'warning');return;}
+    var btn = document.getElementById('btnSimpanMatriks');
+    if (btn) { btn.innerText = 'Menyimpan Matriks... '; btn.disabled = true; }
+
+    gdapRun
+        .withSuccessHandler(function(res) {
+            Swal.fire('Tersimpan', res, res.indexOf('Periksa ') >= 0 ? 'warning' : 'success');
+            var modalEl = document.getElementById('matriksCoreModal');
+            if (modalEl) bootstrap.Modal.getInstance(modalEl).hide();
+            if (btn) { btn.innerText = ' Simpan Matriks & Sinkronkan Port'; btn.disabled = false; }
+            refreshPetaGIS();
+        })
+        .withFailureHandler(function(err) {
+            Swal.fire('Error', err.message, 'error');
+            if (btn) { btn.innerText = ' Simpan Matriks & Sinkronkan Port'; btn.disabled = false; }
+        })
+        .simpanMatriksCoreNode(payload);
+}
+</script>

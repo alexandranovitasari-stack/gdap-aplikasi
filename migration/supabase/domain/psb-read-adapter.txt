@@ -1,0 +1,4 @@
+ // Sheets treats a leading apostrophe as a text marker. The JSON row store
+ // preserves it literally, so normalize only the numeric phone representation.
+ var sourcePsbRecord_=psbRecord_;
+ psbRecord_=function(row,columns,index){var record=sourcePsbRecord_(row,columns,index);if(/^'\d+$/.test(record.whatsapp))record.whatsapp=record.whatsapp.slice(1);if(/^gdap-file:/i.test(record.status))record.status='Perlu verifikasi data lama';return record;};
