@@ -1,0 +1,32 @@
+{
+  "date": "2026-12-03",
+  "sourceEnvironment": "GDAP utama",
+  "targetProject": "ynfqolxzidbjvrujkbda",
+  "copied": {
+    "businessRows": 668,
+    "networkRows": 506,
+    "areas": 666,
+    "fileReferences": 890,
+    "accountProfilesWithoutPasswords": 18
+  },
+  "preservedDevBusinessRows": 3,
+  "photoBinaryCopy": "pending-owner-private-key-input",
+  "testAccountCredentialsIncluded": false,
+  "productionCredentialsIncluded": false,
+  "activeDevCrons": 0,
+  "pushRecipientsCopied": 0,
+  "verification": {
+    "teamTests": 345,
+    "dashboardApi": 200,
+    "networkApi": 200,
+    "areaApi": 200,
+    "workOrdersApi": "pending-photo-copy"
+  },
+  "android": {
+    "applicationId": "id.gdap.woabsensi.dev",
+    "displayName": "GDAP DEV",
+    "physicalBuildInstalled": false,
+    "webEndpoint": "needs-DEV-HTTPS-host"
+  },
+  "deployment": "No automatic primary release"
+}
