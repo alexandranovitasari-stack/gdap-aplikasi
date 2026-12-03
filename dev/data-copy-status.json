@@ -10,7 +10,7 @@
     "accountProfilesWithoutPasswords": 18
   },
   "preservedDevBusinessRows": 3,
-  "photoBinaryCopy": "pending-owner-private-key-input",
+  "photoBinaryCopy": "890 copied and verified by source checksum and DEV readback",
   "testAccountCredentialsIncluded": false,
   "productionCredentialsIncluded": false,
   "activeDevCrons": 0,
@@ -20,7 +20,8 @@
     "dashboardApi": 200,
     "networkApi": 200,
     "areaApi": 200,
-    "workOrdersApi": "pending-photo-copy"
+    "workOrdersApi": 200,
+    "signedPhotoApi": 200
   },
   "android": {
     "applicationId": "id.gdap.woabsensi.dev",
