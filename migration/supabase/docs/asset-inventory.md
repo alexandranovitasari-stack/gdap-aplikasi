@@ -1,6 +1,6 @@
 # Inventaris perangkat dan kabel — 4 Desember 2026
 
-Status: dirilis ke GDAP utama pada 4 Desember 2026, web versi 88 dan backend `gdap-compatible` versi 48. Pengujian simpan/buka ulang API dan formulir telah dilakukan pada DEV. Tidak ada migrasi atau penulisan data utama dalam rilis ini.
+Status: dirilis ke GDAP utama pada 4 Desember 2026, web versi 89 dan backend `gdap-compatible` versi 48. Versi 89 merapikan tombol Detail agar tidak pecah baris pada HP; rilis inventaris awal memakai web versi 88. Pengujian simpan/buka ulang API dan formulir telah dilakukan pada DEV. Tidak ada migrasi atau penulisan data utama dalam rilis ini.
 
 ## Cara memakai
 
@@ -28,13 +28,14 @@ ODC/ODP mendapat kolom nomor seri opsional. Kapasitas port fisik tetap terpisah 
 - Formulir web DEV berhasil dibuka, diedit dan disimpan untuk router uji. Membuka ulang formulir menampilkan firmware `7.21` dan alamat `router-uji.local`; pembacaan API terpisah mengonfirmasi penyimpanan tersebut. Fixture kemudian dihapus.
 - Setelah pembersihan, jumlah network_rows DEV kembali 506, fixture inventaris tersisa 0, cron aktif tetap 0. Fingerprint identitas, koordinat dan sambungan data sebelum/sesudah uji cocok.
 - Branch DEV `fitur/inventaris-aset-20261204` memiliki build berhasil dan 353 tes tim lulus. Tes tim tidak mencakup seluruh suite pengelola.
-- APK fisik belum diuji; pengujian web dan API tidak menggantikan uji perangkat.
+- Pemeriksaan setelah login pada web utama akun Hendrik (NOC) berhasil: 466 inventaris terbaca, filter ODP/area, pencarian ID, detail aset dan daftar 191 kabel berfungsi. Pengujian ini hanya membaca data.
+- Uji APK fisik pada Infinix X6515, Android 12, GDAP `0.9.18-supabase-dev` kode 32 berhasil membuka Pengaturan Aset → Aset & area, mencari aset, memfilter ODP, menggeser tabel, membuka detail ODP dan kabel. Tombol Detail satu baris terkonfirmasi setelah rilis web 89. Tidak memasang APK baru, logout atau mengubah data utama. Bukti ini terbatas pada akun/perangkat tersebut dan tidak menyatakan semua peran/perangkat sudah diuji.
 
 ## Penerapan berikutnya
 
 Rilis utama dibangun dari sumber web aktif versi 87, bukan seluruh kandidat lokal. Hanya `index.html` (schema perangkat dan referensi transport), `gas-transport.js` (revisi cache bundle), serta dua sumber dalam `modules/network-ui-v1.json` yang berubah. Berkas web lain, Communication Center, versi APK dan konfigurasi login dipertahankan. Backend hanya mengganti domain GIS yang telah diuji di DEV, dengan 12 berkas lain tetap sama.
 
-Enam aset publik yang diperiksa sesuai rilis (HTML dibandingkan setelah injeksi Cloudflare hosting dan akhir baris dinormalisasi). API tanpa login tetap ditolak 401. Database utama tetap 506 baris jaringan dan fingerprint sebelum/sesudah cocok. Pemeriksaan dalam halaman utama yang membutuhkan login dan uji APK fisik masih mempunyai status tersendiri; HP belum terdeteksi saat rilis. Pembaruan APK tidak diperlukan untuk perubahan web ini.
+Enam aset publik yang diperiksa sesuai rilis (HTML dibandingkan setelah injeksi Cloudflare hosting dan akhir baris dinormalisasi). API tanpa login tetap ditolak 401. Database utama tetap 506 baris jaringan dan fingerprint sebelum/sesudah cocok. Pemeriksaan halaman utama setelah login dan uji APK fisik telah diselesaikan sesuai cakupan di atas. Pembaruan APK tidak diperlukan untuk perubahan web ini.
 
 Halaman aktif: https://gdap-workspace.movingdrum16.chatgpt.site/ . Muat ulang halaman untuk mengambil bundle inventaris baru.
 

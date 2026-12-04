@@ -44,7 +44,7 @@ test('timed out writes are sent once and never retried automatically',async()=>{
  await assert.rejects(call(ctx,'addIPAM',{id:'test'}),e=>e.code==='TIMEOUT');assert.equal(count,1);
 });
 test('only two fixed UI bundles can be loaded locally',async()=>{
- let count=0;const ctx=setup({},async(url,options)=>{count++;assert.equal(url,'./modules/network-ui-v1.json?v=20261204-inventory');assert.equal(options.credentials,'same-origin');return {ok:true,json:async()=>({bundle:'network-ui-v1'})};});
+ let count=0;const ctx=setup({},async(url,options)=>{count++;assert.equal(url,'./modules/network-ui-v1.json?v=20261204-inventory-layout');assert.equal(options.credentials,'same-origin');return {ok:true,json:async()=>({bundle:'network-ui-v1'})};});
  assert.equal((await call(ctx,'panggilDenganAkses','','getGisFrontendBundle',['network-ui-v1'])).bundle,'network-ui-v1');
  await assert.rejects(call(ctx,'panggilDenganAkses','','getGisFrontendBundle',['../../secrets']),e=>e.code==='INVALID_BUNDLE');assert.equal(count,1);
 });

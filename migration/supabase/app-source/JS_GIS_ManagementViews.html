@@ -250,7 +250,7 @@
       summary.textContent=found.length?'Menampilkan '+(start+1)+'–'+(start+visibleRows.length)+' dari '+found.length+' hasil · '+all.length+' inventaris tersimpan.':'Tidak ada inventaris yang cocok. Sesuaikan filter atau tambahkan aset.';
       previous.disabled=inventoryState.page===0;next.disabled=inventoryState.page+1>=pages;
       visibleRows.forEach(function(record){var tr=row(list,[record.id+' · '+(record.name||'—'),record.kind+' · '+(record.area||'Area belum tercatat'),[record.brand,record.model].filter(Boolean).join(' · '),record.status,'']);tr.lastChild.textContent='';
-        var b=action(tr.lastChild,'Detail',function(){inventoryState.selected=record.recordType+':'+record.id;drawInventory();});b.setAttribute('aria-label','Detail '+record.id);b.setAttribute('aria-pressed',String(inventoryState.selected===record.recordType+':'+record.id));
+        var b=action(tr.lastChild,'Detail',function(){inventoryState.selected=record.recordType+':'+record.id;drawInventory();});b.style.whiteSpace='nowrap';b.setAttribute('aria-label','Detail '+record.id);b.setAttribute('aria-pressed',String(inventoryState.selected===record.recordType+':'+record.id));
       });
       var selected=found.find(function(record){return record.recordType+':'+record.id===inventoryState.selected;});
       if(!selected&&selection.settings)selected=found.find(function(record){return record.recordType==='node'&&record.id===selection.settings;});
