@@ -203,21 +203,60 @@
     var body=table(panel,['Rak','Slot','Board','PON','Status tercatat','Tx tersimpan','Tujuan']);
     rows.forEach(function(s){row(body,[s.Rak_Shelf,s.Nomor_Slot,s.Tipe_Board,s.PON,s.Status_Slot,s.Redaman_SFP,s.Tujuan_Wilayah]);});
   }
+  var inventoryState={owner:'',query:'',kind:'',area:'',status:'',page:0,selected:''};
   function renderSettings(){
     var tools=element('div',null,page,'six-tools');
     if(nvCan())action(tools,'Tambah perangkat di peta',function(){go('map',modules[0].button);nvMode('box');});
     if(nvCan())action(tools,'Tambah area',nvAddArea);
     var panel=element('div',null,page,'six-panel');
-    element('h3','Spesifikasi aset',panel);
-    var choices=data().nodes.map(function(n){return {value:n.ID_Node,label:n.ID_Node+' · '+(n.Nama_Lokasi||n.Jenis_Node)};});
-    if(choices.length){
-      if(!choices.some(function(item){return same(item.value,selection.settings);}))selection.settings=choices[0].value;
-      pick('Pilih aset',choices,selection.settings,panel,function(value){selection.settings=value;render();});
-      var node=data().nodes.find(function(n){return same(n.ID_Node,selection.settings);});
-      var body=table(panel,['Atribut','Nilai tersimpan']);
-      [['Kode aset',node.ID_Node],['UID',node.UID_Aset],['Jenis',node.Jenis_Node],['Area',node.Kode_Area],['Merek',node.Merk_Perangkat],['Kapasitas fisik',node.Kapasitas_Port],['Topologi splitter',node.Topologi_Splitter],['Kondisi fisik',node.Status_Fisik]].forEach(function(values){row(body,values);});
-      if(gisInventoryAllowed('edit'))action(panel,'Edit spesifikasi / penempatan',function(){open(node.ID_Node,'device');});
-    }else note(panel,'Belum ada aset tersimpan.');
+    element('h3','Inventaris perangkat & kabel',panel);
+    note(panel,'Cari berdasarkan kode, nama, merek, model, nomor seri atau alamat manajemen. MikroTik dicatat sebagai Router; ZTE, HSGQ dan merek OLT lainnya dicatat sebagai OLT.');
+    var owner=localStorage.getItem('gdap_web_token')||'';
+    if(inventoryState.owner!==owner)inventoryState={owner:owner,query:'',kind:'',area:'',status:'',page:0,selected:''};
+    var all=gisInventoryRows(data()),filters=element('div',null,panel,'six-tools');
+    var query=search(filters,'Cari inventaris',function(value){inventoryState.query=value;inventoryState.page=0;drawInventory();});
+    query.value=inventoryState.query;query.placeholder='Kode, nama, merek, model, nomor seri, alamat…';
+    ['kind','area','status'].forEach(function(field){var labels={kind:'Jenis aset',area:'Area',status:'Kondisi / status'},values=Array.from(new Set(all.map(function(r){return r[field];}).filter(Boolean))).sort(function(a,b){return a.localeCompare(b,'id',{numeric:true});});
+      if(!values.includes(inventoryState[field]))inventoryState[field]='';
+      pick(labels[field],[{value:'',label:'Semua '+labels[field].toLowerCase()}].concat(values.map(function(v){return {value:v,label:v};})),inventoryState[field],filters,function(value){inventoryState[field]=value;inventoryState.page=0;drawInventory();});
+    });
+    action(filters,'Reset filter',function(){inventoryState.query='';inventoryState.kind='';inventoryState.area='';inventoryState.status='';inventoryState.page=0;render();});
+    var summary=element('p',null,panel,'six-note');summary.setAttribute('role','status');
+    var list=table(panel,['Kode / nama','Jenis / area','Merek / model','Kondisi','Aksi']);
+    var pager=element('div',null,panel,'six-actions');
+    var previous=action(pager,'Sebelumnya',function(){inventoryState.page--;drawInventory();});
+    var next=action(pager,'Berikutnya',function(){inventoryState.page++;drawInventory();});
+    var detail=element('section',null,panel,'six-panel');detail.setAttribute('aria-label','Detail inventaris terpilih');
+    function drawDetail(record){
+      detail.replaceChildren();if(!record){note(detail,'Pilih Detail pada inventaris untuk melihat spesifikasi tersimpan.');return;}
+      var n=record.raw;selection.settings=record.recordType==='node'?record.id:selection.settings;
+      element('h3',record.id+' · '+(record.name||record.kind),detail);
+      var body=table(detail,['Atribut','Nilai tersimpan']),values=[['Kode aset',record.id],['UID',n.UID_Aset],['Nama',record.name],['Jenis',record.kind],['Area',record.area],['Kondisi / status',record.status]];
+      if(record.recordType==='cable')values=values.concat([['Dari',n.Dari_Node],['Ke',n.Ke_Node],['Merek / ciri',n.Merk_Ciri_Kabel],['Kapasitas core',n.Kapasitas_Core],['Core terpakai',n.Core_Terpakai],['Panjang lintasan (m)',n.Panjang_Kabel_M],['Panjang spare (m)',n.Panjang_Spare_M],['Lokasi spare',n.Lokasi_Gulungan_Spare]]);
+      else {var spec=GIS_DEVICE_SPECS[n.Jenis_Node],fields=gisInventoryFields(n),placement=gisPopPlacement(n);
+        values=values.concat([['Merek',record.brand],['Kapasitas port fisik',n.Kapasitas_Port],['Port terpakai',n.Port_Terpakai],['Lokasi induk',placement.parent],['Koordinat tersimpan',n.Koordinat_GPS],['Topologi splitter',n.Topologi_Splitter]]);
+        if(spec)spec.fields.filter(function(f){return f.key!=='merek'&&f.key!=='kapasitas'&&f.key!=='splitter';}).forEach(function(f){values.push([f.label,fields[f.key]]);});
+        values.push(['Catatan spesifikasi',fields.catatan]);
+        if(placement.parent)note(detail,'Aset ditempatkan di lokasi induk; posisi peta mengikuti penempatan yang tersimpan.');
+      }
+      values.forEach(function(v){row(body,v);});
+      if(record.recordType==='node'){if(gisInventoryAllowed('edit'))action(detail,'Edit spesifikasi / penempatan',function(){open(record.id,'device');});}
+      else if(data().nodes.some(function(node){return same(node.ID_Node,n.Dari_Node);}))action(detail,gisInventoryAllowed('edit')?'Kelola kabel':'Lihat kabel',function(){open(n.Dari_Node,'cables');});
+      else note(detail,'Ujung awal kabel belum tersedia. Periksa data ujung sebelum mengedit.');
+    }
+    function drawInventory(){
+      var found=gisInventoryFilter(all,inventoryState),pages=Math.ceil(found.length/25);inventoryState.page=Math.max(0,Math.min(inventoryState.page,pages-1));list.replaceChildren();
+      var start=inventoryState.page*25,visibleRows=found.slice(start,start+25);
+      summary.textContent=found.length?'Menampilkan '+(start+1)+'–'+(start+visibleRows.length)+' dari '+found.length+' hasil · '+all.length+' inventaris tersimpan.':'Tidak ada inventaris yang cocok. Sesuaikan filter atau tambahkan aset.';
+      previous.disabled=inventoryState.page===0;next.disabled=inventoryState.page+1>=pages;
+      visibleRows.forEach(function(record){var tr=row(list,[record.id+' · '+(record.name||'—'),record.kind+' · '+(record.area||'Area belum tercatat'),[record.brand,record.model].filter(Boolean).join(' · '),record.status,'']);tr.lastChild.textContent='';
+        var b=action(tr.lastChild,'Detail',function(){inventoryState.selected=record.recordType+':'+record.id;drawInventory();});b.setAttribute('aria-label','Detail '+record.id);b.setAttribute('aria-pressed',String(inventoryState.selected===record.recordType+':'+record.id));
+      });
+      var selected=found.find(function(record){return record.recordType+':'+record.id===inventoryState.selected;});
+      if(!selected&&selection.settings)selected=found.find(function(record){return record.recordType==='node'&&record.id===selection.settings;});
+      drawDetail(selected);
+    }
+    drawInventory();
     var colors=element('div',null,page,'six-panel');element('h3','Acuan warna 12 core',colors);element('p','Nomor tube dan kapasitas kabel dibaca dari inventaris. Acuan ini membantu membaca diagram.',colors);
     var palette=element('div',null,colors,'six-palette');
     [['Biru','#2563eb'],['Oranye','#f97316'],['Hijau','#16a34a'],['Cokelat','#92400e'],['Abu-abu','#64748b'],['Putih','#fff'],['Merah','#dc2626'],['Hitam','#111827'],['Kuning','#eab308'],['Ungu','#7c3aed'],['Pink','#ec4899'],['Toska','#06b6d4']].forEach(function(color,index){var item=element('span',null,palette,'six-color');var dot=element('i',null,item);dot.style.backgroundColor=color[1];item.appendChild(document.createTextNode((index+1)+' '+color[0]));});

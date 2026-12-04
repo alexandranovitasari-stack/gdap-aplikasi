@@ -1,4 +1,19 @@
 <script>
+// Read-only inventory projection; never modifies IDs, topology or source records.
+function gisInventoryFields(node){
+  try{var spec=JSON.parse(node.Spesifikasi_Perangkat||'{}');return spec&&spec.fields&&typeof spec.fields==='object'&&!Array.isArray(spec.fields)?spec.fields:{};}catch(e){return {};}
+}
+function gisInventoryRows(data){
+  function text(v){return String(v==null?'':v).trim();}
+  var nodes=(data.nodes||[]).map(function(n){var f=gisInventoryFields(n);return {recordType:'node',id:text(n.ID_Node),name:text(n.Nama_Lokasi),kind:text(n.Jenis_Node),area:text(n.Kode_Area),status:text(n.Status_Fisik),brand:text(f.merek||n.Merk_Perangkat),model:text(f.model),serial:text(f.serial),os:text(f.keluargaOs),version:text(f.versiFirmware),address:text(f.alamatManajemen),raw:n};});
+  var cables=(data.kabel||[]).map(function(k){return {recordType:'cable',id:text(k.ID_Kabel),name:text(k.Nama_Kabel),kind:'KABEL',area:text(k.Kode_Area),status:text(k.Status_Jalur),brand:text(k.Merk_Ciri_Kabel),model:'',serial:'',os:'',version:'',address:'',ends:text(k.Dari_Node)+' '+text(k.Ke_Node),raw:k};});
+  return nodes.concat(cables).sort(function(a,b){return a.id.localeCompare(b.id,'id',{numeric:true})||a.recordType.localeCompare(b.recordType);});
+}
+function gisInventoryFilter(rows,filter){
+  function key(v){return String(v||'').trim().toLocaleLowerCase('id');}
+  filter=filter||{};var words=key(filter.query).split(/\s+/).filter(Boolean);
+  return rows.filter(function(r){var hay=[r.id,r.name,r.kind,r.area,r.status,r.brand,r.model,r.serial,r.os,r.version,r.address,r.ends].map(key).join(' ');return (!filter.kind||key(r.kind)===key(filter.kind))&&(!filter.area||key(r.area)===key(filter.area))&&(!filter.status||key(r.status)===key(filter.status))&&words.every(function(w){return hay.includes(w);});});
+}
 (function installOpticalNetworkSuite() {
   var root=document.getElementById('networkManagementView');
   if(!root||document.getElementById('ocSuiteMetrics'))return;

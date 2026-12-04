@@ -419,14 +419,15 @@ var GIS_DEVICE_SPECS = (function () {
   function select(key,label,options) { return {key:key,label:label,type:'select',options:options}; }
   function device(label,fields,help) { return {label:label,fields:fields,help:help||''}; }
   var brand=[text('merek','Merek / produsen'),text('model','Model / tipe')];
-  var active=brand.concat([text('serial','Serial number')]);
+  var active=brand.concat([text('serial','Nomor seri')]);
+  var management=[{key:'alamatManajemen',label:'Alamat manajemen (IPv4 / hostname)',type:'host',maxLength:253,help:'Opsional. Isi alamat saja, tanpa URL, port, username atau password.'},text('versiFirmware','Versi firmware / RouterOS','Isi sesuai perangkat, contoh 6.49.17 atau 7.20. Tidak dibaca otomatis.')];
   var connector=select('konektor','Jenis konektor / adaptor',['SC/APC','SC/UPC','LC/APC','LC/UPC','FC/UPC','ST','Campuran']);
   var tech=select('teknologi','Teknologi PON',['GPON','EPON','XG-PON','XGS-PON','Combo PON','Lainnya']);
   var ports=num('kapasitas','Kapasitas port terminasi fisik',65536,true,true);
   var uplink=[num('uplink','Jumlah port uplink',256,true),text('kecepatanUplink','Kecepatan / media uplink','Contoh: 2 × 10G SFP+; isi sesuai perangkat.')];
   return {
-    'ODP':device('ODP',brand.concat([num('kapasitas','Kapasitas port pelanggan fisik',4096,true,true),connector,text('splitter','Konfigurasi splitter terpasang','Opsional, contoh PLC 1:8. Sambungan setiap port diatur melalui Matriks Core.'),text('pemasangan','Tipe box / pemasangan')]),'Jumlah port fisik dan keluaran splitter adalah dua data berbeda.'),
-    'ODC':device('ODC',brand.concat([ports,connector,num('tray','Jumlah tray',2048,true),text('splitter','Konfigurasi splitter terpasang','Opsional. Jika ada beberapa splitter, atur rinciannya melalui Matriks Core.'),text('pemasangan','Tipe kabinet / pemasangan')]),'Kapasitas terminasi diisi sesuai kabinet; bukan jumlah pelanggan aktif.'),
+    'ODP':device('ODP',active.concat([num('kapasitas','Kapasitas port pelanggan fisik',4096,true,true),connector,text('splitter','Konfigurasi splitter terpasang','Opsional, contoh PLC 1:8. Sambungan setiap port diatur melalui Matriks Core.'),text('pemasangan','Tipe box / pemasangan')]),'Jumlah port fisik dan keluaran splitter adalah dua data berbeda.'),
+    'ODC':device('ODC',active.concat([ports,connector,num('tray','Jumlah tray',2048,true),text('splitter','Konfigurasi splitter terpasang','Opsional. Jika ada beberapa splitter, atur rinciannya melalui Matriks Core.'),text('pemasangan','Tipe kabinet / pemasangan')]),'Kapasitas terminasi diisi sesuai kabinet; bukan jumlah pelanggan aktif.'),
     'OTB':device('OTB',brand.concat([ports,connector,num('rackU','Ukuran rack (U)',100,true),num('tray','Jumlah tray',2048,true)]),'Panel terminasi fiber; kapasitas dihitung dalam port/adaptor, bukan rasio splitter.'),
     'CLOSURE / SPLICING':device('Joint Closure / Splicing',brand.concat([num('kapasitas','Kapasitas sambungan fiber (core)',65536,true,true),num('tray','Jumlah splice tray',2048,true),num('corePerTray','Kapasitas core per tray',2048,true),num('entry','Jumlah lubang masuk kabel',256,true),select('bentuk','Bentuk closure',['Dome','Inline','Lainnya']),text('rating','Rating perlindungan (IP)')]),'Kapasitas sambungan, tray, dan lubang kabel dicatat terpisah. Koneksi aktual ada di Matriks Core.'),
     'TIANG':device('Tiang / Tower',[select('material','Material',['Beton','Baja','Besi','Kayu','Komposit','Lainnya']),num('tinggiM','Tinggi (meter)',500,false),text('pemilik','Pemilik tiang'),text('beban','Kelas / batas beban sesuai spesifikasi'),text('kodeFisik','Nomor aset / tanda fisik')],'Aset penopang tidak memiliki port optik atau splitter.'),
@@ -434,14 +435,21 @@ var GIS_DEVICE_SPECS = (function () {
     'HANDHOLE':device('Handhole / Manhole',[select('material','Material',['Beton','Bata','HDPE','Komposit','Lainnya']),num('panjangCm','Panjang bagian dalam (cm)',10000,false),num('lebarCm','Lebar bagian dalam (cm)',10000,false),num('dalamCm','Kedalaman (cm)',10000,false),num('duct','Jumlah duct / lubang kabel',512,true),text('kelasTutup','Kelas beban tutup')],'Ukuran dan kelas beban diisi berdasarkan kondisi dan spesifikasi konstruksi.'),
     'ONT':device('ONT',active.concat([tech,connector,num('lan','Jumlah port LAN',256,true),text('kecepatanLan','Kecepatan port LAN'),num('pots','Jumlah port telepon (POTS)',64,true),select('wifi','Wi-Fi',['Tidak ada','Wi-Fi 4','Wi-Fi 5','Wi-Fi 6','Wi-Fi 6E','Wi-Fi 7','Lainnya']),text('kelasOptik','Kelas optik'),text('daya','Catu daya')]),'Port LAN berbeda dari port optik PON. Satu ONT dicatat sebagai satu titik layanan.'),
     'CPE':device('CPE Pelanggan Bisnis',active.concat([select('akses','Jenis akses',['Fiber / PON','Ethernet','Radio / wireless','Seluler','Lainnya']),text('antarmukaWan','Antarmuka / teknologi WAN'),num('lan','Jumlah port LAN',256,true),text('kecepatanLan','Kecepatan port LAN'),text('radio','Band / frekuensi radio (jika ada)'),text('antena','Antena / gain (jika ada)'),text('daya','Catu daya / PoE')]),'CPE dapat memakai fiber, Ethernet, atau radio. Isi bagian radio hanya bila digunakan.'),
-    'ROUTER':device('Router',active.concat([num('kapasitas','Jumlah port jaringan fisik',65536,true,true),text('ethernet','Port Ethernet dan kecepatannya'),text('sfp','Port SFP/SFP+ dan kecepatannya'),text('throughput','Kapasitas forwarding sesuai datasheet')],uplink,[text('daya','Catu daya')]),'Jumlah port bukan kapasitas core fiber. Kecepatan dan throughput mengikuti model perangkat.'),
+    'ROUTER':device('Router / MikroTik',active.concat([select('keluargaOs','Keluarga sistem operasi',['RouterOS 6','RouterOS 7','Lainnya'])],management,[num('kapasitas','Jumlah port jaringan fisik',65536,true,true),text('ethernet','Port Ethernet dan kecepatannya'),text('sfp','Port SFP/SFP+ dan kecepatannya'),text('throughput','Kapasitas forwarding sesuai datasheet')],uplink,[text('daya','Catu daya')]),'Jumlah port bukan kapasitas core fiber. Kecepatan dan throughput mengikuti model perangkat.'),
     'SWITCH':device('Switch',active.concat([num('kapasitas','Jumlah port jaringan fisik',65536,true,true),text('ethernet','Port Ethernet dan kecepatannya'),text('sfp','Port SFP/SFP+ dan kecepatannya'),num('poePorts','Jumlah port PoE',65536,true),num('poeBudgetW','Total anggaran PoE (watt)',100000,false)],uplink,[text('daya','Catu daya')]),'Port akses, uplink, dan anggaran PoE dicatat terpisah.'),
     'AP':device('Access Point',active.concat([select('wifi','Standar Wi-Fi',['Wi-Fi 4','Wi-Fi 5','Wi-Fi 6','Wi-Fi 6E','Wi-Fi 7','Lainnya']),text('band','Band frekuensi'),text('mimo','Konfigurasi MIMO'),num('lan','Jumlah port Ethernet',256,true),text('kecepatanLan','Kecepatan port Ethernet'),text('daya','Catu daya / PoE'),select('penempatan','Penempatan',['Indoor','Outdoor'])]),'AP dicatat berdasarkan radio dan Ethernet, tanpa kolom splitter.'),
     'HTB':device('HTB / Media Converter',active.concat([select('serat','Tipe fiber',['Single-mode','Multi-mode']),select('mode','Mode transmisi',['BiDi / single fiber','Dual fiber']),connector,text('panjangGelombang','TX / RX wavelength (nm)'),num('jangkauanKm','Jangkauan nominal (km)',1000,false),text('kecepatan','Kecepatan media converter'),text('pasangan','ID / model pasangan'),text('daya','Catu daya')]),'Jangkauan nominal dan wavelength dicatat dari datasheet, bukan dari jarak GPS.'),
-    'OLT':device('OLT',active.concat([tech,text('kelasOptik','Kelas modul optik / SFP')],uplink,[text('daya','Catu daya')]),'Jumlah PON berasal dari konfigurasi rak, slot, dan board di bawah. Batas optik mengikuti modul yang digunakan.'),
+    'OLT':device('OLT',active.concat(management,[tech,text('kelasOptik','Kelas modul optik / SFP')],uplink,[text('daya','Catu daya')]),'Jumlah PON berasal dari konfigurasi rak, slot, dan board di bawah. Batas optik mengikuti modul yang digunakan.'),
     'DATA CENTER / POP':device('Data Center / POP',[text('pemilik','Pemilik / pengelola lokasi'),text('kodeSite','Kode site'),num('jumlahRak','Jumlah rak fisik',10000,true),text('daya','Sumber daya / UPS'),text('grounding','Grounding / proteksi'),text('pendingin','Pendingin / ventilasi'),text('merek','Merek & tipe OLT gabungan (data lama / opsional)')],'Lokasi POP bukan sebuah mesin OLT. Konfigurasi OLT gabungan lama tetap dapat dikelola di bagian kompatibilitas.')
   };
 })();
+
+function gisInventoryHostValid_(value){
+  var host=String(value||'');if(!host||host.length>253)return false;
+  if(/^\d+(?:\.\d+){3}$/.test(host))return host.split('.').every(function(p){return /^(0|[1-9]\d{0,2})$/.test(p)&&Number(p)<=255;});
+  if(/^[\d.]+$/.test(host))return false;
+  return host.split('.').every(function(label){return label.length>0&&label.length<=63&&/^[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?$/.test(label);});
+}
 
 // Device specifications are validated inside the existing locked GIS transaction.
 function gisValidateDeviceSpec_(st,node,data,create){
@@ -464,6 +472,7 @@ function gisValidateDeviceSpec_(st,node,data,create){
       var n=Number(value);if(!Number.isFinite(n)||n<f.min||n>f.max||(f.integer&&!Number.isInteger(n)))throw new Error(f.label+': isi '+(f.integer?'bilangan bulat':'angka')+' antara '+f.min+' dan '+f.max+'.');fields[f.key]=n;
     }else{
       if(value.length>(f.maxLength||240))throw new Error(f.label+' terlalu panjang.');
+      if(f.type==='host'&&!gisInventoryHostValid_(value))throw new Error(f.label+': gunakan IPv4 atau hostname tanpa URL, port, atau kredensial.');
       if(f.type==='select'&&f.options.indexOf(value)<0)throw new Error(f.label+': pilihan tidak valid.');
       if(f.type==='cable'&&!gisFind_(st.kabel,'ID_Kabel',value))throw new Error('Kabel terkait tidak ditemukan. Muat ulang peta.');
       fields[f.key]=value;
@@ -472,6 +481,7 @@ function gisValidateDeviceSpec_(st,node,data,create){
   Object.keys(raw.fields).forEach(function(key){if(!allowed[key])throw new Error('Kolom spesifikasi tidak sesuai jenis perangkat: '+key);});
   if(raw.fields.catatan!==undefined&&typeof raw.fields.catatan!=='string')throw new Error('Catatan spesifikasi harus berupa teks.');
   fields.catatan=gisText_(raw.fields.catatan);if(fields.catatan.length>2000)throw new Error('Catatan spesifikasi maksimal 2000 karakter.');
+  if(kind==='ROUTER'&&/^RouterOS [67]$/.test(fields.keluargaOs||'')&&fields.versiFirmware&&!new RegExp('^'+fields.keluargaOs.slice(-1)+'(?:\\.|$)').test(fields.versiFirmware))throw new Error('Versi RouterOS tidak sesuai keluarga sistem operasi yang dipilih.');
   if(fields.poePorts!==undefined&&fields.poePorts!==''&&Number(fields.poePorts)>Number(fields.kapasitas))throw new Error('Jumlah port PoE melebihi jumlah port fisik.');
   if(kind==='CLOSURE / SPLICING'&&Number(fields.tray)>0&&Number(fields.corePerTray)>0&&Number(fields.kapasitas)>Number(fields.tray)*Number(fields.corePerTray))throw new Error('Kapasitas sambungan melebihi kapasitas tray yang diisi.');
   if(fields.kapasitas!==undefined){

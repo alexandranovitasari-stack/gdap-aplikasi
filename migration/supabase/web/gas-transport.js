@@ -19,7 +19,7 @@
   if(method==='panggilDenganAkses'&&args[1]==='getGisFrontendBundle'){
    const key=args[2]&&args[2][0];
    if(!['network-ui-v1','core-editor-v1'].includes(key))throw failure('Paket tidak dikenal.','INVALID_BUNDLE');
-   const response=await root.fetch('./modules/'+key+'.json',{credentials:'same-origin'});
+   const response=await root.fetch('./modules/'+key+'.json?v=20261204-inventory',{credentials:'same-origin'});
    if(!response.ok)throw failure('Paket antarmuka gagal dimuat.','BUNDLE_FAILED');
    return response.json();
   }

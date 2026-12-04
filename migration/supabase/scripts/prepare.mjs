@@ -48,7 +48,8 @@ const reportPhotosRevision=hash(await readFile(path.join(root,'web/report-photo-
 html=html.slice(0,reportEnd)+'<script src="./report-validation.js"></script>\n<script src="./report-photo-drafts.js?v='+reportPhotosRevision+'"></script>\n<script src="./report-forms.js?v='+reportFormsRevision+'"></script>\n<script src="./work-order-timeline.js"></script>\n'+html.slice(reportEnd);
 html=html.slice(0,bodyEnd)+'<script src="./migration-overrides.js"></script>\n<script src="./maintenance.js"></script>\n<script src="./photo-refresh.js"></script>\n<script src="./ticket-ui.js"></script>\n<script src="./ticket-forms.js"></script>\n<script src="./psb-forms.js"></script>\n<script src="./staff-forms.js"></script>\n<script src="./voice-settings.js?v=20261129-verify-mask"></script>\n<script src="./command-center.js?v=20261129"></script>\n<link rel="stylesheet" href="./command-center.css?v=20261129">\n<script src="./work-inbox.js?v=20261129"></script>\n<link rel="stylesheet" href="./work-inbox.css?v=20261128">\n<link rel="stylesheet" href="./application-theme.css">\n'+html.slice(bodyEnd);
 // Install before the original scripts: existing gdapRun and callback contracts remain intact.
-html=html.replace('<head>','<head>\n<script src="./config.js"></script>\n<script src="./gas-transport.js"></script>');
+const transportRevision=hash(await readFile(path.join(root,'web/gas-transport.js'),'utf8')).slice(0,16);
+html=html.replace('<head>','<head>\n<script src="./config.js"></script>\n<script src="./gas-transport.js?v='+transportRevision+'"></script>');
 const mapLocationRevision=hash(await readFile(path.join(root,'web/map-location.js'),'utf8')).slice(0,16);
 html=html.replace('<head>','<head>\n<script src="./map-location.js?v='+mapLocationRevision+'"></script>');
 // Preserve old ?page= links while serving the same standalone source views.
