@@ -1,0 +1,3 @@
+migration/supabase/android/gradlew text eol=lf
+migration/supabase/android/gradlew.bat text eol=crlf
+migration/supabase/android/gradle/wrapper/gradle-wrapper.jar binary

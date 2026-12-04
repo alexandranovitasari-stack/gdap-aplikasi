@@ -6,10 +6,14 @@ Sumber kerja ini mengikuti sumber aktif GDAP, dengan backend `ynfqolxzidbjvrujkb
 
 ## Mulai bekerja
 
-1. Pasang Node.js 22 atau lebih baru dan Git. Clone repository privat ini menggunakan akun GitHub yang diberi akses.
+1. Pasang Node.js LTS versi 22 atau lebih baru dan Git di laptop sendiri. Terima undangan repository privat memakai akun GitHub pribadi. Clone dengan `git clone https://github.com/hendriknurdiansah5-pixel/gdap-workspace.git`, lalu `cd gdap-workspace`. Panduan rinci: [PANDUAN-ANAK-MAGANG.txt](PANDUAN-ANAK-MAGANG.txt).
 2. Buka folder hasil clone di VS Code. Jalankan `npm.cmd run build`.
 3. Jalankan `npm.cmd start`, lalu buka `http://localhost:4174/`. Akun uji diberikan pemilik melalui jalur terpisah.
-4. Jalankan `npm.cmd test`. Rangkaian yang memerlukan arsip privat atau APK rilis diperiksa oleh pemilik saat menyiapkan rilis.
+4. Jalankan `npm.cmd test` dan `npm.cmd run test:android-source`. Rangkaian yang memerlukan arsip privat atau APK rilis diperiksa oleh pemilik saat menyiapkan rilis.
+
+Laptop pemilik tidak perlu menyala untuk menjalankan salinan ini. Backend DEV berada di server; internet diperlukan untuk login dan mengakses data. `localhost` menunjuk laptop yang menjalankan preview.
+
+Jika sudah mengedit kode, simpan dan commit perubahan pada branch sendiri sebelum memperbarui `main`. Jangan memakai `reset --hard`, menghapus folder kerja, atau menimpa berkas untuk memaksa pembaruan.
 
 ## Mengerjakan fitur dan mengirim hasil
 

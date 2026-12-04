@@ -1,0 +1,345 @@
+PANDUAN PENGEMBANGAN GDAP UNTUK ANAK MAGANG
+Windows + VS Code | Repository privat GDAP DEV | 4 Desember 2026
+
+Mulai dari tahap A. Selesaikan web di laptop sebelum masuk ke tahap Android.
+Tidak perlu mengerjakan semua bagian dalam satu hari.
+
+ISTILAH SEDERHANA
+
+VS Code: tempat membaca dan mengedit kode.
+Terminal: tempat mengetik perintah untuk menjalankan pekerjaan.
+Node.js: alat untuk menjalankan skrip pengembangan web GDAP.
+Build: merakit sumber menjadi berkas yang bisa dijalankan.
+Test: pemeriksaan otomatis terhadap perilaku kode.
+Preview: tampilan percobaan di browser laptop.
+Backend: server yang mengurus akun, data dan aturan aplikasi.
+DEV/staging: lingkungan percobaan, terpisah dari GDAP utama.
+APK: berkas aplikasi Android yang dapat dipasang pada HP.
+Git: pencatat perubahan kode. GitHub: tempat menyimpan dan meninjau kode bersama.
+
+A. ALAT YANG DIBUTUHKAN
+
+Untuk mengerjakan web sekarang:
+1. VS Code, yang sudah dipakai.
+2. Node.js versi LTS, minimal versi 22 untuk paket ini.
+   Unduh dari https://nodejs.org/en/download
+   Pada Windows gunakan installer .msi yang sesuai laptop.
+   npm ikut Node.js; tidak perlu dipasang terpisah.
+   Paket web ini tidak membutuhkan Python, Visual Studio Build Tools,
+   atau langkah tambahan native-module tools untuk menjalankan build-nya.
+3. Browser Chrome atau Edge untuk membuka hasil percobaan.
+4. Internet untuk mengakses backend DEV dan login.
+5. Akses repository GitHub privat GDAP serta akun login DEV dari pemilik.
+
+Untuk kolaborasi melalui repository:
+6. Git for Windows: https://git-scm.com/install/windows
+7. Akun GitHub pribadi yang diberi akses repository privat oleh pemilik.
+   ZIP tetap bisa dipakai sebelum akses GitHub disiapkan.
+
+Untuk membuat APK, tambahkan nanti:
+8. Android Studio: https://developer.android.com/studio/
+   Dipakai untuk menyiapkan Android SDK dan JDK, meskipun mengedit kode
+   sehari-hari tetap dilakukan lewat VS Code.
+9. Android SDK Platform 37, sesuai compileSdk proyek ini, serta SDK Tools
+   yang diminta saat sinkronisasi. Kelola melalui SDK Manager Android Studio.
+10. HP Android dan kabel USB data untuk pengujian langsung.
+    HP tidak diperlukan hanya untuk membuat berkas APK.
+
+Android Studio menyediakan JDK/JBR. Gradle Wrapper sudah ada di paket;
+tidak perlu memasang Gradle global. Ekstensi Copilot/Codex bersifat opsional.
+Backend dan pengaturan provider DEV dikelola bersama pemilik; tidak perlu
+membuat Supabase atau LiveKit baru sendiri untuk mulai mengedit tampilan.
+
+B. PERIKSA INSTALASI DI VS CODE
+
+Setelah memasang Node.js/Git, tutup lalu buka kembali VS Code agar PATH baru
+terbaca. Simpan berkas yang sedang diedit sebelum menutup.
+
+Pilih menu Terminal > New Terminal.
+Ketik perintah satu per satu, lalu tekan Enter setelah setiap baris:
+
+node --version
+npm.cmd --version
+git --version
+
+Hasil yang benar: masing-masing menampilkan nomor versi.
+Node harus v22 atau lebih baru. Nomor versi antar-laptop tidak harus persis
+sama, tetapi gunakan versi LTS yang didukung proyek.
+
+Jika muncul "not recognized": alat belum terpasang atau terminal belum
+membaca PATH yang baru. Buka ulang VS Code dan periksa instalasinya.
+Jika npm ditolak PowerShell, gunakan npm.cmd seperti contoh panduan ini.
+Tidak perlu mengubah Execution Policy Windows hanya untuk menjalankan npm.
+
+C. AMBIL KODE DARI GITHUB DI LAPTOP SENDIRI
+
+1. Pemilik mengundang akun GitHub pribadi anak magang ke repository privat.
+2. Anak magang menerima undangan menggunakan akun yang diundang.
+3. Buka VS Code di laptop anak magang, lalu Terminal > New Terminal.
+4. Masuk ke folder tempat menyimpan proyek, lalu jalankan:
+
+git clone https://github.com/hendriknurdiansah5-pixel/gdap-workspace.git
+cd gdap-workspace
+
+5. Bila diminta login, gunakan akun GitHub anak magang, bukan akun pemilik.
+   Ikuti autentikasi browser/Git Credential Manager. Jangan kirim token.
+6. Di VS Code pilih File > Open Folder, lalu pilih gdap-workspace hasil clone.
+7. Buka terminal baru di folder proyek. Periksa:
+
+Test-Path .\package.json
+
+Harus True. Di folder yang benar ada package.json, development.json, dev,
+migration, README.md dan PANDUAN-ANAK-MAGANG.txt.
+
+Jika sebelumnya memakai ZIP, clone ke folder baru. Pertahankan folder lama
+dan pindahkan hanya perubahan fitur yang telah dibandingkan, bukan seluruh
+konfigurasi atau hasil build. Jangan menimpa perubahan yang belum disimpan.
+
+Jika Repository not found: periksa URL, akun GitHub dan undangan akses.
+Repository privat tidak memerlukan akses ke laptop pemilik atau Live Share.
+
+D. RAKIT WEB PERTAMA KALI
+
+Dari terminal pada folder utama paket:
+
+npm.cmd run build
+
+Tunggu proses selesai. Pada akhir keluaran seharusnya ada:
+STAGING BUILD: ynfqolxzidbjvrujkbda; tidak dipublikasikan.
+
+Artinya web sudah dirakit untuk backend DEV. Ini belum memublikasikan situs.
+Tidak perlu npm install untuk paket web ini; skripnya memakai modul bawaan
+Node.js dan package.json tidak mendeklarasikan dependensi npm tambahan.
+
+Jika ada pesan error, berhenti di langkah ini. Catat perintah dan pesan error
+lengkap. Jangan mencoba mengarahkannya ke backend utama.
+
+E. PERIKSA TES OTOMATIS
+
+Jalankan satu per satu:
+
+npm.cmd test
+npm.cmd run test:android-source
+
+Tunggu sampai selesai. Perhatikan bagian akhir: fail harus 0.
+Repository saat diperiksa pengelola: 353 tes tim dan 3 tes kelengkapan
+Android lulus. Jumlah bisa berubah bila tes baru ditambahkan secara sah.
+Tes android-source memeriksa kelengkapan sumber, wrapper dan target DEV;
+ini bukan pengganti build Android atau pengujian suara pada HP.
+
+F. JALANKAN DAN BUKA DI BROWSER
+
+Pada terminal folder utama:
+
+npm.cmd start
+
+Biarkan terminal ini tetap berjalan. Buka Chrome/Edge, lalu ketik:
+http://localhost:4174/
+
+Login menggunakan akun DEV dari pemilik. Jangan memakai password karyawan
+utama. Akun DEV bukan akun GitHub.
+
+Jika port sudah dipakai / EADDRINUSE:
+Gunakan terminal yang tidak sedang menjalankan server, lalu ketik:
+
+$env:GDAP_PREVIEW_PORT='4175'
+npm.cmd start
+
+Kemudian buka http://localhost:4175/.
+Jangan mematikan semua proses Node karena bisa ada pekerjaan lain.
+
+Untuk menghentikan server: klik terminal server, tekan Ctrl+C.
+Jika ditanya Terminate batch job (Y/N)?, ketik Y dan Enter.
+Menutup server membuat preview lokal berhenti; itu normal.
+
+G. POLA KERJA SAAT MENGUBAH FITUR
+
+1. Pilih SATU perubahan kecil yang sudah disepakati dengan pemilik.
+   Untuk membuat branch kerja sendiri dari hasil clone, jalankan:
+   git switch -c fitur/communication-center-nama
+   Ganti nama di akhir dengan nama/inisial anak magang.
+2. Catat tampilan/perilaku sebelum diubah.
+3. Edit berkas sumber melalui Explorer VS Code.
+4. Simpan dengan Ctrl+S.
+5. Buka terminal kedua dengan tombol + pada panel Terminal.
+   Pastikan terminal kedua berada di folder utama yang berisi package.json.
+6. Jalankan npm.cmd run build pada terminal kedua.
+7. Muat ulang browser dengan Ctrl+R, lalu coba perubahan.
+8. Jalankan tes yang sesuai dan catat hasilnya.
+9. Kirim screenshot sebelum/sesudah serta daftar berkas yang berubah.
+
+Lokasi sumber relatif dari folder utama paket:
+- migration/supabase/app-source: template tampilan dan logika aplikasi.
+- migration/supabase/web: modul JavaScript/CSS web.
+- migration/supabase/functions: handler API/server.
+- migration/supabase/android: sumber aplikasi Android.
+
+Jangan mengedit site/dist atau folder build sebagai sumber fitur.
+Itu hasil rakitan dan dapat ditimpa saat build berikutnya.
+Tidak semua perubahan web memerlukan build APK: perubahan Java/Kotlin,
+manifest atau resource native Android memerlukan build APK baru.
+
+H. MEMBUAT APK DENGAN KODE YANG DIEDIT DI VS CODE
+
+Kerjakan bagian ini setelah web berhasil dibuka dan login di laptop.
+
+Persiapan satu kali:
+1. Pasang Android Studio dari situs resmi.
+2. Di Android Studio pilih Open, lalu pilih folder Android di dalam paket:
+   migration/supabase/android
+3. Tunggu sinkronisasi Gradle. Proses awal memerlukan internet dan bisa lama.
+4. Di SDK Manager pasang Android SDK Platform 37 dan terima lisensi SDK
+   yang diminta. Pasang Platform-Tools jika akan memakai USB/ADB.
+5. Gunakan JDK bawaan Android Studio yang kompatibel. Pengujian pengelola
+   memakai JBR 25.0.3, Gradle 9.8.1 dan AGP 9.2.1. Tidak perlu mengubah versi
+   Gradle/AGP untuk sekadar mencoba build paket ini.
+
+Kembali ke terminal VS Code pada folder utama paket. Contoh berikut memakai
+lokasi instalasi Android Studio standar Windows; sesuaikan bila berbeda.
+
+$env:JAVA_HOME='C:\Program Files\Android\Android Studio\jbr'
+$env:ANDROID_HOME=Join-Path $env:LOCALAPPDATA 'Android\Sdk'
+Test-Path "$env:JAVA_HOME\bin\java.exe"
+Test-Path $env:ANDROID_HOME
+
+Dua pemeriksaan terakhir harus True. Jika False, periksa lokasi instalasi;
+jangan menyalin path laptop pemilik yang belum tentu sama.
+
+Masuk ke folder Android dan jalankan:
+
+cd .\migration\supabase\android
+.\gradlew.bat assembleDebug --max-workers=1
+
+Tunggu sampai ada BUILD SUCCESSFUL. Untuk pemeriksaan kode Android:
+
+.\gradlew.bat lintDebug --max-workers=1
+
+APK universal berada relatif dari folder Android:
+app/build/outputs/apk/debug/app-universal-debug.apk
+
+ID aplikasi DEV: id.gdap.woabsensi.dev.
+Paket ini tidak memerlukan google-services.json untuk kompilasi. Tanpa
+Firebase DEV yang dikonfigurasi, push Firebase belum bisa diuji.
+
+Jika gradlew.bat tidak ditemukan, periksa folder terminal dan pastikan
+memakai ZIP perbaikan yang diekstrak lengkap.
+Jika JAVA_HOME invalid, perbaiki lokasi JDK. Jika SDK location not found,
+periksa ANDROID_HOME dan SDK Manager. Jangan memasukkan local.properties
+milik laptop lain ke Git.
+
+I. BATAS PENGUJIAN APK SAAT INI
+
+Build APK berhasil tidak sama dengan aplikasi sudah berfungsi di HP.
+Saat panduan ini dibuat, alamat web DEV HTTPS belum tersedia.
+woWebUrl masih https://gdap-team-development.invalid/ sebagai penanda.
+Jadi APK hasil build saat ini belum bisa membuka halaman kerja tersebut.
+
+Pemilik perlu menyiapkan URL web DEV yang valid. Setelah alamat diberikan,
+dari folder Android jalankan:
+
+.\gradlew.bat assembleDebug -PwoWebUrl=https://ALAMAT-WEB-DEV/ --max-workers=1
+
+ALAMAT-WEB-DEV wajib diganti alamat yang benar, bukan diketik apa adanya.
+Endpoint API tetap project Supabase DEV ynfqolxzidbjvrujkbda.
+localhost pada HP berarti HP itu sendiri, bukan laptop anak magang.
+Panduan awal ini tidak mengharuskan emulator; uji fisik dapat dilakukan
+setelah alamat DEV serta izin perangkat siap.
+
+J. STATUS WALKIE TALKIE DAN PEMBAGIAN TUGAS
+
+Yang dapat dilanjutkan anak magang:
+- Tampilan kanal dan tombol tahan-bicara.
+- Indikator terhubung, sedang bicara, sibuk dan gagal koneksi.
+- Perilaku tombol saat ditekan/dilepas serta penanganan error.
+- Pengujian antarmuka dengan data/provider palsu dan laporan hasilnya.
+
+Yang perlu dikoordinasikan dengan pengelola:
+- URL web DEV HTTPS agar APK bisa membuka halaman kerja.
+- Konfigurasi provider LiveKit uji dan secret di server.
+- Penyelarasan gateway Walkie dengan protokol floor control v2.
+- Pengaktifan yang terkontrol dan uji audio dua perangkat.
+
+Status pemeriksaan terakhir: fungsi SQL floor v2 ada di DEV, flag masih false,
+gateway DEV masih versi 1. Menghapus penolakan server tidak membuat kontrol
+giliran otomatis aman. Folder referensi-pengelola berisi bahan review,
+bukan fitur yang otomatis aktif setelah build.
+
+Tidak perlu membuat akun provider berbayar atau memasukkan secret server
+ke VS Code atas inisiatif sendiri untuk menyelesaikan tugas antarmuka.
+
+K. LAPORAN HASIL YANG DIKIRIM KE PEMILIK
+
+Salin dan isi format ini:
+
+Nama tugas:
+Tanggal:
+Paket/branch yang digunakan:
+Berkas sumber yang diubah:
+Perilaku sebelum diubah:
+Perilaku setelah diubah:
+Perintah build dan hasil:
+Perintah tes dan jumlah gagal:
+Langkah uji manual:
+Screenshot sebelum/sesudah:
+Bagian yang belum bisa diuji dan alasannya:
+Pesan error lengkap bila ada:
+
+Jangan menulis password, token atau API secret dalam laporan/screenshot.
+Jika kirim ZIP sumber, keluarkan build/, .gradle/, .kotlin/, node_modules/,
+local.properties, APK, keystore, google-services.json dan data pelanggan.
+APK uji, jika memang diminta, dikirim terpisah dengan identitas versi jelas.
+
+Jika sudah memiliki akses GitHub, gunakan branch tugas dan Pull Request
+sesuai arahan pemilik. Mengirim atau menggabungkan kode bukan izin untuk
+merilis ke GDAP utama. Jangan menimpa database utama dengan data DEV.
+
+Contoh mengirim hasil melalui Git (dari folder utama proyek):
+
+git status
+git diff
+git add migration/supabase/app-source/Komando.html
+git commit -m "Jelaskan perubahan Communication Center"
+git push -u origin fitur/communication-center-nama
+
+Baris git add di atas adalah contoh untuk perubahan Komando.html saja.
+Sebutkan berkas yang benar-benar dikerjakan, jangan menambahkan seluruh
+folder tanpa pemeriksaan. Nama branch pada push harus sama dengan branch
+kerja yang dibuat sebelumnya. git diff tidak menampilkan berkas baru yang
+belum dilacak; periksa berkas baru yang ditampilkan git status secara manual.
+
+Setelah push, buka repository GitHub, pilih Compare & pull request,
+arahkan base ke main dan compare ke branch tugas, isi ringkasan serta
+hasil uji, lalu Create pull request. Pemilik meninjau sebelum merge.
+Jangan melakukan git push --force atau merge ke main sendiri.
+
+Untuk mengambil perbaikan terbaru saat memulai tugas berikutnya:
+pastikan perubahan tugas sebelumnya sudah tersimpan di branch dan dikirim.
+Kemudian git switch main, git pull --ff-only, dan buat branch tugas baru.
+Jika Git menolak berpindah karena ada perubahan lokal, berhenti dan simpan
+perubahan tersebut terlebih dahulu; jangan memaksakan dengan reset --hard.
+
+L. TARGET PERTAMA YANG PALING SEDERHANA
+
+Untuk sekarang, cukup selesaikan empat hal ini:
+1. Node.js terbaca pada terminal VS Code.
+2. npm.cmd run build berhasil.
+3. Preview localhost bisa dibuka dan akun DEV bisa login.
+4. Kirim screenshot hasil login dan bagian akhir hasil tes.
+
+Setelah empat hal ini berhasil, lanjutkan satu perubahan UI kecil.
+Build Android dikerjakan sesudah alur web dipahami.
+
+RUJUKAN RESMI
+
+Node.js dan npm:
+https://docs.npmjs.com/downloading-and-installing-node-js-and-npm/
+Git Windows:
+https://git-scm.com/install/windows
+Android Studio:
+https://developer.android.com/studio/
+Pengaturan JDK Android:
+https://developer.android.com/build/jdks
+SDK Manager:
+https://developer.android.com/studio/intro/update
+Gradle Wrapper:
+https://docs.gradle.org/current/userguide/gradle_wrapper.html

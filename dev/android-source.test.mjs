@@ -1,0 +1,16 @@
+import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs/promises';
+const android=new URL('../migration/supabase/android/',import.meta.url);
+test('every local manifest component has Java or Kotlin source',async()=>{
+ const manifest=await fs.readFile(new URL('app/src/main/AndroidManifest.xml',android),'utf8');
+ const names=[...manifest.matchAll(/android:name="\.([A-Za-z0-9_]+)"/g)].map(m=>m[1]);assert(names.length>0);
+ for(const name of names){let found=false;for(const ext of ['java','kt']){try{await fs.access(new URL('app/src/main/java/id/gdap/woabsensi/'+name+'.'+ext,android));found=true;}catch{}}
+ assert(found,'Missing Android source: '+name);}
+});
+test('Gradle Wrapper is complete',async()=>{
+ for(const rel of ['gradlew','gradlew.bat','gradle/wrapper/gradle-wrapper.jar','gradle/wrapper/gradle-wrapper.properties'])assert((await fs.stat(new URL(rel,android))).size>0,'Missing wrapper: '+rel);
+});
+test('Android defaults keep the DEV application and backend separate',async()=>{
+ const build=await fs.readFile(new URL('app/build.gradle',android),'utf8');const props=await fs.readFile(new URL('gradle.properties',android),'utf8');
+ assert.match(build,/applicationId 'id\.gdap\.woabsensi\.dev'/);assert.match(props,/woApiUrl=https:\/\/ynfqolxzidbjvrujkbda\.supabase\.co\//);
+ assert(!props.includes('jyhiiraqabfmsvvoqyqf'));assert(!props.includes('https://gdap-workspace.movingdrum16.chatgpt.site'));
+});

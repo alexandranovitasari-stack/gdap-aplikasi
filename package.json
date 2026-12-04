@@ -4,7 +4,8 @@
   "scripts": {
     "build": "node dev/build.mjs",
     "start": "node dev/preview.mjs",
-    "test": "node dev/test.mjs"
+    "test": "node dev/test.mjs",
+    "test:android-source": "node --test dev/android-source.test.mjs"
   },
   "engines": {
     "node": ">=22"
