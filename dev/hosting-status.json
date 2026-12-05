@@ -1,0 +1,19 @@
+{
+  "date": "2026-12-05",
+  "environment": "staging",
+  "webUrl": "https://gdap-dev-team.movingdrum16.chatgpt.site",
+  "siteProjectId": "appgprj_6b1392598f00819185070bc9baaf5868",
+  "siteVersion": 1,
+  "siteSourceCommit": "9878b2cc6785dc2955c54a83b6f399c766599ed8",
+  "deploymentId": "appgdep_6b139442a530819199fdd803d538547f",
+  "deploymentStatus": "succeeded",
+  "apiProjectRef": "ynfqolxzidbjvrujkbda",
+  "apiVersion": 3,
+  "roomGatewayRelease": 2,
+  "floorProtocolActivated": false,
+  "webLoginPageVerified": true,
+  "loginApiVerified": true,
+  "authenticatedBrowserUiVerified": false,
+  "physicalApkVerified": false,
+  "primaryEnvironmentChanged": false
+}

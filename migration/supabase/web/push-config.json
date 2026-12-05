@@ -1,10 +1,5 @@
 {
-  "enabled": true,
-  "firebase": {
-    "apiKey": "AIzaSyBN1QkMympit5P_iZKwp5WjUnwqm8aniKw",
-    "projectId": "work-order-dan-absensi-isp",
-    "messagingSenderId": "466216863223",
-    "appId": "1:466216863223:web:35ad8d3ef9c15e54b05af2"
-  },
-  "vapidKey": "BFoImd6zfYrd8p6c7vnhCKkfn7KbRSy8bcQd2keazqvM2rfxyZvom__XN5LBvCPE_Me9gC9pIc01c1cx5bIzNIg"
+  "enabled": false,
+  "environment": "staging",
+  "reason": "Firebase DEV belum dikonfigurasi; kotak notifikasi tetap tersedia."
 }

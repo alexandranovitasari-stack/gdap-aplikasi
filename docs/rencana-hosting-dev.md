@@ -1,5 +1,7 @@
 # Rencana hosting web DEV
 
+Pembaruan pengelola 5 Desember 2026: host HTTPS sudah diterbitkan di https://gdap-dev-team.movingdrum16.chatgpt.site. Bagian di bawah merekam rencana Alexa sebelum penerapan; status/bukti terkini dan langkah tahap B tersedia pada [hasil penerapan](hosting-dev-20261205.md). Jangan membaca butir "belum disediakan" historis sebagai status saat ini.
+
 ## Status
 
 - Tahap persiapan A: siap

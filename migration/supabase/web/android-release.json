@@ -1,37 +1,7 @@
 {
   "applicationId": "id.gdap.woabsensi.dev",
-  "versionName": "0.9.19-supabase-dev",
-  "versionCode": 33,
-  "signingCertificateSha256": "4fa3e8b4e466c29b8139e5ba985386743058064a27598b0e405a5e87f768fc24",
+  "available": false,
   "notes": [
-    "Pembaruan APK tersedia melalui Pengaturan perangkat.",
-    "Pemilihan APK otomatis sesuai jenis prosesor HP.",
-    "Sesi dan draf dipertahankan saat aplikasi diperbarui tanpa dihapus."
-  ],
-  "artifacts": [
-    {
-      "abi": "arm64-v8a",
-      "url": "./releases/gdap-0.9.19-supabase-dev-arm64-v8a.apk",
-      "bytes": 15232280,
-      "sha256": "b0fe1fe544f91e12bbe39f3429e20f32c592f71ebc60a3d4edc8a750c0dcf9cf"
-    },
-    {
-      "abi": "armeabi-v7a",
-      "url": "./releases/gdap-0.9.19-supabase-dev-armeabi-v7a.apk",
-      "bytes": 13177660,
-      "sha256": "156bc0e9440461483d126b87e7cde7bef86de38b4b0ff890a0f50b7ed138fcdf"
-    },
-    {
-      "abi": "x86_64",
-      "url": "./releases/gdap-0.9.19-supabase-dev-x86_64.apk",
-      "bytes": 16604048,
-      "sha256": "069159efad367df308300bad96db7aecbb6f9b13b2507263bf1959d60184c612"
-    },
-    {
-      "abi": "x86",
-      "url": "./releases/gdap-0.9.19-supabase-dev-x86.apk",
-      "bytes": 14297509,
-      "sha256": "2e24d2ab1f4ba088af62d7ff08c1d90991f6425c124a13ab4e2055dacf69bee6"
-    }
+    "Rilis unduhan APK DEV belum diterbitkan."
   ]
 }

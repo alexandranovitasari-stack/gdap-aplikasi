@@ -6,5 +6,7 @@
   "automaticDeployment": false,
   "mediaProviderConfigured": false,
   "realDataSnapshot": true,
-  "androidApplicationId": "id.gdap.woabsensi.dev"
+  "androidApplicationId": "id.gdap.woabsensi.dev",
+  "webUrl": "https://gdap-dev-team.movingdrum16.chatgpt.site",
+  "siteProjectId": "appgprj_6b1392598f00819185070bc9baaf5868"
 }

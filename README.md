@@ -1,5 +1,7 @@
 # GDAP DEV
 
+Web HTTPS DEV: **https://gdap-dev-team.movingdrum16.chatgpt.site**. Baca [hasil penerapan dan langkah uji APK Alexa](docs/hosting-dev-20261205.md). Gunakan akun DEV; provider Walkie dan pengujian HP belum otomatis selesai karena URL sudah tersedia.
+
 ## Mulai tugas anak magang
 
 1. Baca [daftar tugas dan urutan pengerjaan](TUGAS-ANAK-MAGANG.md), mulai **Tugas 01**.

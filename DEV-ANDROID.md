@@ -16,8 +16,10 @@ konfigurasi utama ke paket DEV.
 
 ## Kesiapan yang belum terbukti
 
-- Alamat web untuk HP masih `https://gdap-team-development.invalid/`. Itu adalah
-  penanda `.invalid`, bukan halaman DEV yang dapat dibuka dari Android.
+- Web DEV tersedia di https://gdap-dev-team.movingdrum16.chatgpt.site dan
+  `woWebUrl` pada sumber sudah diperbarui. [Bukti penerapan](docs/hosting-dev-20261205.md)
+  mencatat pemeriksaan halaman login dan API; instalasi/login APK fisik
+  dengan URL baru masih perlu diuji oleh Alexa.
 - Provider media/Walkie DEV belum siap pada pemeriksaan 5 Desember 2026.
 - APK belum dibuktikan dipasang pada HP fisik dalam pemeriksaan checkpoint
   tersebut.

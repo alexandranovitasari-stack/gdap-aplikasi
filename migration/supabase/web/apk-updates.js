@@ -1,6 +1,6 @@
 (function(root){
  'use strict';
- const doc=root.document,origin='https://gdap-team-development.invalid',labels={'arm64-v8a':'Android 64-bit','armeabi-v7a':'Android 32-bit','x86_64':'Android x86 64-bit','x86':'Android x86 32-bit'};
+ const doc=root.document,origin='https://gdap-dev-team.movingdrum16.chatgpt.site',labels={'arm64-v8a':'Android 64-bit','armeabi-v7a':'Android 32-bit','x86_64':'Android x86 64-bit','x86':'Android x86 32-bit'};
  let latest,busy=false,message='Tekan Periksa pembaruan untuk memuat versi APK terbaru.';
  const node=(tag,text,cls='')=>{const e=doc.createElement(tag);e.textContent=text;e.className=cls;return e;};
  function draw(){for(const container of doc.querySelectorAll('[data-apk-updates]')){
@@ -24,7 +24,7 @@
   }
   container.replaceChildren(body);
  }}
- async function refresh(){if(busy)return;busy=true;draw();try{const response=await root.fetch(origin+'/android-release.json',{cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(15000)});if(!response.ok)throw Error();const text=await response.text();if(text.length>32768)throw Error();latest=root.GDAP_APK_POLICY.release(JSON.parse(text),origin);message='Pemeriksaan pembaruan selesai.';}catch{latest=null;message='Pembaruan belum dapat diperiksa. Periksa internet lalu coba lagi.';}finally{busy=false;draw();}}
+ async function refresh(){if(busy)return;busy=true;draw();try{const response=await root.fetch(origin+'/android-release.json',{cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(15000)});if(!response.ok)throw Error();const text=await response.text();if(text.length>32768)throw Error();const data=JSON.parse(text);if(data.available===false){latest=null;message='Pembaruan APK DEV belum diterbitkan.';return;}latest=root.GDAP_APK_POLICY.release(data,origin);message='Pemeriksaan pembaruan selesai.';}catch{latest=null;message='Pembaruan belum dapat diperiksa. Periksa internet lalu coba lagi.';}finally{busy=false;draw();}}
  root.GDAP_APK_UPDATE=Object.freeze({check:refresh,deviceChanged:draw});
  root.loadDeviceSettings=()=>{root.GDAP_PUSH?.settings(doc.getElementById('personalDeviceNotifications'));draw();};
  doc.addEventListener('DOMContentLoaded',draw);

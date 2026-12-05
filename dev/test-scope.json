@@ -44,7 +44,8 @@
     "work-inbox-ui.test.mjs",
     "work-order-start.test.mjs",
     "work-order-timeline.test.mjs",
-    "asset-inventory.test.mjs"
+    "asset-inventory.test.mjs",
+    "dev-public-assets.test.mjs"
   ],
   "managerOnly": [
     "apk-updates.test.mjs",
