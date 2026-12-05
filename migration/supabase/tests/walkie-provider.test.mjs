@@ -2,7 +2,7 @@ import test from 'node:test';import assert from 'node:assert/strict';import {web
 import {walkiePublisherToken,cleanupWalkieFloor} from '../functions/_shared/walkie-provider.mjs';
 import {createRoomHandler} from '../functions/gdap-voice-rooms/handler.mjs';
 const room='11111111-1111-4111-8111-111111111111',identity='22222222-2222-4222-8222-222222222222',burst='33333333-3333-4333-8333-333333333333',lease='44444444-4444-4444-8444-444444444444';
-const credentials={serverUrl:'wss://gdap-dev-unconfigured.livekit.cloud',apiKey:'APISYNTHETIC123',apiSecret:'SYNTHETIC-PRIVATE-SECRET-123456'};
+const credentials={serverUrl:'wss://gdap-team-dev-enwiygsx.livekit.cloud',apiKey:'APISYNTHETIC123',apiSecret:'SYNTHETIC-PRIVATE-SECRET-123456'};
 const context={purpose:'walkie-publisher-v2',room,identity,burstId:burst,issuedAt:1000,tokenExpiresAt:1006,credentials};
 test('walkie publisher token is microphone-only, subscribe-disabled, per-burst and expires in six seconds',async()=>{
  const result=await walkiePublisherToken(context,{cryptoImpl:webcrypto,now:()=>1000000});

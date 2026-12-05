@@ -91,7 +91,7 @@ class VoiceCallService : Service() {
                 ownsLeg=true;lastServer=SystemClock.elapsedRealtime()
                 launch {heartbeatLoop()}
                 val grant=api("voice_token")
-                if(grant.optString("serverUrl")!="wss://gdap-dev-unconfigured.livekit.cloud"||grant.optString("token").length !in 20..8192)throw IllegalStateException()
+                if(grant.optString("serverUrl")!="wss://gdap-team-dev-enwiygsx.livekit.cloud"||grant.optString("token").length !in 20..8192)throw IllegalStateException()
                 ensureActive()
                 val connectedRoom=LiveKit.create(applicationContext);room=connectedRoom
                 launch {

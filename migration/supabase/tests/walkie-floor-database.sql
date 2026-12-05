@@ -6,7 +6,7 @@ insert into gdap_private.configuration(key,value) values
  ('voice_provider','{"verified":true,"revision":"walkie-fixture-revision"}'::jsonb)
 on conflict(key) do update set value=excluded.value;
 update gdap_private.configuration set value='{"enabled":true,"protocol":2}'::jsonb where key='walkie_provider_floor_v2';
-select vault.create_secret('{"serverUrl":"wss://gdap-dev-unconfigured.livekit.cloud","apiKey":"APISYNTHETIC123","apiSecret":"SYNTHETIC-PRIVATE-SECRET-123456"}','gdap_livekit_config','Rollback-only Walkie fixture');
+select vault.create_secret('{"serverUrl":"wss://gdap-team-dev-enwiygsx.livekit.cloud","apiKey":"APISYNTHETIC123","apiSecret":"SYNTHETIC-PRIVATE-SECRET-123456"}','gdap_livekit_config','Rollback-only Walkie fixture');
 insert into gdap_private.accounts(subject,username,display_name,role_name) values
  ('fafa0000-0000-4000-8000-000000000091','walkie-fixture-a','Walkie A','Teknisi'),
  ('fafa0000-0000-4000-8000-000000000092','walkie-fixture-b','Walkie B','Teknisi');

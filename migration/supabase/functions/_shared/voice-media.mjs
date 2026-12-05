@@ -1,4 +1,4 @@
-const HOST='gdap-dev-unconfigured.livekit.cloud',encoder=new TextEncoder();
+const HOST='gdap-team-dev-enwiygsx.livekit.cloud',encoder=new TextEncoder();
 const uuid=value=>typeof value==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(value);
 const encode=value=>btoa(String.fromCharCode(...encoder.encode(JSON.stringify(value)))).replace(/=/g,'').replace(/\+/g,'-').replace(/\//g,'_');
 function validCredential(c){return c?.serverUrl==='wss://'+HOST&&typeof c.apiKey==='string'&&/^API[A-Za-z0-9_-]{5,197}$/.test(c.apiKey)&&typeof c.apiSecret==='string'&&c.apiSecret.length>=20&&c.apiSecret.length<=512&&!/\s|^[*•●·.]+$/.test(c.apiSecret);}

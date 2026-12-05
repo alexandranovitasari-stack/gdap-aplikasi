@@ -26,7 +26,7 @@ test('join token route rechecks accepted state and never returns provider secret
  for(const state of ['accepted','ended']){
   const calls=[];const run=createCompatibleHandler({supabaseUrl:'https://db.example',serverKey:'SERVER-ONLY',cryptoImpl:webcrypto,origins:['https://app.example'],fetchImpl:async(url,options)=>{
    calls.push({url,input:JSON.parse(options.body)});
-   return Response.json(url.endsWith('gdap_voice_token_context')?{credentials:{serverUrl:'wss://gdap-dev-unconfigured.livekit.cloud',apiKey:'APISYNTHETIC123',apiSecret:'SYNTHETIC-PRIVATE-SECRET-12345678'},room:id,identity:id,issuedAt:Math.floor(Date.now()/1000)}:{state,canControl:true});
+   return Response.json(url.endsWith('gdap_voice_token_context')?{credentials:{serverUrl:'wss://gdap-team-dev-enwiygsx.livekit.cloud',apiKey:'APISYNTHETIC123',apiSecret:'SYNTHETIC-PRIVATE-SECRET-12345678'},room:id,identity:id,issuedAt:Math.floor(Date.now()/1000)}:{state,canControl:true});
   }});
   const response=await run(request('getVoiceCallToken',[{id}]));assert.equal(response.status,state==='accepted'?200:409);const text=await response.text();assert.doesNotMatch(text,/SYNTHETIC-PRIVATE|SERVER-ONLY|credentials/);assert.equal(calls.length,2);if(state==='ended')assert.doesNotMatch(text,/eyJhbGci/);
  }

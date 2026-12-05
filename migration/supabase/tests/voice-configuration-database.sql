@@ -11,7 +11,7 @@ begin
  result:=public.gdap_voice_configuration(repeat('a',64));
  if result ? 'apiSecret' or result ? 'apiKey' or (result->>'enabled')::boolean then raise exception 'Unsafe initial configuration status';end if;checks:=checks+1;
  rejected:=false;begin perform public.gdap_voice_configuration(repeat('b',64));exception when insufficient_privilege then rejected:=true;end;if not rejected then raise exception 'Nonadmin can inspect config';end if;checks:=checks+1;
- data:=jsonb_build_object('serverUrl','wss://gdap-dev-unconfigured.livekit.cloud','apiKey','APISYNTHETICKEY123','apiSecret','SYNTHETIC-'||repeat('x',40),'revision',result->>'revision');
+ data:=jsonb_build_object('serverUrl','wss://gdap-team-dev-enwiygsx.livekit.cloud','apiKey','APISYNTHETICKEY123','apiSecret','SYNTHETIC-'||repeat('x',40),'revision',result->>'revision');
  rejected:=false;begin perform public.gdap_voice_configuration(repeat('a',64),data||jsonb_build_object('apiSecret',repeat('•',40)));exception when invalid_parameter_value then rejected:=true;end;if not rejected then raise exception 'Masked secret accepted';end if;checks:=checks+1;
  rejected:=false;begin perform public.gdap_voice_configuration(repeat('b',64),data);exception when insufficient_privilege then rejected:=true;end;if not rejected then raise exception 'Nonadmin can write config';end if;checks:=checks+1;
  rejected:=false;begin perform public.gdap_voice_configuration(repeat('a',64),data||'{"serverUrl":"wss://evil.example"}');exception when invalid_parameter_value then rejected:=true;end;if not rejected then raise exception 'Unapproved project host accepted';end if;checks:=checks+1;

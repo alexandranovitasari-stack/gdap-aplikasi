@@ -17,7 +17,7 @@ begin
  data:=public.gdap_login_begin('voice-media-test-c','android');perform public.gdap_login_finish((data->>'attempt')::uuid,true,c);
  data:=public.gdap_login_begin('voice-media-test-b','android');perform public.gdap_login_finish((data->>'attempt')::uuid,true,b2);
  update gdap_private.sessions set revoked_at=null where token_hash in(a,b,c,b2);
- data:=public.gdap_voice_configuration(b);perform public.gdap_voice_configuration(b,jsonb_build_object('revision',data->>'revision','serverUrl','wss://gdap-dev-unconfigured.livekit.cloud','apiKey','APISYNTHETICMEDIA123','apiSecret','SYNTHETIC-MEDIA-SECRET-'||repeat('x',32)));
+ data:=public.gdap_voice_configuration(b);perform public.gdap_voice_configuration(b,jsonb_build_object('revision',data->>'revision','serverUrl','wss://gdap-team-dev-enwiygsx.livekit.cloud','apiKey','APISYNTHETICMEDIA123','apiSecret','SYNTHETIC-MEDIA-SECRET-'||repeat('x',32)));
  update gdap_private.configuration set value=value||'{"verified":true}' where key='voice_provider';
  update gdap_private.configuration set value=value||'{"signallingEnabled":true,"mediaEnabled":false}' where key='voice_calls';
  result:=public.gdap_voice_call(a,'start',jsonb_build_object('target','dada0000-0000-4000-8000-000000000002','requestId',gen_random_uuid()));id_value:=(result->>'id')::uuid;

@@ -9,7 +9,7 @@ begin
  attempt:=public.gdap_login_begin('voice-verify-test-admin','android');perform public.gdap_login_finish((attempt->>'attempt')::uuid,true,repeat('a',64));
  attempt:=public.gdap_login_begin('voice-verify-test-tech','android');perform public.gdap_login_finish((attempt->>'attempt')::uuid,true,repeat('b',64));
  result:=public.gdap_voice_configuration(repeat('a',64));
- data:=jsonb_build_object('serverUrl','wss://gdap-dev-unconfigured.livekit.cloud','apiKey','APISYNTHETICKEY123','apiSecret','SYNTHETIC-'||repeat('x',40),'revision',result->>'revision');
+ data:=jsonb_build_object('serverUrl','wss://gdap-team-dev-enwiygsx.livekit.cloud','apiKey','APISYNTHETICKEY123','apiSecret','SYNTHETIC-'||repeat('x',40),'revision',result->>'revision');
  perform public.gdap_voice_configuration(repeat('a',64),data);
  rejected:=false;begin perform public.gdap_voice_verify_begin(repeat('b',64));exception when insufficient_privilege then rejected:=true;end;if not rejected then raise exception 'Technician can retrieve server verification context';end if;checks:=checks+1;
  context:=public.gdap_voice_verify_begin(repeat('a',64));if context->'credentials'->>'apiKey'<>'APISYNTHETICKEY123' or context->>'attempt' is null then raise exception 'Server verification context missing';end if;checks:=checks+1;

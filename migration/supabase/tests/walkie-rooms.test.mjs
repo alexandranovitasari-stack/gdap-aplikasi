@@ -7,7 +7,7 @@ import {createRoomHandler} from '../functions/gdap-voice-rooms/handler.mjs';
 
 const id='11111111-1111-4111-8111-111111111111';
 const requestId='22222222-2222-4222-8222-222222222222';
-const credentials={serverUrl:'wss://gdap-dev-unconfigured.livekit.cloud',apiKey:'APISYNTHETIC123',apiSecret:'SYNTHETIC-PRIVATE-SECRET-123456'};
+const credentials={serverUrl:'wss://gdap-team-dev-enwiygsx.livekit.cloud',apiKey:'APISYNTHETIC123',apiSecret:'SYNTHETIC-PRIVATE-SECRET-123456'};
 const edgeRequest=(operation,input)=>new Request('https://edge.example',{method:'POST',headers:{Origin:'https://app.example',Authorization:'Bearer '+'a'.repeat(64)},body:JSON.stringify({operation,input})});
 
 test('walkie remains disabled before provider-enforced floor control is implemented',async()=>{

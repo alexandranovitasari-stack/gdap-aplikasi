@@ -1,9 +1,10 @@
-import {createPushSender} from './_shared/push-sender.mjs';
-import {cleanupVoice} from './_shared/voice-media.mjs';
-import {dispatchVoicePush} from './_shared/voice-push.mjs';
+import {createPushSender} from '../_shared/push-sender.mjs';
+import {cleanupVoice} from '../_shared/voice-media.mjs';
+import {dispatchVoicePush} from '../_shared/voice-push.mjs';
 // Server-only dispatcher. The independent clock capability is never supplied
 // to clients or bundled into the public application.
 const url=Deno.env.get('SUPABASE_URL'),key=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+if(url!=='https://ynfqolxzidbjvrujkbda.supabase.co')throw new Error('Staging project required.');
 let sender,senderKey;
 async function rpc(name:string,input={}){
  const r=await fetch(url+'/rest/v1/rpc/'+name,{method:'POST',headers:{apikey:key!,Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify(input),signal:AbortSignal.timeout(15000)});

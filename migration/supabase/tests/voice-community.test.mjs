@@ -8,7 +8,7 @@ import {createRoomHandler,roomToken} from '../functions/gdap-voice-rooms/handler
 const id='11111111-1111-4111-8111-111111111111';
 const requestId='22222222-2222-4222-8222-222222222222';
 const listenerId='33333333-3333-4333-8333-333333333333';
-const credentials={serverUrl:'wss://gdap-dev-unconfigured.livekit.cloud',apiKey:'APISYNTHETIC123',apiSecret:'SYNTHETIC-PRIVATE-SECRET-123456'};
+const credentials={serverUrl:'wss://gdap-team-dev-enwiygsx.livekit.cloud',apiKey:'APISYNTHETIC123',apiSecret:'SYNTHETIC-PRIVATE-SECRET-123456'};
 const edgeRequest=(operation,input,origin='https://app.example')=>new Request('https://edge.example',{
  method:'POST',
  headers:{Origin:origin,Authorization:'Bearer '+'a'.repeat(64)},

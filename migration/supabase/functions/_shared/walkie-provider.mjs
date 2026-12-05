@@ -1,6 +1,6 @@
 // Walkie publishers use a fresh identity per press. Listener credentials never publish.
 // A floor is not reusable until LiveKit Cloud acknowledges explicit token revocation.
-const DEFAULT_HOST='gdap-dev-unconfigured.livekit.cloud';
+const DEFAULT_HOST='gdap-team-dev-enwiygsx.livekit.cloud';
 const uuid=value=>typeof value==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(value);
 const enc=new TextEncoder();
 const b64=bytes=>btoa(String.fromCharCode(...bytes)).replace(/=/g,'').replace(/\+/g,'-').replace(/\//g,'_');

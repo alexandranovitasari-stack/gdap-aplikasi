@@ -4,9 +4,16 @@
   "productionProjectRef": "jyhiiraqabfmsvvoqyqf",
   "cloudRepository": "https://github.com/hendriknurdiansah5-pixel/gdap-workspace",
   "automaticDeployment": false,
-  "mediaProviderConfigured": false,
+  "mediaProviderConfigured": true,
   "realDataSnapshot": true,
   "androidApplicationId": "id.gdap.woabsensi.dev",
   "webUrl": "https://gdap-dev-team.movingdrum16.chatgpt.site",
-  "siteProjectId": "appgprj_6b1392598f00819185070bc9baaf5868"
+  "siteProjectId": "appgprj_6b1392598f00819185070bc9baaf5868",
+  "livekit": {
+    "projectId": "p_249iwgxh0bu",
+    "serverUrl": "wss://gdap-team-dev-enwiygsx.livekit.cloud",
+    "credentialsVerified": true,
+    "mediaEnabled": true,
+    "walkieEnabled": false
+  }
 }

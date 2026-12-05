@@ -218,7 +218,7 @@ class VoiceRoomService : Service() {
 
     private suspend fun connectRoom() {
                 val grant=api("join",JSONObject().put("roomId",roomId).put("requestId",requestId))
-                if(grant.optString("serverUrl")!="wss://gdap-dev-unconfigured.livekit.cloud"||
+                if(grant.optString("serverUrl")!="wss://gdap-team-dev-enwiygsx.livekit.cloud"||
                     grant.optString("token").length !in 20..8192)throw IllegalStateException("Token audio belum tersedia.")
                 if(walkieMode&&(grant.optInt("protocol")!=2||grant.optBoolean("canPublish")||!grant.optBoolean("canTalk")))throw IllegalStateException("Protokol Walkie Talkie belum sesuai.")
                 ownsSeat=true;lastServer=SystemClock.elapsedRealtime()
@@ -413,7 +413,7 @@ class VoiceRoomService : Service() {
             if(!current()){releaseWalkieBurst(burst);return}
             if(!grant.optBoolean("granted")){desiredTalk=false;liveMuted=true;walkieBurstId="";liveMessage="Kanal sedang digunakan atau sedang melepaskan giliran. Coba kembali.";publish();return}
             val keys=grant.optJSONObject("publisher")?:throw IllegalStateException("Izin bicara belum tersedia.")
-            if(keys.optString("burstId")!=burst||keys.optString("serverUrl")!="wss://gdap-dev-unconfigured.livekit.cloud"||!keys.optBoolean("canPublish")||keys.optBoolean("canPublishCamera",true)||keys.optString("token").length !in 20..8192||keys.optLong("expiresAt")<=System.currentTimeMillis())throw IllegalStateException("Izin bicara tidak valid.")
+            if(keys.optString("burstId")!=burst||keys.optString("serverUrl")!="wss://gdap-team-dev-enwiygsx.livekit.cloud"||!keys.optBoolean("canPublish")||keys.optBoolean("canPublishCamera",true)||keys.optString("token").length !in 20..8192||keys.optLong("expiresAt")<=System.currentTimeMillis())throw IllegalStateException("Izin bicara tidak valid.")
             ownsFloor=true;floorConfirmedAt=SystemClock.elapsedRealtime()
             floorHeartbeatJob=scope.launch {
                 try {

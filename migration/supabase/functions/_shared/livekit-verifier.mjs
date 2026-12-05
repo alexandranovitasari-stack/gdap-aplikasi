@@ -1,4 +1,4 @@
-const HOST='gdap-dev-unconfigured.livekit.cloud';
+const HOST='gdap-team-dev-enwiygsx.livekit.cloud';
 const encoder=new TextEncoder();
 const encode=value=>btoa(String.fromCharCode(...encoder.encode(JSON.stringify(value)))).replace(/=/g,'').replace(/\+/g,'-').replace(/\//g,'_');
 // Only a fixed read-only RoomService method is used. No join/create/record grant

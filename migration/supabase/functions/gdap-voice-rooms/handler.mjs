@@ -1,5 +1,5 @@
 import {walkiePublisherToken,cleanupWalkieFloor} from '../_shared/walkie-provider.mjs';
-const HOST='gdap-dev-unconfigured.livekit.cloud', enc=new TextEncoder();
+const HOST='gdap-team-dev-enwiygsx.livekit.cloud', enc=new TextEncoder();
 const uuid=v=>typeof v==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(v);
 const base64=bytes=>btoa(String.fromCharCode(...bytes)).replace(/=/g,'').replace(/\+/g,'-').replace(/\//g,'_');
 const json64=obj=>base64(enc.encode(JSON.stringify(obj)));
