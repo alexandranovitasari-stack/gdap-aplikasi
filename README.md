@@ -1,5 +1,7 @@
 # GDAP DEV
 
+**Kebijakan terbaru:** [Hendrik dan Alexa bebas mengembangkan seluruh DEV](KEBIJAKAN-DEV.md). Branch/PR opsional; push langsung dan self-merge DEV diperbolehkan. Hanya Hendrik memberi persetujuan penerapan ke GDAP utama.
+
 Web HTTPS DEV: **https://gdap-dev-team.movingdrum16.chatgpt.site**. Baca [hasil penerapan dan langkah uji APK Alexa](docs/hosting-dev-20261205.md). Gunakan akun DEV; provider Walkie dan pengujian HP belum otomatis selesai karena URL sudah tersedia.
 
 Telepon Tim, Direktori Rekan dan Voice Room sekarang aktif di backend DEV. Baca [status komunikasi dan cara pemeriksaan](docs/communication-dev-parity-20261205.md). Pengujian API telah lulus; suara/video nyata serta penerimaan notifikasi pada HP tetap perlu uji perangkat yang ditunda pemilik.

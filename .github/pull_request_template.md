@@ -1,3 +1,5 @@
+PR DEV bersifat opsional; Hendrik dan Alexa boleh push/merge DEV sendiri. Pengajuan ini bukan persetujuan penerapan ke GDAP utama; hanya Hendrik yang memberi persetujuan tersebut.
+
 ## Perubahan
 
 Jelaskan masalah, perilaku baru, dan bagian yang diubah.

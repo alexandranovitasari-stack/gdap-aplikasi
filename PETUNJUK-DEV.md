@@ -19,16 +19,17 @@ Jika sudah mengedit kode, simpan dan commit perubahan pada branch sendiri sebelu
 
 ## Mengerjakan fitur dan mengirim hasil
 
-1. Ambil versi terbaru: `git switch main`, kemudian `git pull --ff-only`.
-2. Buat branch: `git switch -c fitur/nama-fitur`.
-3. Edit sumber dalam `migration/supabase/app-source`, `web`, `functions`, `domain` atau `android`. Jangan mengedit hasil build sebagai sumber utama.
-4. Jika membutuhkan database baru, tambahkan file migrasi SQL; uji hanya pada Supabase DEV melalui pengelola. Jangan memasukkan data hasil percobaan ke migrasi.
-5. Build, jalankan tes dan uji alur di DEV. Catat langkah, hasil, serta bagian yang belum diuji.
-6. Periksa `git diff`; commit hanya perubahan tugas. Push dengan `git push -u origin fitur/nama-fitur`, lalu buat Pull Request ke `main`.
-7. Pemilik meninjau kode, migrasi dan hasil uji sebelum menggabungkan. Push atau penggabungan tidak menerbitkan GDAP utama.
+Kebijakan terbaru: [KEBIJAKAN-DEV.md](KEBIJAKAN-DEV.md). Hendrik dan Alexa bebas mengembangkan semua modul DEV. Branch/PR opsional; keduanya boleh push langsung atau merge ke main DEV tanpa persetujuan terpisah. Pengembangan tidak harus mengikuti urutan tugas lama.
+
+1. Periksa git status dan simpan pekerjaan sebelum mengambil perubahan rekan. Jangan reset --hard atau force-push untuk melewati konflik.
+2. Edit sumber dalam migration/supabase/app-source, web, functions, domain atau android. Branch eksperimen boleh dipakai jika ingin memisahkan percobaan.
+3. Tambahkan migrasi untuk perubahan database dan uji hanya pada DEV dengan akses yang tersedia. Koordinasikan akses/secret bila belum tersedia, tanpa memakai kredensial utama.
+4. Build, jalankan tes yang sesuai, lalu catat hasil dan bagian yang belum diuji.
+5. Periksa git diff dan berkas baru sebelum commit. Kirim commit dengan push biasa; bila remote berubah, fetch lalu tinjau/gabungkan perubahan rekan dahulu.
+6. PR boleh digunakan untuk diskusi. Validasi dan revisi dapat dilakukan setelah perubahan masuk DEV. Push/merge tidak menerbitkan GDAP utama.
 
 ## Menerapkan ke GDAP utama
 
-Pengelola mengambil commit yang disetujui, meninjau migrasi, menjalankan pemeriksaan rilis lengkap dan menyiapkan backup. Konfigurasi lingkungan utama serta ID paket APK utamanya tetap milik sumber utama. Terapkan hanya kode fitur dan struktur database yang disetujui. Jangan mengunggah seluruh database DEV atau menyalin konfigurasi DEV ke utama.
+Hanya Hendrik yang boleh memberi persetujuan penerapan ke GDAP utama. Persetujuan harus menyebut cakupan perubahan/rilis yang akan diterapkan. Pengelola mengambil commit yang disetujui Hendrik, meninjau migrasi, menjalankan pemeriksaan rilis lengkap dan menyiapkan backup. Konfigurasi lingkungan utama serta ID paket APK utamanya tetap milik sumber utama. Terapkan hanya kode fitur dan struktur database yang disetujui. Jangan mengunggah seluruh database DEV atau menyalin konfigurasi DEV ke utama.
 
 Data DEV adalah snapshot, bukan sinkronisasi langsung. Penyegaran data memerlukan koordinasi agar data percobaan tidak tertimpa. Kunci layanan, akun/password uji dan data/foto tidak termasuk repository. Notifikasi ke karyawan, pekerjaan otomatis, dan layanan perangkat utama tidak diaktifkan dari DEV.

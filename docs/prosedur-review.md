@@ -1,9 +1,11 @@
-# Review PR dan pembagian kewenangan
+# Validasi DEV dan persetujuan penerapan utama
 
-Pengembangan dilakukan pada branch tugas di clone masing-masing. Setelah tes yang relevan, Alexa membuat Pull Request, menautkan issue, dan berhenti pada tahap itu. Hendrik/pengelola meninjau Files changed, hasil Checks dan bukti pengujian, kemudian memutuskan merge.
+Kebijakan aktif: [Kebebasan pengembangan DEV](../KEBIJAKAN-DEV.md), keputusan Hendrik tanggal 5 Desember 2026.
 
-Pada pemeriksaan 5 Desember 2026, PR Alexa #11–#13 sudah di-merge oleh akun pembuatnya tanpa approval reviewer lain yang tercatat. Hasil pekerjaan tetap ditinjau berdasarkan kode/tes; untuk pekerjaan berikutnya gunakan peninjauan terpisah. Jika review dilakukan lewat chat, ringkas keputusan dan bukti pada PR sebelum merge.
+Hendrik dan Alexa bebas mengembangkan semua modul di DEV. Branch/PR bersifat pilihan; push langsung dan self-merge ke main DEV diperbolehkan. Tidak perlu menunggu review pengelola sebelum melanjutkan pengembangan DEV. Review tetap berguna untuk validasi dan revisi sesudahnya.
 
-Mengubah teks checklist bukan pengganti menjalankan tes. Status hijau build bukan bukti login HP, GPS, push atau audio nyata. Hosting dan secret admin ditangani pengelola; source yang digabungkan tidak otomatis menerapkan server.
+Jika memakai PR, jelaskan perubahan, hasil pengujian dan bagian yang belum diuji. Jika push langsung, gunakan commit yang jelas dan ringkas hasil uji dalam catatan pekerjaan. Jangan menimpa pekerjaan rekan atau memaksa riwayat bersama. Checks hijau bukan bukti semua fungsi HP/media/push sudah teruji.
 
-Dokumen ini adalah prosedur tim, bukan bukti branch protection telah diaktifkan. Pengaturan GitHub tetap perlu diperiksa pada [Tugas 05](tugas-magang/05-perlindungan-main.md). Repository tetap privat; batas paket/akses dilaporkan tanpa menaikkan paket atau mengubah audience secara diam-diam.
+Hanya Hendrik menyetujui penerapan ke GDAP utama. Sebelum penerapan, siapkan cakupan perubahan, commit, hasil uji, migrasi, konfigurasi dan rencana pembatalan. Merge DEV tidak berarti rilis utama disetujui. Tidak ada deployment otomatis ke utama.
+
+Catatan audit sebelumnya tentang PR yang self-merge tanpa approval adalah fakta historis, bukan pelanggaran kebijakan DEV yang sekarang berlaku. Penilaian kualitas kode dan bukti pengujian tetap dilakukan terpisah.

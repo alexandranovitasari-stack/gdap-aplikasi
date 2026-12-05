@@ -1,3 +1,10 @@
+KEBIJAKAN TERBARU — 5 DESEMBER 2026
+Hendrik dan Alexa bebas mengembangkan semua bagian GDAP DEV. Branch/PR
+serta urutan tugas dalam tutorial ini adalah contoh opsional, bukan syarat
+persetujuan. Push langsung dan self-merge main DEV diperbolehkan.
+Hanya Hendrik memberi persetujuan penerapan ke GDAP utama.
+Baca KEBIJAKAN-DEV.md; aturan lama yang bertentangan digantikan kebijakan itu.
+
 PANDUAN PENGEMBANGAN GDAP UNTUK ANAK MAGANG
 Windows + VS Code | Repository privat GDAP DEV | 4 Desember 2026
 
@@ -154,7 +161,7 @@ Menutup server membuat preview lokal berhenti; itu normal.
 
 G. POLA KERJA SAAT MENGUBAH FITUR
 
-1. Pilih SATU perubahan kecil yang sudah disepakati dengan pemilik.
+1. Pilih perubahan atau eksperimen DEV yang ingin dikembangkan. Tidak perlu persetujuan per fitur.
    Untuk membuat branch kerja sendiri dari hasil clone, jalankan:
    git switch -c fitur/communication-center-nama
    Ganti nama di akhir dengan nama/inisial anak magang.
@@ -309,8 +316,9 @@ belum dilacak; periksa berkas baru yang ditampilkan git status secara manual.
 
 Setelah push, buka repository GitHub, pilih Compare & pull request,
 arahkan base ke main dan compare ke branch tugas, isi ringkasan serta
-hasil uji, lalu Create pull request. Pemilik meninjau sebelum merge.
-Jangan melakukan git push --force atau merge ke main sendiri.
+hasil uji, lalu Create pull request jika memilih alur PR. Alexa boleh merge
+DEV sendiri. PR juga boleh dilewati dengan push biasa ke main DEV. Jangan
+force-push riwayat bersama. Rilis utama hanya setelah persetujuan Hendrik.
 
 Untuk mengambil perbaikan terbaru saat memulai tugas berikutnya:
 pastikan perubahan tugas sebelumnya sudah tersimpan di branch dan dikirim.

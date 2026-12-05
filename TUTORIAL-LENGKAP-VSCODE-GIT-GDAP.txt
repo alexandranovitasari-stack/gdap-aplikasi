@@ -1,3 +1,10 @@
+KEBIJAKAN TERBARU — 5 DESEMBER 2026
+Hendrik dan Alexa bebas mengembangkan semua bagian GDAP DEV. Branch/PR
+serta urutan tugas dalam tutorial ini adalah contoh opsional, bukan syarat
+persetujuan. Push langsung dan self-merge main DEV diperbolehkan.
+Hanya Hendrik memberi persetujuan penerapan ke GDAP utama.
+Baca KEBIJAKAN-DEV.md; aturan lama yang bertentangan digantikan kebijakan itu.
+
 TUTORIAL LENGKAP PENGEMBANGAN GDAP
 VS Code + Git + GitHub, untuk pemula di Windows
 Disusun 5 Desember 2026 berdasarkan latihan yang sudah dilakukan
@@ -389,7 +396,8 @@ tidak mengganti deskripsi. Bila terlanjur menjadi komentar, informasinya
 tetap bisa dibaca; pengelola dapat merapikan deskripsi kemudian.
 
 Anak magang mengirim tautan PR dan hasil uji kepada pengelola. Jangan
-melakukan merge sendiri tanpa pembagian kewenangan yang jelas.
+menganggap merge DEV sebagai izin rilis utama. Sesuai kebijakan terbaru,
+Alexa boleh merge atau push langsung ke main DEV tanpa persetujuan per fitur.
 
 13. MERGE OLEH PENGELOLA
 
