@@ -36,9 +36,7 @@ jobs:
           java-version: '25'
       - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
         with:
-          packages: 'platform-tools'
-      - name: Siapkan platform Android
-        run: sdkmanager "platforms;android-37"
+          packages: 'platform-tools platforms;android-37'
       - name: Build dan lint APK DEV
         working-directory: migration/supabase/android
         run: ./gradlew assembleDebug lintDebug --no-daemon --max-workers=2
