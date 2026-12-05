@@ -2,6 +2,8 @@
 
 Repository privat: https://github.com/hendriknurdiansah5-pixel/gdap-workspace
 
+Penugasan bertahap dan tutorial per kekurangan tersedia di [TUGAS-ANAK-MAGANG.md](TUGAS-ANAK-MAGANG.md). Tutorial Git lengkap tersedia di [TUTORIAL-LENGKAP-VSCODE-GIT-GDAP.txt](TUTORIAL-LENGKAP-VSCODE-GIT-GDAP.txt). Mulai Tugas 01 sebelum integrasi layanan yang memerlukan pengelola.
+
 Sumber kerja ini mengikuti sumber aktif GDAP, dengan backend `ynfqolxzidbjvrujkbda` yang terpisah dari utama. Salinan awal berisi data pekerjaan dan jaringan nyata yang diizinkan pemilik; perlakukan data tersebut sebagai data privat. Jangan mengunduh, menaruh data/foto di Git, atau membagikannya ke pihak lain. Foto fisik dan integrasi audio memiliki status verifikasi tersendiri.
 
 ## Mulai bekerja

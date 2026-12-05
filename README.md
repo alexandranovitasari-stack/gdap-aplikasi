@@ -1,5 +1,14 @@
 # GDAP DEV
 
+## Mulai tugas anak magang
+
+1. Baca [daftar tugas dan urutan pengerjaan](TUGAS-ANAK-MAGANG.md), mulai **Tugas 01**.
+2. Gunakan [tutorial lengkap VS Code dan Git](TUTORIAL-LENGKAP-VSCODE-GIT-GDAP.txt) untuk mengikuti alur dari clone sampai merge.
+3. Baca [hasil pemeriksaan 5 Desember 2026](docs/audit/HASIL-CEK-REPOSITORY-20261205.txt) sebagai snapshot temuan sebelum penugasan.
+4. Kirim hasil dengan [format laporan PR](docs/tugas-magang/LAPORAN-TUGAS.md).
+
+Tutorial tugas mencantumkan prasyarat, berkas, langkah, contoh perintah dan kriteria selesai. Persiapan dokumentasi/CI dapat dikerjakan dari laptop anak magang. Hosting HTTPS, secret media dan aturan admin GitHub dikoordinasikan dengan pengelola; tidak perlu menunggu semuanya tersedia untuk mulai Tugas 01.
+
 Mulai dari laptop sendiri: clone repository ini, buka folder hasil clone di VS Code, lalu baca [panduan langkah demi langkah](PANDUAN-ANAK-MAGANG.txt). Panduan mencakup alat yang dipasang, preview web, build APK, masalah umum, dan cara mengirim hasil.
 
 ```powershell

@@ -1,0 +1,78 @@
+HASIL PEMERIKSAAN REPOSITORY GDAP DEV
+Tanggal: 5 Desember 2026
+Repository: https://github.com/hendriknurdiansah5-pixel/gdap-workspace
+Commit main: e386dd291f7b4c290a6767c24068d5cbb0f9ba58
+
+KESIMPULAN
+Sumber sudah cukup untuk pengembangan web lokal. Berkas Android dan Gradle
+Wrapper tersedia. Yang masih kurang terutama konfigurasi layanan DEV,
+konsistensi dokumentasi, dan otomatisasi pemeriksaan Android penuh.
+Tutorial lengkap baru masih lokal; belum diunggah pada pemeriksaan ini.
+
+SUDAH DIPERIKSA
+- Repository tetap privat.
+- Akun alexandranovitasari-stack mempunyai akses write.
+- main memuat perubahan judul dari PR #4.
+- Build web pada main terbaru berhasil.
+- 353 tes tim dan 3 tes kelengkapan sumber Android lulus ulang.
+- GitHub Actions untuk commit main terbaru berstatus success.
+- Tiga sumber Kotlin dan Gradle Wrapper lengkap tersedia.
+- ID aplikasi Android tetap id.gdap.woabsensi.dev, API mengarah ke DEV.
+- Tidak ditemukan path kredensial/ekspor/cache terlarang pada daftar tracked.
+- Pemindaian pola kunci privat, token GitHub dan secret Supabase tidak
+  menemukan kecocokan. Ini pemindaian terarah, bukan jaminan audit rahasia
+  menyeluruh atas seluruh riwayat Git.
+
+YANG PERLU DILENGKAPI
+
+1. URL WEB DEV HTTPS UNTUK HP
+   Android masih memakai https://gdap-team-development.invalid/.
+   APK dapat dikompilasi, tetapi alamat tersebut tidak menyajikan aplikasi.
+   Dibutuhkan host DEV HTTPS yang valid, konfigurasi origin yang sesuai,
+   lalu build APK dengan URL tersebut dan uji login pada HP.
+
+2. LAYANAN AUDIO/WALKIE DEV
+   Pemeriksaan hanya-baca server DEV mengembalikan media_ready=false,
+   walkie_ready=false, dan flag floor v2=false. Gateway aktif masih v1 dan
+   belum memuat adapter publisher floor v2. Kandidat kodenya sudah ada pada
+   sumber, tetapi keberadaan kode bukan bukti layanan sudah diterapkan.
+   Dibutuhkan konfigurasi provider uji, penyelarasan gateway/database/klien,
+   lalu uji giliran dua perangkat dan penghentian publisher nyata.
+
+3. DOKUMEN ANDROID BELUM SESUAI HASIL TERBARU
+   DEV-ANDROID.md masih menyebut APK DEV belum dibangun. Padahal build dan
+   lint checkout DEV sudah berhasil pada pemeriksaan 4 Desember 2026.
+   Dokumen perlu membedakan: sumber lengkap; build/lint berhasil;
+   URL HP belum siap; instalasi/uji fisik belum dilakukan pada tahap itu.
+   Perubahan main sesudah build tersebut hanya teks judul halaman; native
+   build tidak dijalankan ulang pada pemeriksaan repository hari ini.
+
+4. CI BELUM MELAKUKAN BUILD APK/LINT ANDROID
+   Workflow sekarang menjalankan build web, tes tim dan pemeriksaan sumber
+   Android. Tes sumber memeriksa kelengkapan komponen/wrapper/target DEV,
+   bukan menghasilkan APK. Job build/lint Android dapat ditambahkan sebagai
+   peningkatan terpisah; tidak perlu menyalin Firebase/keystore utama.
+
+5. PENGAMAN MAIN PERLU DIKONFIRMASI
+   API branch mengembalikan protected=false. Permintaan detail aturan branch
+   mendapat HTTP 403, sehingga aturan efektif tidak dapat dipastikan penuh
+   dari akses yang dipakai. Periksa pengaturan GitHub agar alur review PR
+   sesuai kebijakan pemilik. Pemeriksaan ini tidak mengubah izin/aturan.
+
+YANG MEMANG TIDAK PERLU DIMASUKKAN KE GIT
+- node_modules: toolchain web sekarang memakai modul bawaan Node dan tidak
+  mendeklarasikan dependensi npm tambahan.
+- local.properties: lokasi SDK berbeda pada setiap laptop.
+- google-services.json utama, keystore dan secret: bukan bahan source publik
+  maupun bahan untuk dibagikan kepada pengembang DEV.
+- Ekspor database, foto pelanggan, cache Gradle dan hasil build.
+- Tag rilis bukan syarat agar anak magang dapat clone dan mengembangkan web.
+
+URUTAN PEKERJAAN YANG DISARANKAN
+1. Selaraskan README/panduan/status Android dan unggah tutorial lewat PR.
+2. Siapkan host web DEV HTTPS untuk pengujian APK.
+3. Selaraskan layanan media/floor v2 dan uji dua perangkat.
+4. Tambahkan otomatisasi Android serta tinjau pengaman main sesuai kebutuhan.
+
+Tidak ada deployment, perubahan database, penyalinan kredensial atau
+perubahan GDAP utama pada pemeriksaan ini.

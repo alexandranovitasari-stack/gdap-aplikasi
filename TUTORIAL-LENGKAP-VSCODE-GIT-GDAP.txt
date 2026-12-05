@@ -1,0 +1,652 @@
+TUTORIAL LENGKAP PENGEMBANGAN GDAP
+VS Code + Git + GitHub, untuk pemula di Windows
+Disusun 5 Desember 2026 berdasarkan latihan yang sudah dilakukan
+
+Gunakan panduan ini di laptop masing-masing. Laptop pemilik tidak harus
+menyala. Internet diperlukan untuk GitHub, login dan data backend DEV.
+
+Panduan ini menjelaskan alur pengembangan dan pengiriman kode. Merge ke
+main repository DEV tidak menerbitkan web/APK GDAP utama.
+
+PENTING SEBELUM MULAI
+
+- Perintah ditulis di terminal VS Code, bukan kotak chat AI.
+- Salin perintahnya saja. Jangan menyalin awalan PS C:\...> atau hasilnya.
+- Jalankan satu langkah, baca hasilnya, baru lanjut.
+- Jika muncul error, berhenti pada langkah tersebut dan baca bagian masalah.
+- Jangan mengetik tulisan contoh seperti alamat-email-yang-benar sebagai
+  email. Nama/email penulis commit harus milik orang yang mengerjakan kode.
+- Tidak perlu mengulang instalasi atau clone jika sudah berhasil sebelumnya.
+
+DAFTAR BAGIAN
+
+01. Arti istilah dan alur kerja
+02. Alat yang dipasang pada laptop sendiri
+03. Mengambil proyek dari GitHub
+04. Membuka folder dan terminal yang benar
+05. Mengatur identitas Git
+06. Memulai tugas dengan branch baru
+07. Menjalankan web DEV dengan dua terminal
+08. Mengubah kode dan memeriksa hasil
+09. Menjalankan tes
+10. Memeriksa dan menyimpan perubahan ke Git
+11. Mengunggah branch ke GitHub
+12. Membuat dan meninjau Pull Request
+13. Merge oleh pengelola
+14. Mengambil main terbaru setelah merge
+15. Menyimpan dan memulihkan perubahan dengan stash
+16. Cara kolaborasi pemilik dan anak magang
+17. Pengantar build APK Android
+18. Pesan error dan langkah penanganan
+19. Ringkasan harian dan format laporan
+
+01. ARTI ISTILAH DAN ALUR KERJA
+
+Repository: folder proyek beserta riwayat perubahan Git.
+Clone: mengambil salinan repository ke laptop. Biasanya hanya sekali.
+main: kumpulan kode DEV yang sudah digabungkan setelah peninjauan.
+Branch: jalur kerja tersendiri untuk satu tugas.
+Build: merakit kode sumber menjadi berkas aplikasi yang dapat dijalankan.
+Preview: tampilan percobaan di browser.
+Test: pemeriksaan otomatis. Tes lulus tidak menggantikan seluruh uji manual.
+Stage / git add: memilih perubahan yang akan dimasukkan ke commit berikutnya.
+Commit: catatan perubahan di Git laptop, belum mengunggah ke GitHub.
+Push: mengunggah commit ke GitHub.
+Pull Request / PR: permintaan agar perubahan branch diperiksa sebelum merge.
+Merge: menggabungkan perubahan yang disetujui ke branch tujuan.
+Pull: mengambil dan menggabungkan pembaruan dari GitHub ke laptop.
+Stash: tempat menyimpan sementara perubahan lokal yang belum menjadi commit.
+Deploy/rilis: menerapkan versi ke layanan yang dipakai pengguna.
+
+Alur normal:
+main terbaru -> branch tugas -> edit -> build -> uji -> commit -> push
+-> Pull Request -> review -> merge -> perbarui main di laptop.
+
+Latihan yang sudah berhasil: mengubah judul Communication Center menjadi
+Pusat Komunikasi melalui PR #4. Jika main sudah memuat judul baru tersebut,
+jangan mengubahnya lagi hanya untuk menghasilkan commit latihan.
+
+02. ALAT YANG DIPASANG PADA LAPTOP SENDIRI
+
+Untuk web:
+- VS Code: tempat mengedit kode dan membuka terminal.
+- Git for Windows: alat pencatat perubahan kode, bukan sekadar ekstensi.
+  https://git-scm.com/install/windows
+- Node.js LTS minimal versi 22 untuk proyek ini. npm ikut Node.js.
+  https://nodejs.org/en/download
+- Chrome atau Edge: membuka preview.
+- Akses akun GitHub pribadi ke repository privat GDAP.
+- Akun GDAP DEV dari pemilik, terpisah dari akun GitHub.
+
+Untuk APK nanti:
+- Android Studio untuk SDK dan JDK.
+- Android SDK Platform 37 sesuai compileSdk proyek saat panduan dibuat.
+- HP dan kabel USB data untuk pengujian fisik. HP tidak diperlukan hanya
+  untuk menghasilkan berkas APK.
+
+Tidak perlu memasang Python atau Visual Studio Build Tools untuk menjalankan
+skrip web paket ini. Gradle Wrapper sudah disertakan. Ekstensi AI opsional.
+
+Setelah memasang Git/Node, simpan pekerjaan, tutup semua jendela VS Code,
+lalu buka kembali. Buka Terminal > New Terminal dan periksa:
+
+git --version
+node --version
+npm.cmd --version
+
+Hasil yang benar adalah nomor versi. Bila perintah tidak dikenali, periksa
+instalasi/PATH dan buka ulang VS Code sebelum melanjutkan.
+
+03. MENGAMBIL PROYEK DARI GITHUB — HANYA JIKA BELUM CLONE
+
+Repository privat:
+https://github.com/hendriknurdiansah5-pixel/gdap-workspace
+
+Anak magang login memakai akun GitHub pribadinya yang telah diberi akses.
+Jangan menggunakan password/token akun pemilik untuk bekerja bersama.
+
+Pada terminal, pilih folder tempat menyimpan proyek. Contoh berikut memakai
+folder pengguna Windows yang sedang login:
+
+Set-Location $env:USERPROFILE
+git clone https://github.com/hendriknurdiansah5-pixel/gdap-workspace.git
+cd gdap-workspace
+
+Jika diminta autentikasi, ikuti browser/Git Credential Manager dengan akun
+yang diberi akses. Git user.email bukan pengganti autentikasi tersebut.
+
+Jangan clone kembali ke folder yang sudah berisi pekerjaan. Jika clone sudah
+ada, gunakan folder itu dan ikuti bagian memperbarui main.
+
+04. MEMBUKA FOLDER DAN TERMINAL YANG BENAR
+
+Di VS Code pilih File > Open Folder. Pilih folder gdap-workspace hasil clone.
+Explorer di kiri harus menampilkan package.json, dev dan migration.
+
+Contoh lokasi pada laptop Hendrik:
+C:\Users\USER\gdap-workspace
+
+Lokasi pada laptop anak magang dapat berbeda. Jangan menyalin lokasi
+laptop orang lain jika foldernya tidak ada di laptop sendiri.
+
+Cara mudah membuka terminal di lokasi proyek: klik kanan folder akar
+gdap-workspace pada Explorer, lalu pilih Open in Integrated Terminal jika
+tersedia. Alternatif: Terminal > New Terminal setelah folder proyek dibuka.
+
+Periksa:
+
+Test-Path .\package.json
+git status
+
+Hasil pertama harus True. Hasil kedua harus mengenali branch repository.
+Jika not a git repository, terminal berada di folder yang salah atau folder
+tersebut bukan hasil clone. Jangan menjalankan git init untuk menutup error.
+
+05. MENGATUR IDENTITAS GIT — SEKALI PER REPOSITORY
+
+Periksa terlebih dahulu:
+
+git config user.name
+git config user.email
+
+Nama adalah penulis commit, bukan password. Email harus email yang benar,
+atau alamat noreply dari GitHub Settings > Emails. Jangan menebak noreply.
+GitHub dapat menghubungkan commit dengan akun melalui email yang sesuai.
+
+Jika belum diatur, berikut cara yang meminta masukan tanpa contoh email
+palsu. Jalankan satu baris dahulu:
+
+$gdapNama = Read-Host "Ketik nama penulis commit, lalu tekan Enter"
+
+Saat muncul pertanyaan berakhiran titik dua, ketik nama sungguhan, lalu
+Enter. Kemudian jalankan:
+
+if (-not [string]::IsNullOrWhiteSpace($gdapNama)) { git config user.name $gdapNama }
+
+Untuk email, jalankan:
+
+$gdapEmail = Read-Host "Ketik alamat email GitHub Anda, lalu tekan Enter"
+
+Saat titik dua muncul, ketik ALAMAT EMAIL milik Anda, bukan pertanyaan atau
+username. Setelah Enter, jalankan pemeriksaan berikut:
+
+if ($gdapEmail -match '^[^@\s]+@[^@\s]+\.[^@\s]+$') { git config user.email $gdapEmail } else { Write-Host "Email belum disimpan. Ulangi masukan email yang benar." }
+
+Pemeriksaan ini hanya memeriksa bentuk email, bukan kepemilikan akun.
+Periksa lagi dengan git config user.name dan git config user.email.
+Pengaturan di atas hanya berlaku untuk repository ini, tanpa --global.
+
+Jika sebelumnya commit dibuat dengan identitas salah dan BELUM di-push,
+sesudah identitas dibetulkan gunakan:
+
+git commit --amend --reset-author --no-edit
+
+Commit mendapat identitas/hash baru. Untuk commit yang sudah diunggah,
+koordinasikan dengan pengelola; jangan melakukan amend lalu force push.
+
+06. MEMULAI TUGAS DENGAN BRANCH BARU
+
+Periksa:
+
+git status
+
+Jika working tree clean, lanjut:
+
+git switch main
+git pull --ff-only origin main
+
+Jika ada perubahan lokal, simpan dahulu sesuai bagian 15. Jika pull ditolak
+karena riwayat bercabang/diverged, berhenti dan minta peninjauan.
+
+Contoh branch tugas baru yang namanya dapat langsung digunakan:
+
+git switch -c fitur/perbaikan-keterangan-komunikasi
+
+Gunakan branch tersebut hanya untuk tugas perbaikan keterangan yang memang
+disepakati. Tugas lain sebaiknya memakai nama yang menjelaskan tugasnya.
+Jika branch sudah ada, jangan membuatnya lagi dengan -c; periksa apakah
+memang akan melanjutkan branch itu. Satu tugas dikerjakan di satu branch.
+
+Jangan mengedit langsung main saat memulai tugas pengembangan.
+
+07. MENJALANKAN WEB DEV DENGAN DUA TERMINAL
+
+TERMINAL A: server preview.
+TERMINAL B: build, tes dan perintah Git.
+
+Keduanya berada di folder akar proyek yang berisi package.json.
+Klik + pada panel Terminal untuk membuat terminal kedua.
+
+Pertama, pada terminal B:
+
+npm.cmd run build
+
+Tunggu sampai kembali ke prompt PS C:\...> dan tidak ada error. Keluaran
+akhir menyebut STAGING BUILD, project DEV, dan tidak dipublikasikan.
+
+Kemudian pada terminal A:
+
+npm.cmd start
+
+Tunggu sampai:
+GDAP local preview ready at http://localhost:4174/
+
+Biarkan terminal A berjalan. Tidak kembali ke prompt adalah normal karena
+server sedang melayani browser. Jangan mengetik Git pada terminal ini.
+
+Buka http://localhost:4174/ di laptop yang menjalankan server tersebut.
+Login menggunakan akun GDAP DEV. localhost berarti perangkat sendiri.
+
+Jika port 4174 dipakai, dari terminal yang belum menjalankan server:
+
+$env:GDAP_PREVIEW_PORT='4175'
+npm.cmd start
+
+Lalu buka http://localhost:4175/. Jangan mematikan semua proses Node.
+
+Untuk berhenti: tekan Ctrl+C pada terminal A. Jika ada pertanyaan Terminate
+batch job, jawab Y. Menutup server menyebabkan preview tidak bisa diakses.
+Build dan start berbeda: build merakit berkas, start menjalankan server.
+
+08. MENGUBAH KODE DAN MEMERIKSA HASIL
+
+Contoh berkas sumber Communication Center:
+migration/supabase/app-source/Komando.html
+
+Di VS Code:
+1. Ctrl+P, ketik Komando.html, pilih yang berada di app-source.
+2. Alt+Z untuk membungkus baris panjang agar terlihat seluruhnya.
+3. Ctrl+F untuk mencari teks yang hendak diperbaiki.
+4. Ubah hanya bagian yang disepakati; simpan dengan Ctrl+S.
+5. Pada terminal B jalankan npm.cmd run build.
+6. Setelah berhasil, Ctrl+R di browser dan buka kembali halaman terkait.
+7. Periksa hasil dan ambil screenshot bila perlu.
+
+Contoh latihan sebelumnya:
+<h2>Communication Center</h2>
+diubah menjadi:
+<h2>Pusat Komunikasi</h2>
+
+Jangan mengganti nama class, id atau atribut lain untuk latihan teks ini.
+Jika teks target sudah ada karena PR #4 telah diambil, latihan sudah selesai;
+pilih perubahan berikutnya bersama pengelola, jangan memaksakan commit kosong.
+
+Sumber aktif lainnya: web untuk modul JS/CSS, functions untuk API/server,
+android untuk Java/Kotlin/resource Android. Folder site/dist, build dan
+domain hasil kompilasi merupakan hasil rakitan. Jangan mengedit hasil
+rakitan sebagai sumber fitur.
+
+09. MENJALANKAN TES
+
+Pada terminal B:
+
+npm.cmd test
+npm.cmd run test:android-source
+
+Jalankan satu per satu. Periksa akhir keluaran: fail harus 0.
+Pada checkpoint sebelumnya: 353 tes tim dan 3 tes sumber Android lulus.
+Jumlah dapat berubah ketika tes sah ditambahkan; jangan menghapus tes gagal
+agar angka terlihat hijau. Tes sumber Android bukan build APK/uji HP.
+
+Lakukan pula uji manual yang sesuai tugas. Untuk perubahan tampilan,
+sebutkan browser, lebar layar dan tema yang benar-benar diperiksa.
+Jangan mencentang uji HP/tema gelap bila belum dilakukan.
+
+10. MEMERIKSA DAN MENYIMPAN PERUBAHAN KE GIT
+
+Pada terminal B:
+
+git status
+git --no-pager diff --stat
+git --no-pager diff -- migration/supabase/app-source/Komando.html
+
+Tanda - menunjukkan baris lama, + menunjukkan baris baru. Karena template
+HTML memakai baris panjang, perubahan beberapa kata dapat terlihat sebagai
+penggantian satu baris panjang.
+
+Jika memakai git diff tanpa --no-pager dan muncul (END), tekan Q untuk
+kembali ke terminal. Teks diff yang tampil berulang bukan berarti sumber
+berkasnya otomatis berulang; periksa berkas sumber bila ragu.
+
+Peringatan LF/CRLF atau ^M berkaitan dengan akhir baris. Jangan menormalkan
+seluruh proyek tanpa kebutuhan. Periksa apakah ada perubahan isi di luar
+tugas. git diff tidak menampilkan isi berkas baru yang belum dilacak;
+periksa berkas untracked dari git status secara manual.
+
+Jika hanya Komando.html yang memang hendak dikirim:
+
+git add migration/supabase/app-source/Komando.html
+git --no-pager diff --cached --stat
+git --no-pager diff --cached
+
+Bagian cached adalah perubahan yang akan masuk commit. Pastikan tidak ada
+password, token, foto pelanggan, data ekspor atau berkas lain di luar tugas.
+Hindari git add . untuk latihan ini agar berkas lain tidak ikut terpilih.
+
+Kemudian:
+
+git commit -m "Perbarui keterangan Pusat Komunikasi"
+
+Sesuaikan judul commit dengan tugas nyata. Jika tidak ada perubahan isi,
+Git akan menolak membuat commit biasa; tidak perlu memaksakan commit kosong.
+Commit belum mengunggah pekerjaan ke GitHub.
+
+11. MENGUNGGAH BRANCH KE GITHUB
+
+Untuk contoh branch dari bagian 06:
+
+git push -u origin fitur/perbaikan-keterangan-komunikasi
+
+Nama di akhir harus sama dengan branch tugas Anda. Periksa nama dengan:
+
+git branch --show-current
+
+Jika memakai branch berbeda, jangan menyalin nama contoh begitu saja.
+Gunakan nama yang ditampilkan pemeriksaan tersebut. -u memasang hubungan
+branch lokal dengan branch GitHub. Push berikutnya pada branch yang sama
+biasanya cukup git push.
+
+Hasil benar menyebut new branch atau pembaruan branch dan URL membuat PR.
+Jika diminta login, gunakan akun GitHub yang memiliki akses repository.
+Commit email dan akun autentikasi adalah dua hal berbeda.
+
+12. MEMBUAT DAN MENINJAU PULL REQUEST
+
+Buka URL PR yang dicetak setelah push, atau repository GitHub > Pull requests
+> New pull request. Pastikan:
+- base adalah main.
+- compare adalah branch tugas Anda.
+- Files changed hanya memuat perubahan yang memang hendak dikirim.
+
+Klik Create pull request untuk membuka formulir. Isi judul yang menjelaskan
+perubahan. Isi badan deskripsi, jangan membiarkan instruksi template kosong.
+
+Contoh format deskripsi, untuk DIISI sesuai pekerjaan nyata:
+
+Perubahan:
+Apa yang sebelumnya bermasalah dan perilaku sesudah diperbaiki.
+
+Berkas:
+Daftar sumber yang berubah dan alasan singkat.
+
+Pengujian:
+Perintah build, hasil tes, dan hasil uji manual yang benar-benar dilakukan.
+
+Belum diuji:
+Bagian/perangkat/tema yang belum diperiksa.
+
+Pembatalan:
+Untuk perubahan teks sederhana, pengelola dapat membuat revert atas commit.
+Perubahan database memerlukan rencana pembatalan tersendiri.
+
+Klik Create pull request untuk mengirim formulir. PR berstatus Open.
+Tunggu Checks selesai dan baca hasilnya; Able to merge hanya menunjukkan
+konflik Git tidak menghalangi merge, bukan bukti aplikasi bebas masalah.
+
+Jika deskripsi salah, gunakan menu tiga titik pada DESKRIPSI teratas > Edit
+> simpan/Update comment. Kotak Leave a comment menambah komentar baru dan
+tidak mengganti deskripsi. Bila terlanjur menjadi komentar, informasinya
+tetap bisa dibaca; pengelola dapat merapikan deskripsi kemudian.
+
+Anak magang mengirim tautan PR dan hasil uji kepada pengelola. Jangan
+melakukan merge sendiri tanpa pembagian kewenangan yang jelas.
+
+13. MERGE OLEH PENGELOLA
+
+Pengelola memeriksa Files changed, hasil Checks, pengujian dan batasnya.
+Jika perlu perbaikan, anak magang mengedit branch yang sama, commit dan
+push lagi. PR yang masih terbuka akan menerima commit baru tersebut.
+
+Jika disetujui dan pemeriksaan yang diwajibkan lulus, pengelola menekan
+Merge pull request, lalu konfirmasi jika diminta. Hasilnya berstatus Merged.
+Tombol Delete branch tidak wajib langsung dipakai; jangan menghapus branch
+yang masih diperlukan anggota tim.
+
+main GitHub sudah diperbarui, tetapi laptop lain belum otomatis ikut berubah.
+Merge di repository ini juga belum merilis web utama atau memasang APK baru.
+
+14. MENGAMBIL MAIN TERBARU SETELAH MERGE
+
+Pada terminal B:
+
+git status
+
+Jika working tree clean:
+
+git switch main
+git pull --ff-only origin main
+
+Fast-forward berarti riwayat lokal maju mengikuti remote tanpa commit merge
+tambahan. Jika sudah terbaru, dapat muncul Already up to date.
+
+Jika ada perubahan lokal, gunakan bagian 15 terlebih dahulu. Jangan memilih
+reset --hard untuk menghilangkan peringatan. Jika pull gagal karena diverged
+atau konflik, berhenti dan minta pengelola memeriksa riwayatnya.
+
+Setelah memperbarui sumber, jalankan npm.cmd run build jika ingin menguji
+preview versi tersebut. Berpindah branch tidak otomatis merakit ulang web.
+
+Tugas berikutnya dimulai dari main terbaru dan branch baru. Jangan terus
+memakai branch PR lama yang telah selesai untuk pekerjaan yang berbeda.
+
+15. MENYIMPAN DAN MEMULIHKAN PERUBAHAN DENGAN STASH
+
+Contoh yang sudah dipraktikkan:
+
+git stash push -m "Simpan perubahan lokal sebelum memperbarui main"
+git status
+
+Default perintah tersebut menyimpan perubahan tracked; berkas untracked
+tidak ikut. Jika ada berkas baru yang perlu disimpan, periksa dahulu namanya.
+Setelah dipastikan memang sumber pekerjaan yang diperlukan, gunakan -u:
+
+git stash push -u -m "Simpan perubahan sumber sebelum memperbarui main"
+
+Berkas ignored tidak ikut hanya dengan -u. Jangan menambahkan -a sebagai
+jalan pintas karena dapat membawa cache atau berkas privat yang diabaikan.
+
+Saved working directory ... lalu working tree clean berarti stash tersimpan.
+Stash berada di laptop itu, bukan otomatis di GitHub atau laptop rekan.
+Setelah itu baru switch main dan pull seperti bagian 14.
+
+Untuk MELIHAT simpanan:
+
+git stash list
+git --no-pager stash show --stat 'stash@{0}'
+git --no-pager stash show -p 'stash@{0}'
+
+Periksa pesan dan isi; stash@{0} adalah stash paling baru, bukan selalu
+stash yang Anda cari. Tanda kutip pada PowerShell penting.
+
+Untuk mengembalikan simpanan yang sudah diidentifikasi, lakukan pada branch
+yang sesuai dan folder kerja bersih. Contoh dari main terbaru:
+
+git switch -c fitur/tinjau-perubahan-tersimpan
+git stash apply 'stash@{0}'
+git status
+
+apply mempertahankan salinan stash. Jika ada konflik, jangan jalankan apply
+berulang kali. Hentikan langkah berikutnya dan minta bantuan pengelola.
+Jangan pop/drop/clear simpanan sebelum isinya dipastikan sudah tersimpan
+dan perubahan yang diperlukan tidak hilang.
+
+Stash dari latihan lama belum tentu diperlukan untuk fitur baru. Jangan
+langsung mengembalikannya ke main tanpa memeriksa isi dan tujuan.
+
+16. CARA KOLABORASI PEMILIK DAN ANAK MAGANG
+
+Masing-masing memiliki clone dan branch di laptop sendiri. Tidak perlu
+Live Share untuk bekerja bersamaan pada tugas terpisah.
+
+Pembagian sederhana:
+- Pengelola menetapkan tugas, meninjau kode, mengelola server dan rilis utama.
+- Anak magang mengembangkan satu tugas, menguji, push branch dan membuat PR.
+- Setiap orang menggunakan identitas/akun sendiri.
+- Sebelum tugas baru, ambil main terbaru.
+- Jika mengubah area yang sama, koordinasikan pembagian berkas atau urutan.
+
+Contoh tugas antarmuka Communication Center: teks bantuan, layout, indikator
+koneksi, aksesibilitas dan penanganan error. Pengaktifan Walkie Talkie masih
+memerlukan integrasi server/provider DEV. Menghapus penolakan server atau
+menampilkan tombol tidak otomatis mengaktifkan kontrol giliran bicara.
+
+DEV memakai data snapshot nyata yang diizinkan pemilik. Data tersebut tetap
+privat. Repository tidak menjadi tempat berbagi ekspor database, foto,
+password, token, keystore, atau konfigurasi server rahasia.
+
+17. PENGANTAR BUILD APK ANDROID — TAHAP TERPISAH
+
+Mulai setelah alur web dipahami. VS Code tetap dapat dipakai mengedit kode.
+Android Studio membantu memasang SDK/JDK dan sinkronisasi proyek Android.
+
+1. Buka folder migration/supabase/android pada Android Studio.
+2. Siapkan Android SDK Platform 37 dan alat yang diminta melalui SDK Manager.
+3. Gunakan JDK yang kompatibel. Build pengelola memakai JBR 25.0.3 bawaan
+   Android Studio dan Gradle Wrapper 9.8.1.
+4. Contoh konfigurasi terminal untuk instalasi Windows pada lokasi standar:
+
+$env:JAVA_HOME='C:\Program Files\Android\Android Studio\jbr'
+$env:ANDROID_HOME=Join-Path $env:LOCALAPPDATA 'Android\Sdk'
+Test-Path "$env:JAVA_HOME\bin\java.exe"
+Test-Path $env:ANDROID_HOME
+
+Kedua Test-Path harus True. Jika False, periksa lokasi instalasi laptop
+sendiri sebelum melanjutkan. Contoh ini bukan alasan menyalin SDK milik rekan.
+
+5. Dari folder akar repository:
+
+cd .\migration\supabase\android
+.\gradlew.bat assembleDebug --max-workers=1
+.\gradlew.bat lintDebug --max-workers=1
+
+Jalankan bertahap, tunggu BUILD SUCCESSFUL. APK universal relatif dari
+folder Android: app/build/outputs/apk/debug/app-universal-debug.apk.
+6. Untuk kembali ke folder akar setelah berada di android:
+
+cd ..\..\..
+Test-Path .\package.json
+
+ID paket DEV: id.gdap.woabsensi.dev. Jangan menggantinya dengan ID utama.
+Firebase DEV opsional untuk kompilasi; tanpa konfigurasinya, push Firebase
+belum bisa diuji. Jangan menyalin Firebase/keystore utama ke repository.
+
+Saat panduan dibuat, URL web HTTPS DEV untuk HP dan integrasi gateway/provider
+Walkie masih perlu disiapkan. woWebUrl memakai alamat penanda .invalid.
+Build berhasil belum membuktikan halaman kerja, notifikasi atau suara HP
+berfungsi. Pengujian fisik dilakukan setelah konfigurasi DEV siap.
+
+18. PESAN ERROR DAN LANGKAH PENANGANAN
+
+git is not recognized:
+Git aplikasi belum terbaca. Pasang Git for Windows, lalu buka ulang VS Code.
+Git Extension Pack pada Marketplace bukan pengganti instalasi Git aplikasi.
+
+fatal: not a git repository:
+Periksa folder terminal. Masuk ke folder hasil clone yang berisi .git.
+Jangan melakukan git init untuk memaksa folder sembarang menjadi proyek ini.
+
+Cannot find path ...:
+Folder contoh tidak ada di laptop sendiri. Gunakan File > Open Folder untuk
+memilih clone sebenarnya, lalu buka terminal di folder tersebut.
+
+No matching results saat Ctrl+P:
+Pastikan folder proyek benar-benar dibuka di VS Code. Browser preview yang
+berjalan tidak berarti folder source sudah terbuka di Explorer.
+
+npm.ps1 cannot be loaded / running scripts is disabled:
+Gunakan npm.cmd seperti panduan ini. Tidak perlu mengubah Execution Policy
+Windows hanya untuk menjalankan perintah npm yang tersedia melalui npm.cmd.
+
+ERR_CONNECTION_REFUSED pada localhost:
+Periksa terminal server, jalankan npm.cmd start dan pastikan port browser
+sama dengan port yang dicetak server. Periksa juga browser berada di laptop
+yang menjalankan server; localhost rekan/HP bukan localhost laptop ini.
+
+EADDRINUSE:
+Port sudah dipakai. Gunakan port preview lain atau identifikasi server yang
+memang milik pekerjaan ini. Jangan mematikan semua proses Node.
+
+Author identity unknown:
+Atur nama dan email lokal repository sesuai bagian 05. Teks contoh bukan
+email. Setelah benar, ulangi commit; git add tidak perlu diulang jika sumber
+tidak berubah dan masih staged.
+
+warning LF will be replaced by CRLF / ^M:
+Periksa diff isi. Peringatan akhir baris bukan bukti build gagal. Jangan
+mengubah format seluruh proyek demi menghilangkan satu peringatan.
+
+Branch already exists:
+-c untuk membuat branch baru. Periksa nama dan tujuan branch dahulu.
+Jangan menghapus branch lama tanpa memeriksa pekerjaannya.
+
+Repository not found / Permission denied / 403:
+Periksa URL repository, akun login dan undangan privat. Jangan memasukkan
+password/token ke source, URL remote yang dibagikan, screenshot atau chat.
+
+push rejected / non-fast-forward:
+Jangan force push. Catat nama branch dan pesan error untuk pengelola agar
+riwayat kontribusi orang lain tidak tertimpa.
+
+Nothing to commit:
+Tidak ada perubahan yang staged, atau hasil sudah sama dengan commit.
+Periksa git status dan diff; jangan menambah commit kosong agar terlihat jalan.
+
+Changes not staged setelah build:
+Build bisa mengubah penanda versi/cache atau format berkas tracked.
+Periksa diff. Jangan memasukkan semuanya ke commit fitur secara otomatis.
+Simpan sementara jika belum jelas, jangan membuang tanpa peninjauan.
+
+Agent process failed pada panel AI:
+Catat sebagai masalah alat AI tersendiri. Cek terminal dan berkas sumber;
+pesan panel AI saja belum membuktikan kode GDAP rusak.
+
+19. RINGKASAN HARIAN DAN FORMAT LAPORAN
+
+Mulai hari/tugas:
+1. Buka clone sendiri di VS Code.
+2. git status; simpan dahulu perubahan lokal yang masih ada.
+3. git switch main dan git pull --ff-only origin main.
+4. Buat branch tugas baru yang disepakati.
+5. Build dan jalankan preview dengan dua terminal.
+
+Sebelum mengirim:
+1. Simpan sumber, build, jalankan tes dan uji manual.
+2. Periksa status, diff dan berkas baru.
+3. Stage hanya sumber tugas; periksa cached diff.
+4. Commit dan push branch.
+5. Buat PR dengan penjelasan dan hasil uji nyata.
+
+Setelah merge:
+1. Simpan perubahan lokal yang tersisa.
+2. Switch main, pull --ff-only.
+3. Build bila ingin melihat preview main terbaru.
+4. Mulai tugas berikutnya dengan branch baru.
+
+Format laporan untuk pemilik:
+Nama tugas:
+Nama branch / URL PR:
+Perilaku sebelum dan sesudah:
+Berkas sumber yang berubah:
+Hasil build:
+Hasil tes (pass/fail):
+Uji manual (browser, tema, perangkat):
+Bagian yang belum diuji:
+Screenshot tanpa kredensial:
+Kendala dan pesan error lengkap:
+
+CATATAN PENUTUP
+
+Tutorial ini adalah panduan kerja kode DEV, bukan persetujuan otomatis
+untuk migrasi database, mengaktifkan provider, menerbitkan web utama atau
+mendistribusikan APK utama. Rilis utama dikoordinasikan oleh pengelola.
+
+RUJUKAN RESMI
+
+Identitas email commit:
+https://docs.github.com/en/account-and-profile/how-tos/email-preferences/setting-your-commit-email-address
+Push dan Pull Request:
+https://docs.github.com/en/get-started/using-git/pushing-commits-to-a-remote-repository
+https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/proposing-changes-to-your-work-with-pull-requests/creating-a-pull-request
+Perilaku stash dan pull:
+https://git-scm.com/docs/git-stash
+https://git-scm.com/docs/git-pull
