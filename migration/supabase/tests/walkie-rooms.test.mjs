@@ -49,6 +49,7 @@ test('authenticated cleanup keeps Walkie revocation running with feature flag di
 });
 
 const source=await fs.readFile(new URL('../web/walkie-rooms.js',import.meta.url),'utf8');
+const builtPage=await fs.readFile(new URL('../web/index.html',import.meta.url),'utf8');
 class Element{
  constructor(tag='div'){this.tag=tag;this.children=[];this.events={};this.value='';this.hidden=false;this.classList={contains:()=>true,add(){}};}
  append(...items){this.children.push(...items);}
@@ -61,7 +62,7 @@ class Element{
  scrollIntoView(){}
  closest(){return null;}
 }
-function fixture({native=false,talkGrant=true,speakerName='',handle}={}){
+function fixture({native=false,talkGrant=true,speakerName='',handle,fromBuiltPage=false}={}){
  let session='a'.repeat(64),heldBurst='';
  const ids=['komandoView','walkieRoomList','walkieActivePanel','walkieCreate','walkieRefresh','walkieCreateForm','walkieTitleInput','walkieCreateSubmit','walkieStatus','walkieAudio','walkieActiveName','walkieActiveState','walkiePtt','walkieSound','walkieLeave','walkieCreateCancel'];
  const elements=new Map(ids.map(value=>[value,new Element()])),docEvents={},requests=[],timers=[],rooms=[];
@@ -89,11 +90,28 @@ function fixture({native=false,talkGrant=true,speakerName='',handle}={}){
   return Response.json({ok:true,data:result});
  }};
  if(native)root.GDAP_ANDROID_APP={applicationId:'id.gdap.woabsensi.dev',capabilities:{walkieRoomSessionOwner:2,walkieCallPriority:1}};
- vm.runInNewContext(source,{window:root,AbortSignal,console,Set,Number,JSON});
+ // Reproduce entry-page loading, rather than assuming the controller was linked.
+ const scripts=[...builtPage.matchAll(/<script\b[^>]*\bsrc="([^"]+)"[^>]*><\/script>/g)].map(m=>m[1]);
+ if(!fromBuiltPage||scripts.some(src=>src.split('?')[0]==='./walkie-rooms.js'))vm.runInNewContext(source,{window:root,AbortSignal,console,Set,Number,JSON});
+ if(!root.GDAP_WALKIE_ROOMS)return {root,elements,requests};
  docEvents.DOMContentLoaded();
  const all=element=>[element,...element.children.flatMap(all)];
  return {root,doc,docEvents,elements,requests,rooms,data,timers,find:text=>[...elements.values()].flatMap(all).find(element=>element.textContent===text)};
 }
+
+test('published entry page loads Walkie controls and Muat kanal enables channel creation',async()=>{
+ assert.match(builtPage,/<script src="\.\/walkie-rooms\.js\?v=[a-f0-9]{16}"><\/script>/);
+ assert.match(builtPage,/<link rel="stylesheet" href="\.\/walkie-rooms\.css\?v=[a-f0-9]{16}">/);
+ assert(builtPage.indexOf('src="./walkie-rooms.js')<builtPage.lastIndexOf('</body>'));
+ const app=fixture({fromBuiltPage:true,handle:()=>({ready:true,canCreate:true,rooms:[]})});
+ assert(app.root.GDAP_WALKIE_ROOMS,'Walkie controller must be loaded by the actual entry page');
+ await app.elements.get('walkieRefresh').events.click();
+ assert.equal(app.requests[0].operation,'walkieList');
+ assert.equal(app.elements.get('walkieCreate').hidden,false);
+ assert.equal(app.elements.get('walkieCreate').disabled,false);
+ app.elements.get('walkieCreate').events.click();
+ assert.equal(app.elements.get('walkieCreateForm').hidden,false);
+});
 
 test('walkie channels have independent join, atomic floor claim, and release requests',async()=>{
  const app=fixture();

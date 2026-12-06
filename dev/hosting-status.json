@@ -3,9 +3,9 @@
   "environment": "staging",
   "webUrl": "https://gdap-dev-team.movingdrum16.chatgpt.site",
   "siteProjectId": "appgprj_6b1392598f00819185070bc9baaf5868",
-  "siteVersion": 4,
-  "siteSourceCommit": "732e0609cb9e7b225fd5ae2decfd4ea4ac673d5a",
-  "deploymentId": "appgdep_6b14d361f07081919320d91b568e49fd",
+  "siteVersion": 5,
+  "siteSourceCommit": "5cfde2c11ed344848ca35673a8c1de8ebac43e0f",
+  "deploymentId": "appgdep_6b14dac0e1f081919166c9d04b387ea6",
   "deploymentStatus": "succeeded",
   "apiProjectRef": "ynfqolxzidbjvrujkbda",
   "apiVersion": 5,
@@ -35,5 +35,7 @@
   "walkieCallPriorityApiVerified": true,
   "walkieCallPriorityDatabaseChecks": 15,
   "walkieTrialReady": true,
+  "walkieEntryPageAssetsVerified": true,
+  "walkieLoadAndCreateFormBrowserVerified": true,
   "walkiePhysicalAudioVerified": false
 }

@@ -4,6 +4,8 @@ Tanggal 6 Desember 2026. Lingkungan: Supabase ynfqolxzidbjvrujkbda, web https://
 
 ## Hasil implementasi
 
+Koreksi publikasi 6 Desember 2026: web versi 4 sebelumnya memuat markup Walkie tetapi entry page tidak mengimpor walkie-rooms.js dan CSS-nya. Akibatnya Muat kanal tidak bereaksi, walaupun API dan modul terpisah lulus. Build diperbaiki untuk menyertakan kedua aset dengan hash versi; web DEV versi 5 sudah diterbitkan. Pemeriksaan langsung Chrome pada sesi DEV membuktikan Muat kanal merespons, Buat kanal muncul dan formulir nama kanal dapat dibuka. Total tes aplikasi menjadi 368 lulus termasuk regresi entry page. Ini tetap bukan bukti suara perangkat. APK 0.9.20 tetap dapat digunakan; muat ulang halaman DEV untuk mengambil web terbaru.
+
 - Walkie v2 diaktifkan untuk pengujian DEV. Buat/gabung kanal tersedia setelah status siap dibaca dari server. Pengguna masuk sebagai pendengar, kemudian menahan tombol untuk memperoleh satu giliran bicara.
 - Web meminta APK yang memiliki kemampuan walkieCallPriority=1. APK lama tidak diarahkan ke fallback microphone browser. Gunakan 0.9.20-supabase-dev, versionCode 34.
 - Kanal tetap diingat saat ada Telepon Tim. Pengiriman suara dihentikan, floor berpindah ke releasing, dan listener dijeda. Call token tidak diterbitkan sampai provider cleanup selesai. Pengaman Voice Room biasa tetap berlaku.
@@ -22,9 +24,9 @@ Tanggal 6 Desember 2026. Lingkungan: Supabase ynfqolxzidbjvrujkbda, web https://
 | Koreksi alias leave | 20261206031822 dan 20261206031917 |
 | Compatible gateway | Release 5 |
 | Gateway ruangan/Walkie | Release 5; override GDAP_WALKIE_V2=disabled menghentikan operasi baru |
-| Web DEV | Site versi 4, sumber 732e0609cb9e7b225fd5ae2decfd4ea4ac673d5a |
+| Web DEV | Site versi 5, sumber 5cfde2c11ed344848ca35673a8c1de8ebac43e0f; aset Walkie sudah diimpor |
 | Database | walkie_provider_floor_v2.enabled=true, protocol=2 |
-| Tes aplikasi | 367 lulus, 0 gagal pada pengulangan serial akhir |
+| Tes aplikasi | 368 lulus, 0 gagal setelah koreksi entry page |
 | Sumber Android | 3 lulus |
 | JVM | Pengujian race/interupsi Walkie dan 41 pemeriksaan otorisasi native lulus |
 | SQL DEV | 15 pemeriksaan transaksi lulus; fixture dan perubahan sementara di-rollback |
