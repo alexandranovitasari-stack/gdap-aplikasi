@@ -77,11 +77,13 @@ export function createRoomHandler({supabaseUrl,serverKey,origins,fetchImpl=fetch
    if(op==='cleanup'){
     if(origin||!await rpc('gdap_voice_room_clock_auth',{token_input:tokenHash}))return fail(403,'Akses server diperlukan.');
     const result=await cleanup(rpc,{cryptoImpl,fetchImpl,now});
-    if(walkieEnabled)result.walkie=await cleanupWalkieFloor(rpc,{cryptoImpl,fetchImpl,now});
+    // Disabling new grants must not stop revocation of an existing publisher.
+    try{result.walkie=await cleanupWalkieFloor(rpc,{cryptoImpl,fetchImpl,now});}catch{result.walkie={pending:true};}
     return reply(200,{ok:true,data:result});
    }
    // Do not issue publisher tokens until provider-enforced floor ownership exists.
-   if(typeof op==='string'&&op.startsWith('walkie')&&!walkieEnabled)return fail(503,'Walkie Talkie masih dalam pengembangan. Gunakan Voice Room.');
+   const drainWalkie=op==='walkieLeave'||op==='walkieClose'||op==='walkieTalk'&&payload.input?.enabled===false;
+   if(typeof op==='string'&&op.startsWith('walkie')&&!walkieEnabled&&op!=='walkieList'&&!drainWalkie)return fail(503,'Walkie belum diaktifkan untuk pengujian. Anda tetap dapat melihat kanal atau mengakhiri sesi.');
    if(!Object.hasOwn(allowed,op))return fail(400,'Permintaan tidak valid.');
    const input=payload.input??{};
    if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).some(k=>!allowed[op].includes(k))||allowed[op].some(k=>!Object.hasOwn(input,k)))return fail(400,'Isian tidak lengkap.');
@@ -108,6 +110,7 @@ export function createRoomHandler({supabaseUrl,serverKey,origins,fetchImpl=fetch
     await cleanupWalkieFloor(rpc,{cryptoImpl,fetchImpl,now});
    }
    let result=await rpc(['messages','sendMessage'].includes(op)?'gdap_voice_room_chat':walkie?'gdap_walkie_room_rpc':'gdap_voice_room_rpc',{token_hash_input:tokenHash,operation_input:rpcOperation,input});
+   if(op==='walkieList')result={...result,protocol:2,ready:walkieEnabled&&result.ready===true,availability:!walkieEnabled?'disabled':result.ready===true?'ready':'unavailable',message:!walkieEnabled?'Walkie belum diaktifkan untuk pengujian. Kanal dapat dilihat; buat dan gabung kanal tersedia setelah layanan siap.':result.ready===true?'Pilih atau buat kanal, lalu bergabung sebagai pendengar.':'Layanan Walkie belum siap. Coba periksa lagi nanti.'};
    if(op==='join'||op==='walkieJoin'){
     if(walkie&&(result.canPublish!==false||result.protocol!==2))throw Error('WALKIE_PROTOCOL');
     result={...await roomToken(result,{cryptoImpl,now}),...(walkie?{protocol:2,canTalk:true,canPublishCamera:false}:{})};

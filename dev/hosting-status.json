@@ -1,15 +1,15 @@
 {
-  "date": "2026-12-05",
+  "date": "2026-12-06",
   "environment": "staging",
   "webUrl": "https://gdap-dev-team.movingdrum16.chatgpt.site",
   "siteProjectId": "appgprj_6b1392598f00819185070bc9baaf5868",
-  "siteVersion": 1,
-  "siteSourceCommit": "9878b2cc6785dc2955c54a83b6f399c766599ed8",
-  "deploymentId": "appgdep_6b139442a530819199fdd803d538547f",
+  "siteVersion": 3,
+  "siteSourceCommit": "85757d652ad9b6598c589f34c215cedc6a1cd694",
+  "deploymentId": "appgdep_6b14cc9fae548191bfd81d156a4c9e88",
   "deploymentStatus": "succeeded",
   "apiProjectRef": "ynfqolxzidbjvrujkbda",
   "apiVersion": 4,
-  "roomGatewayRelease": 3,
+  "roomGatewayRelease": 4,
   "floorProtocolActivated": false,
   "webLoginPageVerified": true,
   "loginApiVerified": true,
@@ -28,5 +28,8 @@
   "roomApiVerified": true,
   "directoryApiVerified": true,
   "callRoomCleanupEnabled": true,
-  "physicalMediaVerified": false
+  "physicalMediaVerified": false,
+  "walkieStatusApiVerified": true,
+  "walkieCloudRevocationSignallingVerified": true,
+  "walkieNativeSnapshotRegressionVerified": true
 }

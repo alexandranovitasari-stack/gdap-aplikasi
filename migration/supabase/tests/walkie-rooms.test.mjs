@@ -13,11 +13,39 @@ const edgeRequest=(operation,input)=>new Request('https://edge.example',{method:
 test('walkie remains disabled before provider-enforced floor control is implemented',async()=>{
  const calls=[];
  const handler=createRoomHandler({cryptoImpl:webcrypto,origins:['https://app.example'],rpcImpl:async(...args)=>{calls.push(args);return {};}});
- for(const operation of ['walkieList','walkieCreate','walkieJoin','walkieTalk','walkiePulse','walkieLeave','walkieClose']) {
+ for(const operation of ['walkieCreate','walkieJoin','walkieTalk','walkiePulse']) {
   const response=await handler(edgeRequest(operation,{roomId:id,requestId}));
   assert.equal(response.status,503);assert.doesNotMatch(await response.text(),/apiSecret|eyJ/);
  }
  assert.equal(calls.length,0);
+});
+
+test('disabled gateway permits an authenticated read-only list but never advertises join readiness',async()=>{
+ const calls=[];
+ const handler=createRoomHandler({cryptoImpl:webcrypto,origins:['https://app.example'],rpcImpl:async(method,args)=>{calls.push({method,args});return {ready:true,canCreate:true,rooms:[]};}});
+ const response=await handler(edgeRequest('walkieList',{}));const body=await response.json();
+ assert.equal(response.status,200);assert.equal(body.data.ready,false);assert.equal(body.data.availability,'disabled');
+ assert.equal(calls.length,1);assert.equal(calls[0].method,'gdap_walkie_room_rpc');assert.equal(calls[0].args.operation_input,'list');
+ assert.equal(calls[0].args.token_hash_input.length,64);
+ const denied=createRoomHandler({cryptoImpl:webcrypto,origins:['https://app.example'],rpcImpl:async()=>{throw Object.assign(Error('denied'),{dbCode:'28000'});}});
+ assert.equal((await denied(edgeRequest('walkieList',{}))).status,401);
+});
+
+test('switching off new Walkie grants still allows release and cleanup to drain old publishers',async()=>{
+ const calls=[];
+ const handler=createRoomHandler({cryptoImpl:webcrypto,origins:['https://app.example'],rpcImpl:async(method,args)=>{calls.push({method,args});if(method.endsWith('_claim'))return {jobs:[]};return {released:true};}});
+ const response=await handler(edgeRequest('walkieTalk',{roomId:id,requestId,enabled:false,burstId:requestId}));
+ assert.equal(response.status,200);assert(calls.some(c=>c.method==='gdap_walkie_cleanup_claim'));
+ const callCount=calls.length;
+ assert.equal((await handler(edgeRequest('walkieTalk',{roomId:id,requestId,enabled:true,burstId:requestId}))).status,503);
+ assert.equal(calls.length,callCount);
+});
+
+test('authenticated cleanup keeps Walkie revocation running with feature flag disabled',async()=>{
+ const calls=[];
+ const handler=createRoomHandler({cryptoImpl:webcrypto,origins:[],rpcImpl:async(method)=>{calls.push(method);return method==='gdap_voice_room_clock_auth'?true:{jobs:[]};}});
+ const response=await handler(new Request('https://edge.example',{method:'POST',headers:{Authorization:'Bearer '+'a'.repeat(64)},body:JSON.stringify({operation:'cleanup'})}));
+ assert.equal(response.status,200);assert(calls.includes('gdap_walkie_cleanup_claim'));
 });
 
 const source=await fs.readFile(new URL('../web/walkie-rooms.js',import.meta.url),'utf8');
@@ -92,6 +120,28 @@ test('creating a walkie channel sends no seat or chair configuration',async()=>{
  const create=app.requests.find(request=>request.operation==='walkieCreate');
  assert.deepEqual(Object.keys(create.input).sort(),['requestId','title']);
  assert.equal(create.input.title,'Tim Lapangan');
+});
+
+test('unavailable Walkie explains readiness and keeps authorized create visible but disabled',async()=>{
+ const app=fixture({handle:()=>({ready:false,canCreate:true,rooms:[],availability:'disabled',message:'Walkie belum diaktifkan untuk pengujian.'})});
+ await app.root.GDAP_WALKIE_ROOMS.load();
+ assert.equal(app.elements.get('walkieCreate').hidden,false);assert.equal(app.elements.get('walkieCreate').disabled,true);
+ assert.equal(app.elements.get('walkieStatus').textContent,'Walkie belum diaktifkan untuk pengujian.');
+ assert(app.find('Belum ada kanal yang dapat digunakan. Pembuatan kanal tersedia setelah layanan siap.'));
+ assert(!app.find('Gabung kanal'));assert.equal(app.rooms.length,0);
+});
+
+test('restoring a native listener before first page load keeps its channel and exposes cross-menu controls',async()=>{
+ const app=fixture({native:true});app.doc.body=new Element();
+ app.root.GDAP_WALKIE_ROOMS.nativeState({walkie:true,state:'active',id,requestId,title:'Tim Lapangan',canPublish:true,muted:true});
+ await app.root.GDAP_WALKIE_ROOMS.load();
+ assert(!app.requests.some(r=>r.operation==='walkieLeave'));
+ const banner=app.doc.body.children.find(e=>e.className.includes('walkie-standby-banner'));
+ assert(banner);assert.equal(banner.hidden,false);assert.match(banner.textContent,/Tim Lapangan.*Mendengarkan/);
+ app.root.GDAP_WALKIE_ROOMS.suspend();assert(!app.requests.some(r=>r.operation==='walkieLeave'));assert.equal(banner.hidden,false);
+ let view;app.root.switchView=value=>{view=value;};banner.events.click();assert.equal(view,'komandoView');
+ app.root.GDAP_WALKIE_ROOMS.nativeState({walkie:true,state:'ended',id,message:'Sesi berakhir'});
+ assert.equal(banner.hidden,true);
 });
 
 test('busy walkie floor keeps the microphone muted and reports who is speaking',async()=>{
