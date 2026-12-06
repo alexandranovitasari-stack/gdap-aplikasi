@@ -39,8 +39,37 @@ test('old talk payload cannot obtain publisher credentials, even when candidate 
  let called=false;const handler=createRoomHandler({walkieEnabled:true,origins:['https://app.example'],rpcImpl:async()=>{called=true;}});
  assert.equal((await handler(request('walkieTalk',{roomId:room,requestId:burst,enabled:true}))).status,400);assert.equal(called,false);
 });
-test('v2 gateway authorizes, cleans previous floor, then returns only signed publisher fields',async()=>{
+test('empty Walkie floor grants through one authorized atomic RPC without unrelated cleanup',async()=>{
  const calls=[];const handler=createRoomHandler({walkieEnabled:true,origins:['https://app.example'],cryptoImpl:webcrypto,now:()=>1000000,rpcImpl:async(method,args)=>{calls.push({method,args});if(method==='gdap_walkie_cleanup_claim')return {jobs:[]};return args.operation_input==='talk'?{granted:true,floorExpiresAt:1006000,publisher:context}:{rooms:[]};}});
  const response=await handler(request('walkieTalk',{roomId:room,requestId:identity,enabled:true,burstId:burst})),body=await response.json();
- assert.equal(response.status,200);assert.equal(body.data.granted,true);assert.equal(calls[0].args.operation_input,'list');assert.equal(calls[1].method,'gdap_walkie_cleanup_claim');assert.equal(calls[2].args.operation_input,'talk');assert.doesNotMatch(JSON.stringify(body),/apiSecret|SYNTHETIC-PRIVATE/);
+ assert.equal(response.status,200);assert.equal(body.data.granted,true);assert.equal(calls.length,1);assert.equal(calls[0].args.operation_input,'talk');assert.doesNotMatch(JSON.stringify(body),/apiSecret|SYNTHETIC-PRIVATE/);
+});
+
+test('releasing floor is retried only after provider acknowledgement and a fresh atomic claim',async()=>{
+ for(const status of [200,500]){
+  const calls=[];let acknowledged=false,talks=0;
+  const handler=createRoomHandler({walkieEnabled:true,origins:['https://app.example'],cryptoImpl:webcrypto,now:()=>1000000,fetchImpl:async()=>new Response('{}',{status}),rpcImpl:async(method,args)=>{
+   calls.push(method);
+   if(method==='gdap_walkie_cleanup_claim')return {jobs:[{room,identity,lease}],credentials};
+   if(method==='gdap_walkie_cleanup_finish'){acknowledged=args.success_input;return null;}
+   talks++;return talks===2&&acknowledged?{granted:true,publisher:context}:{granted:false,releasing:true};
+  }});
+  const response=await handler(request('walkieTalk',{roomId:room,requestId:identity,enabled:true,burstId:burst}));
+  assert.equal(response.status,200);assert.equal((await response.json()).data.granted,status===200);
+  assert.equal(talks,2);assert.deepEqual(calls,['gdap_walkie_room_rpc','gdap_walkie_cleanup_claim','gdap_walkie_cleanup_finish','gdap_walkie_room_rpc']);
+ }
+});
+
+test('busy or unauthorized talk does not clean other channels or issue credentials',async()=>{
+ for(const denied of [false,true]){
+  const calls=[];const handler=createRoomHandler({walkieEnabled:true,origins:['https://app.example'],cryptoImpl:webcrypto,rpcImpl:async(method)=>{calls.push(method);if(denied)throw Object.assign(Error('denied'),{dbCode:'28000'});return {granted:false,releasing:false};}});
+  const response=await handler(request('walkieTalk',{roomId:room,requestId:identity,enabled:true,burstId:burst}));
+  assert.equal(response.status,denied?401:200);assert.deepEqual(calls,['gdap_walkie_room_rpc']);assert.doesNotMatch(await response.text(),/publisher|apiSecret/);
+ }
+});
+
+test('Walkie leave drains listener seats as well as publisher floors so rejoining is not left blocked',async()=>{
+ const calls=[];const handler=createRoomHandler({walkieEnabled:true,origins:['https://app.example'],cryptoImpl:webcrypto,rpcImpl:async(method)=>{calls.push(method);return method.endsWith('_claim')?{jobs:[]}:{left:true};}});
+ assert.equal((await handler(request('walkieLeave',{roomId:room,requestId:burst}))).status,200);
+ assert.deepEqual(calls,['gdap_walkie_room_rpc','gdap_walkie_cleanup_claim','gdap_voice_room_cleanup_claim']);
 });

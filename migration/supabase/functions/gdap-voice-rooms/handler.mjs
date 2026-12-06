@@ -105,11 +105,16 @@ export function createRoomHandler({supabaseUrl,serverKey,origins,fetchImpl=fetch
    if(op==='walkieTalk'&&!uuid(input.burstId)||op==='walkiePulse'&&input.burstId!==''&&!uuid(input.burstId))return fail(400,'Giliran bicara tidak valid.');
    if(!['create','list','walkieCreate','walkieList'].includes(op)&&!uuid(input.roomId))return fail(400,'Ruang tidak valid.');
    const walkie=op.startsWith('walkie'),rpcOperation=walkie?op.slice(6).toLowerCase():op;
-   if(op==='walkieTalk'&&input.enabled){
-    await rpc('gdap_walkie_room_rpc',{token_hash_input:tokenHash,operation_input:'list',input:{}});
-    await cleanupWalkieFloor(rpc,{cryptoImpl,fetchImpl,now});
-   }
    let result=await rpc(['messages','sendMessage'].includes(op)?'gdap_voice_room_chat':walkie?'gdap_walkie_room_rpc':'gdap_voice_room_rpc',{token_hash_input:tokenHash,operation_input:rpcOperation,input});
+   // The talk RPC authenticates the session and atomically checks the floor.
+   // An empty channel needs one round trip, without listing every channel or
+   // draining unrelated rooms before returning its short-lived grant.
+   if(op==='walkieTalk'&&input.enabled&&!result.granted&&result.releasing===true){
+    await cleanupWalkieFloor(rpc,{cryptoImpl,fetchImpl,now});
+    // Cleanup is not itself permission: recheck the floor and call state under
+    // the database lock. Failed acknowledgement leaves the floor fenced.
+    result=await rpc('gdap_walkie_room_rpc',{token_hash_input:tokenHash,operation_input:'talk',input});
+   }
    if(op==='walkieList')result={...result,protocol:2,ready:walkieEnabled&&result.ready===true,availability:!walkieEnabled?'disabled':result.ready===true?'ready':'unavailable',message:!walkieEnabled?'Walkie belum diaktifkan untuk pengujian. Kanal dapat dilihat; buat dan gabung kanal tersedia setelah layanan siap.':result.ready===true?'Pilih atau buat kanal, lalu bergabung sebagai pendengar.':'Layanan Walkie belum siap. Coba periksa lagi nanti.'};
    if(op==='join'||op==='walkieJoin'){
     if(walkie&&(result.canPublish!==false||result.protocol!==2))throw Error('WALKIE_PROTOCOL');
@@ -120,8 +125,8 @@ export function createRoomHandler({supabaseUrl,serverKey,origins,fetchImpl=fetch
     try{result={granted:true,burstId:input.burstId,floorExpiresAt:result.floorExpiresAt,publisher:await walkiePublisherToken(result.publisher,{cryptoImpl,now})};}
     catch(error){try{await rpc('gdap_walkie_room_rpc',{token_hash_input:tokenHash,operation_input:'talk',input:{...input,enabled:false}});await cleanupWalkieFloor(rpc,{cryptoImpl,fetchImpl,now});}catch{}throw error;}
    }
-   if(walkie&&['walkieTalk','walkiePulse','walkieLeave','walkieClose'].includes(op))try{await cleanupWalkieFloor(rpc,{cryptoImpl,fetchImpl,now});}catch{/* floor remains fenced for retry */}
-   if(['leave','close','reseat','demote','claimSeat','dropSeat','kick'].includes(op)){try{await cleanup(rpc,{cryptoImpl,fetchImpl,now});}catch{/* periodic worker retries */}}
+   if(walkie&&['walkieTalk','walkiePulse','walkieLeave','walkieClose'].includes(op)&&!(op==='walkieTalk'&&input.enabled))try{await cleanupWalkieFloor(rpc,{cryptoImpl,fetchImpl,now});}catch{/* floor remains fenced for retry */}
+   if(['leave','close','walkieLeave','walkieClose','reseat','demote','claimSeat','dropSeat','kick'].includes(op)){try{await cleanup(rpc,{cryptoImpl,fetchImpl,now});}catch{/* periodic worker retries */}}
    return reply(200,{ok:true,data:result});
   }catch(e){
    if(e instanceof SyntaxError)return fail(400,'Permintaan tidak valid.');

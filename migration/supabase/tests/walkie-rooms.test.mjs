@@ -62,7 +62,7 @@ class Element{
  scrollIntoView(){}
  closest(){return null;}
 }
-function fixture({native=false,talkGrant=true,speakerName='',handle,fromBuiltPage=false}={}){
+function fixture({native=false,talkGrant=true,speakerName='',handle,fromBuiltPage=false,preparation=false}={}){
  let session='a'.repeat(64),heldBurst='';
  const ids=['komandoView','walkieRoomList','walkieActivePanel','walkieCreate','walkieRefresh','walkieCreateForm','walkieTitleInput','walkieCreateSubmit','walkieStatus','walkieAudio','walkieActiveName','walkieActiveState','walkiePtt','walkieSound','walkieLeave','walkieCreateCancel'];
  const elements=new Map(ids.map(value=>[value,new Element()])),docEvents={},requests=[],timers=[],rooms=[];
@@ -76,6 +76,7 @@ function fixture({native=false,talkGrant=true,speakerName='',handle,fromBuiltPag
   async startAudio(){}
   async disconnect(){this.stopped=true;}
  }
+ if(preparation)Room.prototype.prepareConnection=async function(url,token){this.prepared={url,token};};
  const doc={hidden:false,getElementById:value=>elements.get(value),createElement:value=>new Element(value),addEventListener:(name,fn)=>docEvents[name]=fn,head:new Element()};
  const root={document:doc,location:{href:''},GDAP_CONFIG:{rpcUrl:'https://api.example/gdap-compatible'},localStorage:{getItem:()=>session},crypto:{randomUUID:()=>requestId},setTimeout:(fn,delay)=>{timers.push({fn,delay});return timers.length;},clearTimeout(){},confirm:()=>true,addEventListener(){},LivekitClient:{Room,RoomEvent:{TrackSubscribed:'track',TrackUnsubscribed:'untrack',AudioPlaybackStatusChanged:'playback',Disconnected:'disconnected',Reconnecting:'reconnecting'},Track:{Kind:{Audio:'audio'}}},fetch:async(url,options)=>{
   const body=JSON.parse(options.body);requests.push(body);
@@ -127,6 +128,15 @@ test('walkie channels have independent join, atomic floor claim, and release req
  assert.deepEqual(app.rooms[0].mic,[]);assert.equal(app.rooms[1].stopped,true);
  assert(app.requests.some(request=>request.operation==='walkieTalk'&&request.input.enabled===false));
  assert(!app.requests.some(request=>request.operation==='join'));
+});
+
+test('Walkie prewarms DNS/TLS without microphone or publisher token and reuses it only after grant',async()=>{
+ const app=fixture({preparation:true});await app.root.GDAP_WALKIE_ROOMS.load();await app.find('Gabung kanal').events.click();
+ const prepared=app.rooms.find(r=>r.prepared);assert(prepared);assert.equal(prepared.prepared.token,undefined);assert.deepEqual(prepared.mic,[]);
+ await app.elements.get('walkiePtt').events.pointerdown({isPrimary:true,pointerId:1,preventDefault(){}});
+ assert.equal(app.rooms.length,2);assert.deepEqual(prepared.mic,[true]);
+ await app.elements.get('walkiePtt').events.pointerup();assert.equal(prepared.stopped,true);
+ const next=app.rooms.at(-1);assert.notEqual(next,prepared);assert.deepEqual(next.mic,[]);
 });
 
 test('creating a walkie channel sends no seat or chair configuration',async()=>{
