@@ -1,24 +1,25 @@
 .walkie-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:1rem;margin-bottom:1rem}
-.walkie-eyebrow{display:block;color:#149ba5;font-size:.72rem;font-weight:800;letter-spacing:.12em}
+.walkie-eyebrow{display:block;color:var(--primary,#006b80);font-size:.72rem;font-weight:800;letter-spacing:.12em}
 .walkie-room-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:1rem;margin-top:1rem}
-.walkie-card,.walkie-active,.walkie-create{border:1px solid #dce5ee;border-radius:16px;background:#fff;padding:1rem}
-.walkie-card-active{border-color:#1b9da7;box-shadow:0 0 0 2px #1b9da71a}
+.walkie-card,.walkie-active,.walkie-create{border:1px solid var(--border-color,#cbd9e7);border-radius:16px;background:var(--bg-surface,#fff);color:var(--text-main,#182b43);padding:1rem}
+.walkie-card-active{border-color:var(--primary,#006b80);box-shadow:var(--theme-focus,0 0 0 3px #00849b28)}
 .walkie-card-heading{display:flex;justify-content:space-between;align-items:center;gap:.75rem}
-.walkie-count,.walkie-live{border-radius:999px;background:#edf6f7;color:#26777d;padding:.25rem .65rem;font-size:.75rem;font-weight:700}
+.walkie-count,.walkie-live{border-radius:999px;background:var(--primary-light,#dceff4);color:var(--primary,#006b80);padding:.25rem .65rem;font-size:.75rem;font-weight:700}
 .walkie-participants{display:grid;gap:.5rem}
-.walkie-person{display:flex;align-items:center;gap:.7rem;padding:.45rem;border-radius:12px;background:#f7f9fc}
-.walkie-avatar{display:grid;place-items:center;flex:none;width:2.2rem;height:2.2rem;border-radius:50%;background:#e5eff9;color:#235d83;font-size:.75rem;font-weight:800}
+.walkie-person{display:flex;align-items:center;gap:.7rem;padding:.45rem;border-radius:12px;background:var(--bg-soft,#eaf1f8);color:var(--text-main,#182b43)}
+.walkie-avatar{display:grid;place-items:center;flex:none;width:2.2rem;height:2.2rem;border-radius:50%;background:var(--primary-light,#dceff4);color:var(--primary,#006b80);font-size:.75rem;font-weight:800}
 .walkie-person-info{display:grid;min-width:0;flex:1}
 .walkie-person-info strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.86rem}
-.walkie-person-info small{color:#718096;font-size:.74rem}
-.walkie-person-state{color:#718096;font-size:.67rem;font-weight:800;letter-spacing:.05em}
-.walkie-speaking{color:#14833b}
-.walkie-speaking:before{content:"";display:inline-block;width:.48rem;height:.48rem;margin-right:.35rem;border-radius:50%;background:#28a745;box-shadow:0 0 0 3px #28a74522}
+.walkie-person-info small{color:var(--text-muted,#506681);font-size:.74rem}
+.walkie-person-state{color:var(--text-muted,#506681);font-size:.67rem;font-weight:800;letter-spacing:.05em}
+.walkie-speaking{color:var(--theme-success,#087450)}
+.walkie-speaking:before{content:"";display:inline-block;width:.48rem;height:.48rem;margin-right:.35rem;border-radius:50%;background:currentColor;box-shadow:0 0 0 3px var(--theme-success-bg,#dcf4e9)}
 .walkie-actions{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin-top:.85rem}
-.walkie-empty{grid-column:1/-1;border:1px dashed #cbd5e1;border-radius:14px;padding:1.2rem;color:#64748b;text-align:center}
-.walkie-active{margin:1rem 0;background:#f1faf9}
+.walkie-empty{grid-column:1/-1;border:1px dashed var(--border-color,#cbd9e7);border-radius:14px;padding:1.2rem;background:var(--bg-soft,#eaf1f8);color:var(--text-muted,#506681);text-align:center}
+.walkie-create{background:var(--bg-soft,#eaf1f8)}
+.walkie-active{margin:1rem 0;background:var(--theme-info-bg,#dceff4)}
 .walkie-ptt{min-width:14rem;min-height:3.5rem;font-weight:800;touch-action:none;user-select:none;-webkit-user-select:none}
-.walkie-ptt[aria-pressed="true"]{background:#198754;color:#fff}
+.walkie-ptt[aria-pressed="true"]{background:var(--theme-success-bg,#dcf4e9);color:var(--theme-success,#087450);border-color:currentColor}
 .walkie-standby-banner{position:fixed;right:1rem;bottom:5.5rem;z-index:1050;max-width:min(28rem,calc(100vw - 2rem));padding:.8rem 1rem;border-radius:14px;background:var(--bs-body-bg,#102236);box-shadow:0 4px 18px #0003;text-align:left;font-weight:700}
 .walkie-standby-banner[hidden]{display:none!important}
 @media(max-width:600px){.walkie-heading{display:block}.walkie-heading>div:last-child{margin-top:.75rem}.walkie-ptt{width:100%}}
