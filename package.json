@@ -5,7 +5,8 @@
     "build": "node dev/build.mjs",
     "start": "node dev/preview.mjs",
     "test": "node dev/test.mjs",
-    "test:android-source": "node --test dev/android-source.test.mjs"
+    "test:android-source": "node --test dev/android-source.test.mjs",
+    "test:walkie-native": "node dev/test-walkie-native.mjs"
   },
   "engines": {
     "node": ">=22"

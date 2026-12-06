@@ -1,3 +1,5 @@
+> Pembaruan 6 Desember 2026: [Walkie DEV 0.9.20 dan petunjuk uji awal](docs/walkie-uji-dev-20261206.md). Mode uji DEV sudah aktif; bukti HP/audio nyata tetap menunggu pengujian.
+
 # APK GDAP DEV
 
 Identitas paket DEV adalah `id.gdap.woabsensi.dev` dengan nama aplikasi **GDAP DEV**.

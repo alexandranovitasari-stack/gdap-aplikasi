@@ -88,7 +88,7 @@ function fixture({native=false,talkGrant=true,speakerName='',handle}={}){
   }
   return Response.json({ok:true,data:result});
  }};
- if(native)root.GDAP_ANDROID_APP={applicationId:'id.gdap.woabsensi.dev',capabilities:{walkieRoomSessionOwner:2}};
+ if(native)root.GDAP_ANDROID_APP={applicationId:'id.gdap.woabsensi.dev',capabilities:{walkieRoomSessionOwner:2,walkieCallPriority:1}};
  vm.runInNewContext(source,{window:root,AbortSignal,console,Set,Number,JSON});
  docEvents.DOMContentLoaded();
  const all=element=>[element,...element.children.flatMap(all)];
@@ -142,6 +142,32 @@ test('restoring a native listener before first page load keeps its channel and e
  let view;app.root.switchView=value=>{view=value;};banner.events.click();assert.equal(view,'komandoView');
  app.root.GDAP_WALKIE_ROOMS.nativeState({walkie:true,state:'ended',id,message:'Sesi berakhir'});
  assert.equal(banner.hidden,true);
+});
+
+test('browser pauses media for a call, retains its reservation, then resumes as a muted listener',async()=>{
+ const app=fixture();await app.root.GDAP_WALKIE_ROOMS.load();await app.find('Gabung kanal').events.click();
+ app.data.pausedForCall=true;await app.root.GDAP_WALKIE_ROOMS.load();
+ assert.equal(app.rooms[0].stopped,true);assert.equal(app.elements.get('walkiePtt').disabled,true);
+ assert.match(app.elements.get('walkieActiveState').textContent,/dijeda/);assert(!app.requests.some(r=>r.operation==='walkieLeave'));
+ app.data.pausedForCall=false;await app.root.GDAP_WALKIE_ROOMS.load();
+ assert.equal(app.rooms.length,2);assert.deepEqual(app.rooms[1].mic,[]);assert.equal(app.elements.get('walkiePtt').disabled,false);
+ assert(!app.requests.some(r=>r.operation==='walkieTalk'&&r.input.enabled));
+});
+
+test('native paused state stays attached and disables PTT while preserving the cross-menu indicator',async()=>{
+ const app=fixture({native:true});app.doc.body=new Element();
+ app.root.GDAP_WALKIE_ROOMS.nativeState({walkie:true,state:'paused',id,requestId,title:'Tim',muted:true,canPublish:false});
+ assert.equal(app.elements.get('walkieActivePanel').hidden,false);assert.equal(app.elements.get('walkiePtt').disabled,true);
+ assert.match(app.elements.get('walkieActiveState').textContent,/dijeda/);
+ assert(app.doc.body.children.some(b=>!b.hidden&&b.textContent.includes('Dijeda untuk telepon')));
+ assert(!app.requests.some(r=>r.operation==='walkieLeave'));
+});
+
+test('local call event pauses browser immediately and stale unpaused server data cannot resume it',async()=>{
+ const app=fixture();await app.root.GDAP_WALKIE_ROOMS.load();await app.find('Gabung kanal').events.click();
+ app.root.GDAP_WALKIE_ROOMS.callState(true);assert.equal(app.rooms[0].stopped,true);
+ await app.root.GDAP_WALKIE_ROOMS.load();assert.equal(app.rooms.length,1);
+ app.root.GDAP_WALKIE_ROOMS.callState(false);await app.root.GDAP_WALKIE_ROOMS.load();assert.equal(app.rooms.length,2);assert.deepEqual(app.rooms[1].mic,[]);
 });
 
 test('busy walkie floor keeps the microphone muted and reports who is speaking',async()=>{
@@ -235,4 +261,10 @@ test('old APK capability cannot fall back to unowned browser microphone capture'
  const app=fixture({native:true});app.root.GDAP_ANDROID_APP.capabilities.walkieRoomSessionOwner=1;
  await app.root.GDAP_WALKIE_ROOMS.load();await app.find('Gabung kanal').events.click();
  assert.equal(app.rooms.length,0);assert.equal(app.requests.some(r=>r.operation==='walkieJoin'),false);assert.match(app.elements.get('walkieStatus').textContent,/Perbarui APK/);
+});
+
+test('APK without call-priority support is asked to update rather than starting a conflicting native session',async()=>{
+ const app=fixture({native:true});delete app.root.GDAP_ANDROID_APP.capabilities.walkieCallPriority;
+ await app.root.GDAP_WALKIE_ROOMS.load();await app.find('Gabung kanal').events.click();
+ assert.equal(app.root.location.href,'');assert.equal(app.rooms.length,0);assert.match(app.elements.get('walkieStatus').textContent,/Perbarui APK/);
 });

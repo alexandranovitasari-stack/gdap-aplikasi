@@ -1,0 +1,73 @@
+# Walkie DEV 0.9.20 — paket uji awal
+
+Tanggal 6 Desember 2026. Lingkungan: Supabase ynfqolxzidbjvrujkbda, web https://gdap-dev-team.movingdrum16.chatgpt.site, aplikasi id.gdap.woabsensi.dev. GDAP utama tidak diubah.
+
+## Hasil implementasi
+
+- Walkie v2 diaktifkan untuk pengujian DEV. Buat/gabung kanal tersedia setelah status siap dibaca dari server. Pengguna masuk sebagai pendengar, kemudian menahan tombol untuk memperoleh satu giliran bicara.
+- Web meminta APK yang memiliki kemampuan walkieCallPriority=1. APK lama tidak diarahkan ke fallback microphone browser. Gunakan 0.9.20-supabase-dev, versionCode 34.
+- Kanal tetap diingat saat ada Telepon Tim. Pengiriman suara dihentikan, floor berpindah ke releasing, dan listener dijeda. Call token tidak diterbitkan sampai provider cleanup selesai. Pengaman Voice Room biasa tetap berlaku.
+- Setelah panggilan ditolak/berakhir dan status server bersih, klien mencoba tersambung kembali sebagai pendengar; tidak memulihkan microphone atau tekanan tombol lama.
+- Native menangani ring/call/server sebagai blocker terpisah. Clear notifikasi lama tidak membatalkan blocker panggilan yang masih aktif. Heartbeat memvalidasi sesi sebelum memulihkan listener; hasil koneksi dari generasi sebelum jeda tidak dipakai.
+- Native mengamati fokus audio SDK. Kehilangan fokus menghentikan publisher dan menghentikan langganan audio masuk; observer dipertahankan untuk menerima fokus kembali. Publisher per tekanan memakai handler yang tidak mengambil fokus dari listener sendiri.
+- Browser menerima event Telepon Tim lokal agar jeda tidak menunggu heartbeat berikutnya. Snapshot native paused juga tampil pada panel/indikator lintas menu.
+- Batas umum Voice Room dua jam tidak lagi otomatis mengakhiri mode Walkie yang masih memiliki sesi/heartbeat sah. Wake lock diperbarui selama siaga sah, dan dilepas saat sesi berakhir. Lama siaga/data/baterai tetap harus diukur pada HP.
+- Bug lama SQL leave diperbaiki: alias tabel f dan s bertabrakan dengan record PL/pgSQL. Migrasi koreksi terpisah dipertahankan agar riwayat remote dan source dapat ditelusuri.
+
+## Versi dan pemeriksaan
+
+| Bagian | Bukti |
+|---|---|
+| Migrasi prioritas panggilan | 20261206030013_walkie_call_priority.sql |
+| Koreksi alias leave | 20261206031822 dan 20261206031917 |
+| Compatible gateway | Release 5 |
+| Gateway ruangan/Walkie | Release 5; override GDAP_WALKIE_V2=disabled menghentikan operasi baru |
+| Web DEV | Site versi 4, sumber 732e0609cb9e7b225fd5ae2decfd4ea4ac673d5a |
+| Database | walkie_provider_floor_v2.enabled=true, protocol=2 |
+| Tes aplikasi | 367 lulus, 0 gagal pada pengulangan serial akhir |
+| Sumber Android | 3 lulus |
+| JVM | Pengujian race/interupsi Walkie dan 41 pemeriksaan otorisasi native lulus |
+| SQL DEV | 15 pemeriksaan transaksi lulus; fixture dan perubahan sementara di-rollback |
+| API nyata DEV | Create/join listener, grant, panggilan masuk, pause, tolak grant baru, token telepon setelah cleanup, kembali listener, leave/close lulus |
+
+Pengujian API menggunakan dua akun DEV uji; tidak menyalakan mikrofon, kamera atau speaker perangkat. Kanal sintetis ditutup dan sesi uji di-logout. Pengujian revokasi signalling LiveKit sebelumnya juga lulus menggunakan ruang/identitas sintetis tanpa media. Itu bukan bukti suara dua perangkat.
+
+Satu run suite aplikasi saat build Gradle berjalan mengalami kegagalan spawn EPERM; pengulangan serial setelah build selesai lulus seluruh 367 tes tanpa menghapus tes. Klaim build/lint APK akhir dan SHA berada pada metadata Release.
+
+## Cara mengambil dan mencoba
+
+1. Unduh APK, metadata build dan PETUNJUK-UJI-WALKIE-DEV.txt pada [prerelease privat 0.9.20 Walkie](https://github.com/hendriknurdiansah5-pixel/gdap-workspace/releases/tag/dev-apk-0.9.20-walkie).
+2. Pasang sebagai pembaruan GDAP DEV, bukan GDAP Workspace utama. Jika sertifikat berbeda, laporkan pesan pemasangan; jangan langsung menghapus aplikasi utama atau mengganti identitas paket.
+3. Buka web DEV/refresh tampilan APK, login memakai akun DEV, buka Pusat Komunikasi dan Muat kanal. Pilih/buat kanal UJI yang disepakati; gabung sebagai pendengar.
+4. Pakai dua akun/perangkat terkoordinasi. Tahan tombol PTT untuk bicara, lepaskan sebelum pengguna lain mencoba. Ctrl+Q untuk browser; Volume Atas hanya ketika GDAP terlihat pada APK.
+5. Catat hasil nyata dengan versi/commit APK, model/Android/browser dan waktu WIB. Jangan memakai data pelanggan, password, token atau percakapan privat sebagai bukti.
+
+Uji HP masih ditunda atas permintaan Hendrik. Penyediaan paket bukan permintaan untuk segera menguji atau bukti pengujian perangkat sudah lulus.
+
+## Matriks prioritas untuk penguji
+
+- [ ] Dua pengguna masuk sebagai pendengar tanpa microphone otomatis aktif.
+- [ ] PTT bergantian dan menekan bersamaan; hanya satu pembicara terdengar.
+- [ ] Respons terlambat sesudah lepas tidak membuka microphone lagi.
+- [ ] Pindah menu/Home/kunci layar mempertahankan pendengaran dan menghentikan transmisi yang sedang ditekan.
+- [ ] Telepon Tim masuk: tolak dan terima diuji terpisah, tidak bercampur audio, kembali sebagai pendengar.
+- [ ] Telepon seluler dan WhatsApp: uji masing-masing fokus audio serta pemulihannya, bukan dianggap lulus dari Telepon Tim.
+- [ ] Putus jaringan, keluar kanal, logout, pergantian akun dan penutupan kanal tidak meninggalkan publisher.
+- [ ] Recents, Bluetooth/headset, siaga 30 menit dan siaga lebih dari dua jam dicatat pada model HP nyata.
+
+Lihat [matriks lengkap 18 skenario](RENCANA-WALKIE-SIAP-UJI.md). Ini paket uji awal, bukan klaim lulus operasional untuk semua HP.
+
+## Batas yang masih perlu dibuktikan
+
+- Belum ada pengujian suara/media dua perangkat atau pemasangan 0.9.20 pada HP dalam pekerjaan ini.
+- Volume Atas bukan tombol PTT global saat terkunci. Membuka panel diperlukan untuk mengirim dengan kontrol aplikasi; aksesori PTT belum diimplementasikan.
+- Focus GAIN memicu pemulihan, tetapi Android/aplikasi lain dapat tidak mengembalikan fokus setelah kehilangan permanen. Jika tetap dijeda, keluar dan gabung ulang secara sadar; jangan menjanjikan auto-resume universal.
+- Gangguan jaringan native masih dapat mengakhiri sesi dengan pesan untuk gabung kembali; pemulihan jaringan otomatis penuh belum menjadi klaim paket ini.
+- Force Stop/Stop sistem menghentikan layanan. Ketahanan setelah disapu dari recents, baterai dan audio routing berbeda antarperangkat perlu diuji.
+- Pengiriman push otomatis tetap nonaktif. Mode siaga memerlukan pengguna bergabung ketika APK terbuka; bukan auto-start setelah reboot/logout.
+
+## Menonaktifkan uji dan rollback
+
+Pada DEV saja, ubah walkie_provider_floor_v2.enabled menjadi false untuk menghentikan penggunaan baru dan mengakhiri klien melalui status server. Gateway tetap menjalankan cleanup Walkie; jangan menghapus floor atau menghentikan cleanup ketika publisher lama belum dicabut. Override gateway disabled juga membatasi operasi baru sambil tetap mengizinkan drain/release.
+
+Jika sumber dikembalikan, lakukan revert dan cocokkan gateway/SQL/APK. Migrasi mengubah wrapper call token: jangan merilis gateway baru tanpa RPC prepare atau mencabut RPC tersebut ketika gateway masih memakainya. Simpan snapshot/versi sebelum perubahan, dan periksa tidak ada panggilan aktif sebelum rollback lifecycle. Seluruh tindakan ini tetap hanya pada DEV; penerapan ke utama memerlukan persetujuan Hendrik.

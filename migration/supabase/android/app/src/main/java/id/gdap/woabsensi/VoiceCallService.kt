@@ -71,6 +71,7 @@ class VoiceCallService : Service() {
             stopSelf();return START_NOT_STICKY
         }
         callId=id;sessionToken=current.optString("token");sessionTag=tag
+        VoiceRoomService.callPriority("call:"+id,true)
         CallEndTone.stop()
         startedAt=SystemClock.elapsedRealtime();lastServer=startedAt
         liveId=id;liveState="connecting";liveMuted=false
@@ -90,7 +91,7 @@ class VoiceCallService : Service() {
                 if(attached.optString("state")!="accepted"||!attached.optBoolean("canControl"))throw IllegalStateException()
                 ownsLeg=true;lastServer=SystemClock.elapsedRealtime()
                 launch {heartbeatLoop()}
-                val grant=api("voice_token")
+                val grant=callGrant()
                 if(grant.optString("serverUrl")!="wss://gdap-team-dev-enwiygsx.livekit.cloud"||grant.optString("token").length !in 20..8192)throw IllegalStateException()
                 ensureActive()
                 val connectedRoom=LiveKit.create(applicationContext);room=connectedRoom
@@ -117,6 +118,13 @@ class VoiceCallService : Service() {
         val current=SessionStore(this@VoiceCallService).read()
         if(current==null||current.optString("token")!=sessionToken)throw IllegalStateException()
         ApiClient.call(JSONObject().put("action",action).put("token",sessionToken).put("callId",callId)).getJSONObject("data")
+    }
+    private suspend fun callGrant(): JSONObject {
+        repeat(4) { attempt ->
+            try { return api("voice_token") }
+            catch(error: ApiClient.AudioBusy) { if(attempt==3)throw error;delay(750) }
+        }
+        throw IllegalStateException("Audio belum tersedia.")
     }
     private suspend fun heartbeatLoop() {
         try{while(currentCoroutineContext().isActive&&!closing) {
@@ -156,6 +164,7 @@ class VoiceCallService : Service() {
         android.util.Log.i("GdapCallTone","finish connected=$everConnected cue=$playEnd")
         val output=if(playEnd)CallEndTone.output(this) else null
         room?.disconnect();room?.release();room=null
+        VoiceRoomService.callPriority("call:"+callId,false)
         // Capture the call route first; microphone/room are closed before local playback.
         if(playEnd)CallEndTone.play(applicationContext,output)
         liveState="ended";liveMuted=false;publish(message)

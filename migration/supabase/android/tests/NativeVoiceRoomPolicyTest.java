@@ -18,6 +18,8 @@ public final class NativeVoiceRoomPolicyTest {
             check(NativeVoiceRoomPolicy.command(uri+"&roomId="+room,endpoint,endpoint,true,true,true,true)==null);
         }
         check(NativeVoiceRoomPolicy.command("gdapmigration://voice-room/talk-off?roomId="+room,endpoint,endpoint,true,false,true,true)!=null);
+        check(NativeVoiceRoomPolicy.command("gdapmigration://voice-room/pause-call?roomId="+room,endpoint,endpoint,true,false,true,true)!=null);
+        check(NativeVoiceRoomPolicy.command("gdapmigration://voice-room/pause-call?roomId="+room,"https://evil.example/",endpoint,true,false,true,true)==null);
         check(NativeVoiceRoomPolicy.command("gdapmigration://voice-room/leave?roomId="+room,endpoint,endpoint,true,false,true,true)!=null);
         String permit=NativeVoiceRoomPermit.issue(room,"request","owner",1000);
         check(!NativeVoiceRoomPermit.consume(permit,room,"request","other-account",1001));

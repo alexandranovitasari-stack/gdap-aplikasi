@@ -25,6 +25,8 @@ final class CallPush {
         if("clear".equals(event)){android.util.Log.i("GdapCallPush","server_clear");prefs.edit().putLong(key,expires+60000).apply();cancel(context,id);return;}
         // A clear may arrive before an older ring; never resurrect that call.
         if(prefs.getLong(key,0)>now||!GpsRuntime.notificationPermission(context))return;
+        VoiceRoomService.callPriority("ring:"+id,true);
+        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(()->VoiceRoomService.callPriority("ring:"+id,false),Math.max(1,expires-now));
         channel(context);
         Intent launch=new Intent(context,IncomingCallActivity.class).setAction("id.gdap.VIEW_CALL").setData(Uri.parse("gdapmigration://call/"+id)).putExtra("gdapCall",id).putExtra("gdapCallTag",tag).putExtra("gdapCallExpires",expires).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
         Intent answer=new Intent(launch).setAction("id.gdap.ANSWER_CALL");
@@ -40,7 +42,7 @@ final class CallPush {
         manager.notify("gdap-call-"+id,2,notification);
         android.util.Log.i("GdapCallPush","ring_posted ttlMs="+Math.min(45000,expires-now));
     }
-    static void cancel(Context context,String id){context.getSystemService(NotificationManager.class).cancel("gdap-call-"+id,2);}
+    static void cancel(Context context,String id){VoiceRoomService.callPriority("ring:"+id,false);context.getSystemService(NotificationManager.class).cancel("gdap-call-"+id,2);}
     static void dismiss(Context context,String id,String tag,long expires){android.util.Log.i("GdapCallPush","user_action_dismiss");context.getSharedPreferences("voice_push",Context.MODE_PRIVATE).edit().putLong(tag+"|"+id,expires+60000).apply();cancel(context,id);}
     static boolean pending(Context context,String id,String tag,long expires){return CallPushPolicy.mayOpen(id,tag,sessionTag(new SessionStore(context).read()),expires,System.currentTimeMillis())&&context.getSharedPreferences("voice_push",Context.MODE_PRIVATE).getLong(tag+"|"+id,0)<=System.currentTimeMillis();}
     static void clear(Context context){

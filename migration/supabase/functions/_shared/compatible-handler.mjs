@@ -1,6 +1,7 @@
 import {opaqueToken,sha256,verifyLegacyPassword,validPassword,encodePassword,testCredentialSecurity} from './credentials.mjs';
 import {verifyLiveKit} from './livekit-verifier.mjs';
 import {voiceJoinToken,cleanupVoice} from './voice-media.mjs';
+import {cleanupWalkieFloor} from './walkie-provider.mjs';
 import {containsInternalReference,createFileStore} from './files.mjs';
 import {createBackupStore} from './backups.mjs';
 import {canonicalRequest,woCreateMethods,validRequestId} from './wo-idempotency.mjs';
@@ -40,7 +41,7 @@ export function createCompatibleHandler({supabaseUrl,serverKey,origins=[],fetchI
  return async request=>{
   const origin=request.headers.get('Origin'),allowed=origin&&origins.includes(origin);
   const headers={'Content-Type':'application/json','Cache-Control':'no-store','Vary':'Origin',...(allowed?{'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Headers':'authorization,apikey,content-type','Access-Control-Allow-Methods':'POST,OPTIONS'}:{})};
-  let android=false,method;
+  let android=false,method,voiceTokenRequest=false;
   const respond=(status,body)=>new Response(JSON.stringify(body),{status,headers});
   const fail=(status,code,message)=>respond(status,android?{ok:false,code,message}:{ok:false,error:{code,message}});
   if(origin&&!allowed)return fail(403,'ORIGIN_DENIED','Asal aplikasi tidak diizinkan.');
@@ -134,8 +135,13 @@ export function createCompatibleHandler({supabaseUrl,serverKey,origins=[],fetchI
     return respond(200,{ok:true,data:result});
    }
    if(!android&&method==='getVoiceCallToken'||android&&payload.action==='voice_token'){
+    voiceTokenRequest=true;
     const input=android?{id:payload.callId}:args[0];
     if(!android&&args.length!==1||!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).length!==1||typeof input.id!=='string'||!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(input.id))return fail(400,'VALIDATION','Panggilan tidak valid.');
+    // Authenticate ownership before touching provider jobs. The token RPC also
+    // checks the fence atomically, so failed cleanup cannot permit audio overlap.
+    const paused=await rpc('gdap_voice_walkie_prepare',{token_hash_input:tokenHash,id_input:input.id});
+    if(paused.pending)await cleanupWalkieFloor(rpc,{cryptoImpl,fetchImpl});
     const context=await rpc('gdap_voice_token_context',{token_hash_input:tokenHash,id_input:input.id});
     const credentials=await voiceJoinToken(context,{cryptoImpl});
     const check=await rpc('gdap_voice_call',{token_hash_input:tokenHash,operation_input:'detail',input});
@@ -369,6 +375,7 @@ export function createCompatibleHandler({supabaseUrl,serverKey,origins=[],fetchI
     if(error.dbCode==='42501')return fail(403,'FORBIDDEN','Akses ditolak.');
     if(error.dbCode==='22023'&&['getMarketTickets','claimMarketTicket','claimTicket'].includes(method))return fail(400,'MARKET_UNAVAILABLE','Tiket sudah diambil, kuota penuh, ditutup, atau permintaan tidak valid. Muat ulang bursa.');
    if(error.dbCode==='53300')return fail(429,'RATE_LIMIT',method==='kirimFormSalesPublik'?'Batas pengiriman tercapai. Hubungi sales atau coba lagi nanti.':'Tunggu satu menit sebelum mengulang pemeriksaan.');
+   if(error.dbCode==='PT409'&&voiceTokenRequest)return fail(409,'AUDIO_BUSY','Menunggu audio Walkie berhenti. Coba kembali sebentar lagi.');
    if(error.dbCode==='40001'||error.dbCode==='PT409')return fail(409,'CONFLICT',method==='getWorkOrderPage'?'Data WO berubah saat menyiapkan ekspor. Silakan ulangi.':'Data berubah. Muat ulang sebelum menyimpan.');
    if(error.dbCode==='22023'&&woCreateMethods.has(method))return fail(409,'REQUEST_CONFLICT','ID permintaan sudah dipakai untuk isi berbeda. Muat ulang data sebelum melanjutkan.');
    if(error.dbCode==='22023'&&['getWorkOrderPage','getWorkOrderDetail','getWorkOrderTimeline','startWorkOrder','resumeWorkOrder','getWorkInbox','markWorkInboxRead'].includes(method))return fail(400,'VALIDATION','WO atau halaman tidak valid. Muat ulang dan periksa data.');

@@ -335,7 +335,7 @@ public class MainActivity extends Activity {
     }
     private void publishInstalledVersion(){
         if(web==null||!visible||!"WORK".equals(screen)||sessions.read()==null||!WebNavigationPolicy.trusted(web.getUrl(),BuildConfig.WEB_URL))return;
-        try{JSONObject info=new JSONObject().put("applicationId",BuildConfig.APPLICATION_ID).put("versionName",BuildConfig.VERSION_NAME).put("versionCode",BuildConfig.VERSION_CODE).put("capabilities",new JSONObject().put("voiceRoomSessionOwner",1).put("directRoomChairs",1).put("roomVideo",1).put("walkieRoomSessionOwner",2)).put("abis",new org.json.JSONArray(java.util.Arrays.asList(Build.SUPPORTED_ABIS)));
+        try{JSONObject info=new JSONObject().put("applicationId",BuildConfig.APPLICATION_ID).put("versionName",BuildConfig.VERSION_NAME).put("versionCode",BuildConfig.VERSION_CODE).put("capabilities",new JSONObject().put("voiceRoomSessionOwner",1).put("directRoomChairs",1).put("roomVideo",1).put("walkieRoomSessionOwner",2).put("walkieCallPriority",1)).put("abis",new org.json.JSONArray(java.util.Arrays.asList(Build.SUPPORTED_ABIS)));
             web.evaluateJavascript("window.GDAP_ANDROID_APP=Object.freeze("+info+");if(window.GDAP_APK_UPDATE)window.GDAP_APK_UPDATE.deviceChanged();",null);
         }catch(Exception ignored){}
     }
@@ -404,6 +404,7 @@ public class MainActivity extends Activity {
         if("video".equals(action))startActivity(new Intent(this,RoomVideoActivity.class).putExtra("roomId",id));
         else if("talk-on".equals(action))VoiceRoomService.setTalk(id,tag,true);
         else if("talk-off".equals(action))VoiceRoomService.setTalk(id,tag,false);
+        else if("pause-call".equals(action))VoiceRoomService.pauseCallFromActivity(id,tag);
         else if("reseat".equals(action))VoiceRoomService.reseatFromActivity(id,tag);
         else if("take-seat".equals(action)||"drop-seat".equals(action))VoiceRoomService.changeSeatFromActivity(id,tag,command.seat,command.nextRequestId);
         else if("request-seat".equals(action))VoiceRoomService.requestSeatFromActivity(id,tag,true);

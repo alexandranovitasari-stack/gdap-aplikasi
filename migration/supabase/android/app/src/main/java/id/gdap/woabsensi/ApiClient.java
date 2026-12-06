@@ -9,6 +9,7 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 
 final class ApiClient {
+    static class AudioBusy extends Exception { AudioBusy() { super("Menunggu audio Walkie berhenti."); } }
     static class RejectedSession extends Exception { RejectedSession() { super("Sesi berakhir. Silakan login kembali."); } }
     static class NotWorking extends Exception { NotWorking() { super("GPS berhenti karena sesi absensi tidak aktif."); } }
     static JSONObject call(JSONObject body) throws Exception {
@@ -34,6 +35,7 @@ final class ApiClient {
                 result = new JSONObject(new String(output.toByteArray(), StandardCharsets.UTF_8));
             }
             if (!result.optBoolean("ok")) {
+                if ("voice_token".equals(body.optString("action"))&&"AUDIO_BUSY".equals(result.optString("code"))) throw new AudioBusy();
                 if ("SESSION_EXPIRED".equals(result.optString("code"))) throw new RejectedSession();
                 if ("NOT_WORKING".equals(result.optString("code"))) throw new NotWorking();
                 throw new Exception(result.optString("message", "Permintaan ditolak server."));

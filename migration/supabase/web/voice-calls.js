@@ -48,6 +48,7 @@
   }
  }
  function render(){
+  root.GDAP_WALKIE_ROOMS?.callState?.(!!active&&['ringing','accepted'].includes(active.state));
   syncRing();renderDirectory();
   if(get('voiceDial'))get('voiceDial').disabled=busy||!!active||!enabled||!mediaEnabled;
   if(!active){autoAudioId='';panel?.remove();panel=null;panelContent=null;audioBox=null;disconnect();return;}
