@@ -1,5 +1,7 @@
 # GDAP DEV
 
+Rencana pengerjaan Walkie terbaru: [mode siaga, prioritas telepon, dan paket siap uji DEV](docs/RENCANA-WALKIE-SIAP-UJI.md).
+
 **Kebijakan terbaru:** [Hendrik dan Alexa bebas mengembangkan seluruh DEV](KEBIJAKAN-DEV.md). Branch/PR opsional; push langsung dan self-merge DEV diperbolehkan. Hanya Hendrik memberi persetujuan penerapan ke GDAP utama.
 
 Web HTTPS DEV: **https://gdap-dev-team.movingdrum16.chatgpt.site**. Baca [hasil penerapan dan langkah uji APK Alexa](docs/hosting-dev-20261205.md). Gunakan akun DEV; provider Walkie dan pengujian HP belum otomatis selesai karena URL sudah tersedia.

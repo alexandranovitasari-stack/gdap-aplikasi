@@ -1,3 +1,5 @@
+> Rencana aktif 6 Desember 2026: [Walkie sampai siap uji DEV](../RENCANA-WALKIE-SIAP-UJI.md). Rencana baru mencakup mode siaga native, perpindahan menu, layar terkunci dan prioritas telepon. Isi di bawah adalah referensi checkpoint lama; kebijakan DEV bebas dan status pada rencana baru berlaku lebih dahulu.
+
 # Tugas 04 — Integrasi audio dan kontrol giliran Walkie DEV
 
 **Pelaksana analisis/kode/tes:** Alexandra. **Pengelola provider, secret dan penerapan DEV:** Hendrik. **Branch:** `fitur/walkie-floor-dev-alexandra`.
