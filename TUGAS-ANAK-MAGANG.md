@@ -6,6 +6,8 @@ Tanggal penugasan: 5 Desember 2026. Pelaksana utama: **Alexandra**, akun GitHub 
 
 ## Bahan yang dibaca
 
+- [Panduan Alexa: VS Code hingga APK GDAP DEV](docs/tugas-magang/PANDUAN-TAYANG-GDAP-DEV.md): alur Cloudflare dari branch `dev` dan cara memindahkan edit Copilot yang terlanjur di `main`. Untuk menayangkan web uji, gunakan alur baru ini, bukan contoh `main` di bagian lama.
+
 - [Tutorial lengkap VS Code dan Git](TUTORIAL-LENGKAP-VSCODE-GIT-GDAP.txt): penjelasan perintah, hasil, dan penanganan error.
 - [Hasil pemeriksaan](docs/audit/HASIL-CEK-REPOSITORY-20261205.txt): snapshot sebelum penugasan, pada commit `e386dd2`. Temuannya bukan status yang otomatis berubah ketika suatu tugas selesai.
 - [Petunjuk DEV](PETUNJUK-DEV.md): lokasi sumber, akun, dan alur review.
