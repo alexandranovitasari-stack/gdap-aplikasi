@@ -46,7 +46,8 @@ const reportEnd=html.lastIndexOf('</body>');
 const reportFormsRevision=hash(await readFile(path.join(root,'web/report-forms.js'),'utf8')).slice(0,16);
 const reportPhotosRevision=hash(await readFile(path.join(root,'web/report-photo-drafts.js'),'utf8')).slice(0,16);
 html=html.slice(0,reportEnd)+'<script src="./report-validation.js"></script>\n<script src="./report-photo-drafts.js?v='+reportPhotosRevision+'"></script>\n<script src="./report-forms.js?v='+reportFormsRevision+'"></script>\n<script src="./work-order-timeline.js"></script>\n'+html.slice(reportEnd);
-html=html.slice(0,bodyEnd)+'<script src="./migration-overrides.js"></script>\n<script src="./maintenance.js"></script>\n<script src="./photo-refresh.js"></script>\n<script src="./ticket-ui.js"></script>\n<script src="./ticket-forms.js"></script>\n<script src="./psb-forms.js"></script>\n<script src="./staff-forms.js"></script>\n<script src="./voice-settings.js?v=20261129-verify-mask"></script>\n<script src="./command-center.js?v=20261129"></script>\n<link rel="stylesheet" href="./command-center.css?v=20261129">\n<script src="./work-inbox.js?v=20261129"></script>\n<link rel="stylesheet" href="./work-inbox.css?v=20261128">\n<link rel="stylesheet" href="./application-theme.css">\n'+html.slice(bodyEnd);
+const commandCenterRevision=hash(await readFile(path.join(root,'web/command-center.js'),'utf8')).slice(0,16);
+html=html.slice(0,bodyEnd)+'<script src="./migration-overrides.js"></script>\n<script src="./maintenance.js"></script>\n<script src="./photo-refresh.js"></script>\n<script src="./ticket-ui.js"></script>\n<script src="./ticket-forms.js"></script>\n<script src="./psb-forms.js"></script>\n<script src="./staff-forms.js"></script>\n<script src="./voice-settings.js?v=20261129-verify-mask"></script>\n<script src="./command-center.js?v='+commandCenterRevision+'"></script>\n<link rel="stylesheet" href="./command-center.css?v=20261129">\n<script src="./work-inbox.js?v=20261129"></script>\n<link rel="stylesheet" href="./work-inbox.css?v=20261128">\n<link rel="stylesheet" href="./application-theme.css">\n'+html.slice(bodyEnd);
 // Install before the original scripts: existing gdapRun and callback contracts remain intact.
 const transportRevision=hash(await readFile(path.join(root,'web/gas-transport.js'),'utf8')).slice(0,16);
 html=html.replace('<head>','<head>\n<script src="./config.js"></script>\n<script src="./gas-transport.js?v='+transportRevision+'"></script>');
@@ -62,13 +63,14 @@ html=html.slice(0,workflowBodyEnd)+'<script src="./technician-home-model.js"></s
 html=html.replace('<head>','<head>\n<link rel="stylesheet" href="./android-shell.css">\n<script src="./android-shell.js"></script>');
 html=html.replace('</head>','<link rel="stylesheet" href="./workspace-theme.css">\n</head>');
 html=html.replace('</head>','<link rel="stylesheet" href="./login-theme.css">\n</head>');
-html=html.replace('command-center.js?v=20261129','command-center.js?v=20261129-audio');
 const voiceEnd=html.lastIndexOf('</body>');
 // The channel controls are inert unless the assembled entry page loads this
 // controller. Fingerprint both assets so a published fix replaces cached code.
 const walkieRevision=hash(await readFile(path.join(root,'web/walkie-rooms.js'),'utf8')).slice(0,16);
 const walkieStyleRevision=hash(await readFile(path.join(root,'web/walkie-rooms.css'),'utf8')).slice(0,16);
-html=html.slice(0,voiceEnd)+'<script src="./voice-calls.js?v=20261130-team-directory"></script><script src="./voice-rooms.js?v=20261202-room-owner-controls"></script><link rel="stylesheet" href="./voice-rooms.css?v=20261202-room-owner-controls"><link rel="stylesheet" href="./voice-calls.css?v=20261130-team-directory"><script src="./apk-update-policy.js?v=20261129"></script><script src="./apk-updates.js?v=20261129"></script>'+html.slice(voiceEnd);
+const voiceRoomsRevision=hash(await readFile(path.join(root,'web/voice-rooms.js'),'utf8')).slice(0,16);
+const voiceRoomsStyleRevision=hash(await readFile(path.join(root,'web/voice-rooms.css'),'utf8')).slice(0,16);
+html=html.slice(0,voiceEnd)+'<script src="./voice-calls.js?v=20261130-team-directory"></script><script src="./voice-rooms.js?v='+voiceRoomsRevision+'"></script><link rel="stylesheet" href="./voice-rooms.css?v='+voiceRoomsStyleRevision+'"><link rel="stylesheet" href="./voice-calls.css?v=20261130-team-directory"><script src="./apk-update-policy.js?v=20261129"></script><script src="./apk-updates.js?v=20261129"></script>'+html.slice(voiceEnd);
 const walkieEnd=html.lastIndexOf('</body>');
 html=html.slice(0,walkieEnd)+'<script src="./walkie-rooms.js?v='+walkieRevision+'"></script><link rel="stylesheet" href="./walkie-rooms.css?v='+walkieStyleRevision+'">\n'+html.slice(walkieEnd);
 await writeFile(path.join(root,'web/index.html'),html);

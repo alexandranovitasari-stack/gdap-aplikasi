@@ -45,7 +45,7 @@ const errorMessage={
  '53300':[429,'Tunggu beberapa saat sebelum mengulangi.']
 };
 const allowed={
- list:[],create:['title','speakerSeats','requestId'],join:['roomId','requestId'],pulse:['roomId','requestId'],leave:['roomId','requestId'],close:['roomId'],
+ list:[],create:['title','speakerSeats','requestId','layout'],join:['roomId','requestId'],pulse:['roomId','requestId'],leave:['roomId','requestId'],close:['roomId'],
  requestSeat:['roomId','requestId'],cancelSeat:['roomId','requestId'],reseat:['roomId','requestId'],
  approveSeat:['roomId','subject','seat'],rejectSeat:['roomId','subject'],demote:['roomId','subject'],setSeats:['roomId','speakerSeats'],
  claimSeat:['roomId','requestId','seat'],dropSeat:['roomId','requestId'],
@@ -54,6 +54,7 @@ const allowed={
  walkieList:[],walkieCreate:['title','requestId'],walkieJoin:['roomId','requestId'],walkiePulse:['roomId','requestId','talking'],
  walkieTalk:['roomId','requestId','enabled','burstId'],walkieLeave:['roomId','requestId'],walkieClose:['roomId']
 };
+const optional={create:['layout']};
 allowed.walkiePulse=['roomId','requestId','talking','burstId'];
 export function createRoomHandler({supabaseUrl,serverKey,origins,fetchImpl=fetch,cryptoImpl=crypto,now=Date.now,rpcImpl,walkieEnabled=false}){
  async function rpc(method,args){
@@ -86,9 +87,10 @@ export function createRoomHandler({supabaseUrl,serverKey,origins,fetchImpl=fetch
    if(typeof op==='string'&&op.startsWith('walkie')&&!walkieEnabled&&op!=='walkieList'&&!drainWalkie)return fail(503,'Walkie belum diaktifkan untuk pengujian. Anda tetap dapat melihat kanal atau mengakhiri sesi.');
    if(!Object.hasOwn(allowed,op))return fail(400,'Permintaan tidak valid.');
    const input=payload.input??{};
-   if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).some(k=>!allowed[op].includes(k))||allowed[op].some(k=>!Object.hasOwn(input,k)))return fail(400,'Isian tidak lengkap.');
+   if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).some(k=>!allowed[op].includes(k))||allowed[op].some(k=>!optional[op]?.includes(k)&&!Object.hasOwn(input,k)))return fail(400,'Isian tidak lengkap.');
    if(['create','walkieCreate'].includes(op)&&(!uuid(input.requestId)||typeof input.title!=='string'||input.title.trim().length<1||input.title.length>80))return fail(400,'Periksa nama ruang.');
    if(['create','setSeats'].includes(op)&&(!Number.isInteger(input.speakerSeats)||input.speakerSeats<1||input.speakerSeats>20))return fail(400,'Jumlah kursi harus 1 sampai 20.');
+   if(op==='create'&&input.layout!==undefined&&!['grid','spotlight'].includes(input.layout))return fail(400,'Tata letak ruang tidak valid.');
    if(['requestSeat','cancelSeat','reseat','claimSeat','dropSeat'].includes(op)&&!uuid(input.requestId))return fail(400,'Sesi ruang tidak valid.');
    if(op==='claimSeat'&&(!Number.isInteger(input.seat)||input.seat<1||input.seat>20))return fail(400,'Kursi tidak valid.');
    if(['messages','sendMessage'].includes(op)&&!uuid(input.requestId))return fail(400,'Sesi ruang tidak valid.');
@@ -105,7 +107,8 @@ export function createRoomHandler({supabaseUrl,serverKey,origins,fetchImpl=fetch
    if(op==='walkieTalk'&&!uuid(input.burstId)||op==='walkiePulse'&&input.burstId!==''&&!uuid(input.burstId))return fail(400,'Giliran bicara tidak valid.');
    if(!['create','list','walkieCreate','walkieList'].includes(op)&&!uuid(input.roomId))return fail(400,'Ruang tidak valid.');
    const walkie=op.startsWith('walkie'),rpcOperation=walkie?op.slice(6).toLowerCase():op;
-   let result=await rpc(['messages','sendMessage'].includes(op)?'gdap_voice_room_chat':walkie?'gdap_walkie_room_rpc':'gdap_voice_room_rpc',{token_hash_input:tokenHash,operation_input:rpcOperation,input});
+   const rpcInput=op==='create'?{...input,layout:input.layout??'spotlight'}:input;
+   let result=await rpc(['messages','sendMessage'].includes(op)?'gdap_voice_room_chat':walkie?'gdap_walkie_room_rpc':'gdap_voice_room_rpc',{token_hash_input:tokenHash,operation_input:rpcOperation,input:rpcInput});
    // The talk RPC authenticates the session and atomically checks the floor.
    // An empty channel needs one round trip, without listing every channel or
    // draining unrelated rooms before returning its short-lived grant.

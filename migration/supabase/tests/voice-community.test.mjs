@@ -38,6 +38,7 @@ test('community gateway validates and forwards seat request and moderation opera
   ['approveSeat',{roomId:id,subject:listenerId,seat:0}],
   ['approveSeat',{roomId:id,subject:'bad',seat:1}],
   ['setSeats',{roomId:id,speakerSeats:21}],
+  ['create',{title:'Team Room',speakerSeats:5,requestId,layout:'panorama'}],
   ['requestSeat',{roomId:id,requestId:'bad'}],
   ['join',{roomId:id,requestId,canPublish:true}]
  ]){
@@ -54,6 +55,15 @@ test('community gateway validates and forwards seat request and moderation opera
  }
  assert.deepEqual(calls.filter(call=>call.method==='gdap_voice_room_rpc').map(call=>call.args.operation_input),['requestSeat','approveSeat','setSeats','demote']);
  assert(calls.some(call=>call.method==='gdap_voice_room_cleanup_claim'));
+});
+
+test('room creation validates layout and defaults older clients to spotlight',async()=>{
+ const calls=[];
+ const handler=createRoomHandler({cryptoImpl:webcrypto,origins:['https://app.example'],rpcImpl:async(method,args)=>{calls.push({method,args});return {rooms:[]};}});
+ assert.equal((await handler(edgeRequest('create',{title:'Team Room',speakerSeats:5,requestId,layout:'grid'}))).status,200);
+ assert.equal((await handler(edgeRequest('create',{title:'Legacy Room',speakerSeats:5,requestId}))).status,200);
+ assert.equal(calls[0].args.input.layout,'grid');
+ assert.equal(calls[1].args.input.layout,'spotlight');
 });
 
 test('listener join receives a subscribe-only token and speaker join receives a microphone grant',async()=>{
@@ -88,16 +98,17 @@ test('permission denials return safe messages instead of internal database detai
 
 const source=await fs.readFile(new URL('../web/voice-rooms.js',import.meta.url),'utf8');
 class Element{
- constructor(tag='div'){this.tag=tag;this.children=[];this.events={};this.value='';this.hidden=false;this.classList={contains:()=>true,add(){},toggle(){return true}};}
- append(...items){this.children.push(...items);}
- replaceChildren(...items){this.children=items;}
+ constructor(tag='div'){this.tag=tag;this.children=[];this.events={};this.value='';this.hidden=false;this.parentNode=null;this.classList={contains:()=>true,add(){},toggle(){return true}};}
+ append(...items){for(const item of items){if(item.parentNode){const index=item.parentNode.children.indexOf(item);if(index>=0)item.parentNode.children.splice(index,1);}item.parentNode=this;this.children.push(item);}}
+ prepend(...items){for(const item of items.reverse()){if(item.parentNode){const index=item.parentNode.children.indexOf(item);if(index>=0)item.parentNode.children.splice(index,1);}item.parentNode=this;this.children.unshift(item);}}
+ replaceChildren(...items){for(const child of this.children)child.parentNode=null;this.children=[];this.append(...items);}
  addEventListener(name,fn){this.events[name]=fn;}
  setAttribute(name,value){this.attributes??={};this.attributes[name]=value;}
  reset(){this.value='';}
  focus(){}
  setPointerCapture(){}
  scrollIntoView(){}
- remove(){this.removed=true;}
+ remove(){if(this.parentNode){const index=this.parentNode.children.indexOf(this);if(index>=0)this.parentNode.children.splice(index,1);this.parentNode=null;}this.removed=true;}
  querySelectorAll(){return [];}
  set innerHTML(_){assert.fail('Untrusted room data must not be assigned as HTML');}
 }
@@ -126,17 +137,57 @@ test('native chat uses its published reservation ID without taking over heartbea
  const app=fixture({native:true});await app.root.GDAP_VOICE_ROOMS.load();await app.find('Gabung ruang').events.click();app.root.GDAP_VOICE_ROOMS.nativeState({id,requestId,title:'Room',state:'active',canPublish:false,muted:true});
  await new Promise(setImmediate);assert(app.calls.some(c=>c.operation==='messages'&&c.input.requestId===requestId));assert(!app.calls.some(c=>c.operation==='pulse'));assert.equal(app.doc.getElementById('vrNativeVideo').disabled,true);
 });
-test('subscribed videos render with an independent enlarge control',async()=>{
- const app=fixture();await app.root.GDAP_VOICE_ROOMS.load();await app.find('Gabung ruang').events.click();
+test('camera video is embedded in its chair and highlights the active speaker',async()=>{
+ const app=fixture({approvedSeat:2,chairs:[{seat:2,subject:listenerId,name:'Rina'}]});
+ app.data.rooms[0].participants=[{identity:listenerId,name:'Rina',connected:true,speakerSeat:2}];
+ await app.root.GDAP_VOICE_ROOMS.load();await app.find('Gabung ruang').events.click();
  const track={kind:'video',sid:'video1',attach:()=>new Element('video'),detach:()=>[]};app.rooms[0].events.track(track,{}, {identity:listenerId});
- assert.equal(app.doc.getElementById('vrVideos').children.length,1);const zoom=app.find('Perbesar');zoom.events.click();assert.equal(zoom.textContent,'Perkecil');
+ app.rooms[0].events.speakers([{identity:listenerId}]);
+ const chair=app.doc.getElementById('vr-chair-'+id+'-2');
+ assert(chair.children.some(child=>child.className==='vr-video-tile'));
+ assert(app.find('Sedang berbicara'));
+ const zoom=app.find('Perbesar');zoom.events.click();assert.equal(zoom.textContent,'Perkecil');
+});
+test('active room chat is grouped with its speaking chairs in one room card',async()=>{
+ const app=fixture();await app.root.GDAP_VOICE_ROOMS.load();await app.find('Gabung ruang').events.click();
+ const roomCard=app.elements.get('vrRoomList').children.find(element=>element.className==='vr-card');
+ const roomLayout=roomCard.children.find(element=>element.className==='vr-community-live');
+ assert(roomLayout.children.some(element=>element.className==='vr-chairs'));
+ assert(roomLayout.children.some(element=>element.id==='vrChat'));
+ assert(roomLayout.children.findIndex(element=>element.className==='vr-chairs')<roomLayout.children.findIndex(element=>element.id==='vrChat'));
+ assert(!app.elements.get('vrActivePanel').children.some(element=>element.id==='vrChat'));
+});
+test('room creator submits the selected camera layout',async()=>{
+ const app=fixture();app.elements.get('vrTitle').value='Grid Room';app.elements.get('vrLayout').value='grid';
+ await app.root.GDAP_VOICE_ROOMS.load();
+ await app.elements.get('vrCreateForm').events.submit({preventDefault(){}});
+ assert.equal(app.calls.find(call=>call.operation==='create').input.layout,'grid');
+});
+test('active room count and stacked initials preview appear before joining with full participant controls available',async()=>{
+ const app=fixture();
+ app.data.rooms[0].participants=Array.from({length:7},(_,index)=>({subject:listenerId,name:'Anggota '+(index+1),connected:true}));
+ await app.root.GDAP_VOICE_ROOMS.load();
+ assert.equal(app.elements.get('communicationRoomCount').textContent,'1');
+ assert.equal(app.elements.get('communicationRoomSummary').textContent,'1 grup aktif');
+ assert(app.find('7 orang di ruang'));
+ assert(app.find('AN'));
+ assert(app.find('+2'));
+ assert(app.find('Kelola peserta'));
+ assert(app.findLabel('Keluarkan Anggota 7'));
+});
+test('room count preloads while Communication Center is not visible',async()=>{
+ const app=fixture();app.doc.hidden=true;
+ await app.root.GDAP_VOICE_ROOMS.refreshMenuCount();
+ assert.equal(app.elements.get('communicationRoomCount').textContent,'1');
+ assert.equal(app.elements.get('communicationRoomSummary').textContent,'1 grup aktif');
 });
 function fixture({native=false,handle,microphone,camera,requests=[],approvedSeat=null,chairs=[]}={}){
  let session='a'.repeat(64),counter=0;
- const ids=['komandoView','vrRoomList','vrActivePanel','vrCreate','vrRefresh','vrCreateForm','vrMembers','vrTitle','vrCapacity','vrCreateSubmit','vrStatus','vrAudio','vrActiveName','vrActiveState','vrMute','vrSound','vrLeave','vrCreateCancel'];
+ const ids=['komandoView','communicationRoomCount','communicationRoomSummary','vrRoomList','vrActivePanel','vrCreate','vrRefresh','vrCreateForm','vrMembers','vrTitle','vrCapacity','vrLayout','vrCreateSubmit','vrStatus','vrAudio','vrActiveName','vrActiveState','vrMute','vrSound','vrLeave','vrCreateCancel'];
  const elements=new Map(ids.map(value=>[value,new Element(value)])),events={},calls=[],timers=[],rooms=[];
  elements.get('vrCreateForm').hidden=true;
- const data={me:requestId,ready:true,canCreate:true,contacts:[],rooms:[{id,title:'<b>Room literal</b>',capacity:50,speakerSeats:5,canClose:true,owner:true,participants:[],chairs,requests,mySeat:null,approvedSeat}]};
+ elements.get('vrCapacity').value='5';elements.get('vrLayout').value='spotlight';
+ const data={me:requestId,ready:true,canCreate:true,contacts:[],rooms:[{id,title:'<b>Room literal</b>',capacity:50,speakerSeats:5,layout:'spotlight',canClose:true,owner:true,participants:[],chairs,requests,mySeat:null,approvedSeat}]};
  class Room{
   constructor(){this.events={};this.mic=[];this.cameras=[];this.localParticipant={setMicrophoneEnabled:async enabled=>{this.mic.push(enabled);await microphone?.(enabled);},setCameraEnabled:async enabled=>{this.cameras.push(enabled);return await camera?.(enabled);},audioTrackPublications:new Map(),trackPublications:new Map()};rooms.push(this);}
   on(name,fn){this.events[name]=fn;return this;}

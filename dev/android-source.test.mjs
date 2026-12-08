@@ -14,3 +14,12 @@ test('Android defaults keep the DEV application and backend separate',async()=>{
  assert.match(build,/applicationId 'id\.gdap\.woabsensi\.dev'/);assert.match(props,/woApiUrl=https:\/\/ynfqolxzidbjvrujkbda\.supabase\.co\//);
  assert(!props.includes('jyhiiraqabfmsvvoqyqf'));assert(!props.includes('https://gdap-workspace.movingdrum16.chatgpt.site'));
 });
+test('Walkie foreground service persists with background PTT and an explicit leave action',async()=>{
+ const manifest=await fs.readFile(new URL('app/src/main/AndroidManifest.xml',android),'utf8');
+ const service=await fs.readFile(new URL('app/src/main/java/id/gdap/woabsensi/VoiceRoomService.kt',android),'utf8');
+ assert.match(manifest,/<service android:name="\.VoiceRoomService"[^>]*android:stopWithTask="false"/);
+ assert.match(service,/actionIntent\(if\(talking\)"TALK_OFF" else "TALK_ON"\)/);
+ assert.match(service,/Action\.Builder\(null,"Keluar kanal",actionIntent\("END"\)\)/);
+ assert.match(service,/Tunggu giliran bicara/);assert.match(service,/notifyWalkieWait\(liveMessage\)/);
+ assert.match(service,/speaker\.isNotEmpty\(\) -> "\$speaker sedang berbicara\. Tunggu sampai kanal kosong\."/);
+});

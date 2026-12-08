@@ -422,10 +422,10 @@ public class MainActivity extends Activity {
         boolean walkie=snapshot.optBoolean("walkie");
         String title=walkie?"Walkie Talkie GDAP":"Voice Room GDAP";
         if("idle".equals(state)||"ended".equals(state)){new AlertDialog.Builder(this).setTitle(title).setMessage("Tidak ada sesi audio yang aktif.").setPositiveButton("OK",null).show();return;}
-        String control=walkie?"Tahan Volume Up saat GDAP terbuka; lepas untuk mute.":snapshot.optBoolean("canPublish")?"Gunakan tombol mikrofon untuk berbicara, atau Turun untuk menjadi pendengar.":"Anda masuk sebagai pendengar; tekan kursi kosong di Voice Room untuk naik.";
+        String control=walkie?"Saat GDAP terbuka, tahan Volume Up. Di latar belakang, gunakan Bicara/Senyapkan pada notifikasi Walkie.":snapshot.optBoolean("canPublish")?"Gunakan tombol mikrofon untuk berbicara, atau Turun untuk menjadi pendengar.":"Anda masuk sebagai pendengar; tekan kursi kosong di Voice Room untuk naik.";
         new AlertDialog.Builder(this).setTitle(title)
             .setMessage(("active".equals(state)?"Mendengarkan: ":"Menyambungkan: ")+snapshot.optString("title")+". "+control+" Audio diterima saat layar terkunci.")
-            .setNegativeButton("Kembali",null).setPositiveButton("Keluar ruang",(dialog,which)->VoiceRoomService.endFromActivity(snapshot.optString("id"),CallPush.sessionTag(sessions.read()))).show();
+            .setNegativeButton("Kembali",null).setPositiveButton(walkie?"Keluar dari kanal":"Keluar ruang",(dialog,which)->VoiceRoomService.endFromActivity(snapshot.optString("id"),CallPush.sessionTag(sessions.read()))).show();
     }
     private void requestTrackingConsent(){
         JSONObject current=sessions.read();if(current==null||!visible||!SessionStore.canTrack(current)||promptShown)return;
@@ -473,7 +473,7 @@ public class MainActivity extends Activity {
         microphoneRequest=null;microphoneSession="";
         if(grant)request.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});else request.deny();
     }
-    private void confirmLogout(){new AlertDialog.Builder(this).setTitle("Keluar dari akun?").setMessage("GPS kerja akan dihentikan.").setNegativeButton("Batal",null).setPositiveButton("Keluar",(d,w)->performLogout()).show();}
+    private void confirmLogout(){JSONObject room=VoiceRoomService.snapshot();String message=room.optBoolean("walkie")&&!"idle".equals(room.optString("state"))&&!"ended".equals(room.optString("state"))?"Walkie Talkie akan dihentikan dan sesi Anda keluar dari kanal. GPS kerja juga akan dihentikan.":"GPS kerja akan dihentikan.";new AlertDialog.Builder(this).setTitle("Keluar dari akun?").setMessage(message).setNegativeButton("Batal",null).setPositiveButton("Keluar",(d,w)->performLogout()).show();}
     private void performLogout(){
         NativeVoicePermit.clear();NativeVoiceRoomPermit.clear();stopService(new Intent(this,VoiceCallService.class));stopService(new Intent(this,VoiceRoomService.class));
         startWork.cancel();
