@@ -183,7 +183,7 @@ function jalankanSesiSistem(sudahDicek) {
 }
 
 function switchView(viewId) {
- if(viewId!=='komandoView'){window.GDAP_VOICE_ROOMS?.suspend();window.GDAP_WALKIE_ROOMS?.suspend();}
+ if(viewId!=='komandoView')window.GDAP_VOICE_ROOMS?.suspend();
  if(viewId==='dashboardView'&&bolehMenu('technicianHomeView'))viewId='technicianHomeView';
  if(!bolehMenu(viewId))return;
  if(typeof gisFrontendModules!=='undefined'&&!gisFrontendModules.beforeView(viewId))return;

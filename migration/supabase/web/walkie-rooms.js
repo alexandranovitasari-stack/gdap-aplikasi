@@ -2,12 +2,13 @@
  'use strict';
  const doc=root.document,get=id=>doc.getElementById(id),token=()=>root.localStorage.getItem('gdap_web_token')||'';
  const endpoint=()=>root.GDAP_CONFIG.rpcUrl.replace(/\/gdap-compatible$/,'/gdap-voice-rooms');
- let owner='',epoch=0,context=null,active=null,room=null,loading=false,creating=false,busy=false,timer,sdkPromise,audioContext,muted=true,soundBlocked=false,createRequest=null,ptt=false,keyboardPttHeld=false,pointerPttHeld=false,buttonSpaceHeld=false,pttQueue=Promise.resolve(),floor=false,nativeRoom=false,nativePending=null,nativeStateValue=null,loadError='';
+ let owner='',epoch=0,context=null,active=null,room=null,loading=false,creating=false,busy=false,timer,sdkPromise,audioContext,muted=true,soundBlocked=false,createRequest=null,ptt=false,keyboardPttHeld=false,pointerPttHeld=false,buttonSpaceHeld=false,pttQueue=Promise.resolve(),floor=false,nativeRoom=false,nativePending=null,nativeStateValue=null,loadError='',menuChannelCount=null,menuChannelCountFailed=false;
  let publisherRoom=null,preparedPublisher=null,burstId='',pressVersion=0,floorTimer=null,standbyButton=null,localCall=false;
  const el=(tag,text,classes='')=>{const e=doc.createElement(tag);e.className=classes;if(text!==undefined)e.textContent=text;return e;};
  const button=(text,fn,cls='btn btn-outline-primary')=>{const b=el('button',text,cls);b.type='button';b.addEventListener('click',fn);return b;};
  const status=value=>{const e=get('walkieStatus');if(e)e.textContent=value;};
  const visible=()=>!doc.hidden&&get('komandoView')?.classList.contains('active-view');
+ const canMaintainSession=()=>!doc.hidden&&(visible()||!!active);
  async function rpc(operation,input={},t=token(),keepalive=false){
   if(!t)throw Error('Silakan login kembali.');
   const response=await root.fetch(endpoint(),{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+t},body:JSON.stringify({operation,input}),...(keepalive?{keepalive:true}:{signal:AbortSignal.timeout(12000)})});
@@ -47,10 +48,21 @@
  }
  function sync(){
   const t=token();
-  if(t!==owner){detach('',true);owner=t;context=null;loadError='';createRequest=null;localCall=false;const form=get('walkieCreateForm');if(form){form.hidden=true;form.reset();}render();}
+  if(t!==owner){detach('',true);owner=t;context=null;loadError='';menuChannelCount=null;menuChannelCountFailed=false;createRequest=null;localCall=false;const form=get('walkieCreateForm');if(form){form.hidden=true;form.reset();}render();}
   return t;
  }
- function schedule(delay=15000){root.clearTimeout(timer);if(owner===token()&&owner&&visible())timer=root.setTimeout(()=>refresh(),delay);}
+ function updateMenuChannelCount(count,failed=false){
+  const badge=get('communicationWalkieCount'),summary=get('communicationWalkieSummary'),label=count!==null?count+' kanal aktif':failed?'Jumlah kanal tidak tersedia':'Memuat kanal…';
+  if(badge){badge.textContent=count!==null?String(count):failed?'!':'…';badge.hidden=count===null||count===0;badge.title=label;}
+  if(summary)summary.textContent=label;
+  root.GDAP_COMMUNICATION_COUNTS?.set('walkie',count);
+ }
+ async function refreshMenuCount(){
+  const t=sync();if(!t)return;
+  try{const data=await rpc('walkieList',{},t);if(t!==token())return;if(!Array.isArray(data.rooms))throw Error('Daftar kanal belum dapat dimuat.');menuChannelCount=data.rooms.length;menuChannelCountFailed=false;loadError='';updateMenuChannelCount(menuChannelCount);}
+  catch(error){if(t===token()){menuChannelCount=null;menuChannelCountFailed=true;updateMenuChannelCount(null,true);status(error.message||'Jumlah kanal tidak tersedia.');}}
+ }
+ function schedule(delay=15000){root.clearTimeout(timer);if(owner===token()&&owner&&canMaintainSession())timer=root.setTimeout(()=>refresh(),delay);}
  function participants(item){
   const wrap=el('div',undefined,'walkie-participants'),speaker=item.speaker?.identity;
   if(!item.participants.length)wrap.append(el('p','Belum ada peserta di ruang ini.','text-muted small mb-0'));
@@ -69,7 +81,9 @@
   const list=get('walkieRoomList'),panel=get('walkieActivePanel'),create=get('walkieCreate'),refreshBtn=get('walkieRefresh');if(!list||!panel)return;
   if(refreshBtn)refreshBtn.disabled=loading||busy;
   if(create){create.hidden=!context?.canCreate;create.disabled=!context?.ready||!!active||busy;}
-  const rooms=context?.rooms||[];list.replaceChildren();
+  const rooms=context?.rooms||[],count=menuChannelCount!==null||menuChannelCountFailed?menuChannelCount:context?rooms.length:null;
+  updateMenuChannelCount(count,menuChannelCountFailed||(!context&&!!loadError));
+  list.replaceChildren();
   if(!rooms.length){
    if(context)list.append(el('div',context.ready?'Belum ada kanal. Tekan Buat kanal, lalu ajak rekan bergabung.':'Belum ada kanal yang dapat digunakan. Pembuatan kanal tersedia setelah layanan siap.','walkie-empty'));
    else if(loading)list.append(el('div','Memeriksa ruang Walkie Talkie…','walkie-empty'));
@@ -97,7 +111,7 @@
    get('walkieActiveName').textContent=active.title;
    const connected=active.connected&&(nativeRoom?nativeStateValue?.state==='active':!!room);
    const speaker=context?.rooms?.find(r=>r.id===active.roomId)?.speaker?.name;
-   get('walkieActiveState').textContent=(active.pausedForCall||nativeStateValue?.state==='paused')?'Telepon mendapat prioritas. Walkie dijeda; akan kembali sebagai pendengar.':connected?(!muted?'MIC AKTIF — lepas Ctrl+Q atau tombol untuk mute.':ptt?'Menyiapkan giliran bicara. Mikrofon masih senyap.':speaker?speaker+' sedang berbicara. Tunggu giliran, atau tahan tombol untuk mencoba bicara.':'Terhubung. Tahan Ctrl+Q atau tombol untuk bicara.'):(nativeStateValue?.state==='reconnecting'?'Jaringan berubah. Mikrofon disenyapkan; menyambungkan kembali…':'Menyambungkan audio…');
+   get('walkieActiveState').textContent=(active.pausedForCall||nativeStateValue?.state==='paused')?'Telepon mendapat prioritas. Walkie dijeda; akan kembali sebagai pendengar.':connected?(!muted?'MIC AKTIF — lepaskan Spasi atau tombol untuk mute.':ptt?'Menyiapkan giliran bicara. Mikrofon masih senyap.':speaker?speaker+' sedang berbicara. Tunggu giliran, atau tahan tombol untuk mencoba bicara.':'Terhubung. Tahan Spasi atau tombol untuk bicara.'):(nativeStateValue?.state==='reconnecting'?'Jaringan berubah. Mikrofon disenyapkan; menyambungkan kembali…':'Menyambungkan audio…');
    const pttButton=get('walkiePtt');if(pttButton){pttButton.disabled=!connected||!active.canPublish;pttButton.textContent=ptt?(muted?'Menyiapkan mikrofon… tetap tahan':'MIC AKTIF · lepas untuk mute'):'Tekan & tahan untuk bicara';pttButton.setAttribute('aria-label',ptt?(muted?'Menyiapkan mikrofon, tetap tahan tombol':'Mikrofon aktif, lepaskan tombol untuk mute'):'Tekan dan tahan untuk bicara');pttButton.setAttribute('aria-pressed',String(ptt));}
    get('walkieSound').hidden=nativeRoom||!room;
    get('walkieSound').textContent=soundBlocked?'Aktifkan suara':'Periksa suara';
@@ -105,19 +119,20 @@
  }
  function renderStandby(){
   const host=get('mainApp')||doc.body;if(!host)return;
-  if(!standbyButton){standbyButton=button('',()=>{if(typeof root.switchView==='function')root.switchView('komandoView');get('walkieActivePanel')?.scrollIntoView({behavior:'smooth',block:'center'});},'btn btn-outline-primary walkie-standby-banner');host.append(standbyButton);}
-  standbyButton.hidden=!(nativeRoom&&active&&active.owner===token());
-  if(!standbyButton.hidden)standbyButton.textContent='Walkie · '+active.title+' · '+(nativeStateValue?.state==='paused'?'Dijeda untuk telepon':nativeStateValue?.state==='active'?(muted?'Mendengarkan':'Sedang berbicara'):'Menghubungkan')+' · Buka kontrol';
+  if(!standbyButton){standbyButton=button('',()=>{if(typeof root.switchView==='function')root.switchView('komandoView');get('walkieActivePanel')?.scrollIntoView({behavior:'smooth',block:'center'});},'btn btn-outline-primary walkie-standby-banner');standbyButton.setAttribute('aria-live','polite');host.append(standbyButton);}
+  const connected=active&&active.owner===token()&&(nativeRoom?!!nativeStateValue:!!room);
+  standbyButton.hidden=!connected;
+  if(connected){const state=nativeRoom?nativeStateValue?.state:(active.pausedForCall?'paused':active.connected?'active':'connecting');standbyButton.textContent='Walkie aktif · '+active.title+' · '+(state==='paused'?'Dijeda':state==='active'?(muted?'Mendengarkan':'Sedang berbicara'):'Menghubungkan')+' · Buka kontrol';}
  }
  async function refresh(){
-  const t=sync();if(!t||!visible()||loading||(busy&&!active?.connected)||creating)return;
+  const t=sync();if(!t||!canMaintainSession()||loading||(busy&&!active?.connected)||creating)return;
   const run=epoch,seat=active,pulseBurst=burstId;loading=true;loadError='';
   if(!context)status('Memuat kanal Walkie Talkie…');
   render();
   try{
    const webSeat=seat?.connected&&!nativeRoom;
    const data=await rpc(webSeat?'walkiePulse':'walkieList',webSeat?{roomId:seat.roomId,requestId:seat.requestId,talking:ptt&&floor,burstId:pulseBurst}:{},t);
-   if(run!==epoch||t!==token()||!visible())return;
+   if(run!==epoch||t!==token()||!canMaintainSession())return;
    if(webSeat&&pulseBurst===burstId&&floor&&(!data.floorHeld||!ptt)){pressVersion++;ptt=false;stopPublisher();status('Giliran bicara berakhir. Tekan kembali untuk mencoba.');}
    if(webSeat&&pulseBurst===burstId&&floor&&ptt){root.clearTimeout(floorTimer);floorTimer=root.setTimeout(()=>{if(floor){setPtt(false);status('Konfirmasi giliran terlambat. Mikrofon disenyapkan.');}},4500);}
    context=data;loadError='';
@@ -162,7 +177,7 @@
  }
  async function connectBrowserListener(seat){
   const t=seat.owner;busy=true;seat.pausedForCall=false;
-  const run=++epoch,current=()=>run===epoch&&active===seat&&t===token()&&visible();
+  const run=++epoch,current=()=>run===epoch&&active===seat&&t===token()&&canMaintainSession();
   prime();render();status('Menyambungkan ke kanal…');let candidate;
   try{
    const lk=await sdk();if(!current())return;
@@ -183,7 +198,7 @@
    if(!current()||room!==candidate){candidate.disconnect();return;}
    await candidate.startAudio().catch(()=>{if(current())soundBlocked=true;});
    if(!current()||room!==candidate){candidate.disconnect();return;}
-   seat.connected=true;seat.canPublish=keys.canTalk===true;muted=true;busy=false;preparePublisher();status(soundBlocked?'Terhubung. Tekan Aktifkan suara jika peserta belum terdengar.':'Terhubung. Mikrofon senyap. Tahan Ctrl+Q atau tombol untuk bicara.');render();get('walkieActivePanel')?.scrollIntoView?.({behavior:'smooth',block:'center'});await refresh();
+   seat.connected=true;seat.canPublish=keys.canTalk===true;muted=true;busy=false;preparePublisher();status(soundBlocked?'Terhubung. Tekan Aktifkan suara jika peserta belum terdengar.':'Terhubung. Mikrofon senyap. Tahan Spasi atau tombol untuk bicara.');render();get('walkieActivePanel')?.scrollIntoView?.({behavior:'smooth',block:'center'});await refresh();
   }catch(e){
    if(candidate&&room!==candidate)candidate.disconnect().catch(()=>{});
    if(current()){detach(e.message||'Belum dapat bergabung. Periksa jaringan.');schedule();}
@@ -198,14 +213,14 @@
   if(nativeRoom){nativeCommand(enabled?'talk-on':'talk-off',seat.roomId);return;}
   const release=id=>id?rpc('walkieTalk',{roomId:seat.roomId,requestId:seat.requestId,enabled:false,burstId:id},seat.owner,true).catch(()=>{}):Promise.resolve();
   if(!enabled){const previousBurst=burstId;burstId='';stopPublisher();preparePublisher();await release(previousBurst);if(run===epoch){status('Mikrofon senyap.');await refresh();}return;}
-  if(!listener||!visible()){ptt=false;return;}
+  if(!listener||doc.hidden){ptt=false;return;}
   const id=root.crypto.randomUUID();burstId=id;
-  const current=()=>run===epoch&&version===pressVersion&&active===seat&&room===listener&&seat.owner===token()&&ptt&&visible();
+  const current=()=>run===epoch&&version===pressVersion&&active===seat&&room===listener&&seat.owner===token()&&ptt&&!doc.hidden;
   let candidate;
   try{
    const grant=await rpc('walkieTalk',{roomId:seat.roomId,requestId:seat.requestId,enabled:true,burstId:id},seat.owner);
    if(!current()){await release(id);return;}
-   if(!grant.granted){ptt=false;burstId='';status((grant.speaker?'Sedang berbicara: '+grant.speaker+'. ':'')+'Kanal sedang dipakai atau melepaskan giliran. Coba lagi.');return;}
+   if(!grant.granted){ptt=false;burstId='';const message=grant.speaker?grant.speaker+' sedang berbicara. Tunggu sampai kanal kosong.':grant.releasing?'Pembicara sebelumnya sedang menyelesaikan giliran. Tunggu sebentar.':'Kanal sedang digunakan. Tunggu sampai giliran tersedia.';status(message);render();return;}
    const keys=grant.publisher;
    if(!keys||keys.burstId!==id||keys.canPublish!==true||keys.canPublishCamera!==false)throw Error('Izin bicara tidak valid.');
    floor=true;floorTimer=root.setTimeout(()=>{setPtt(false);status('Konfirmasi giliran terlambat. Mikrofon disenyapkan.');},4500);schedule(2000);
@@ -220,7 +235,7 @@
    if(!current()||publisherRoom!==candidate){candidate.disconnect();await release(id);return;}
    await candidate.localParticipant.setMicrophoneEnabled(true);
    if(!current()||publisherRoom!==candidate){for(const p of candidate.localParticipant.audioTrackPublications?.values()||[])p.track?.stop();candidate.disconnect();await release(id);return;}
-   muted=false;status('MIC AKTIF — lepaskan tombol atau Ctrl+Q untuk mute.');
+   muted=false;status('MIC AKTIF — lepaskan tombol atau Spasi untuk mute.');
   }catch(error){
    if(current()){ptt=false;burstId='';stopPublisher();status(error.message||'Mikrofon belum dapat diaktifkan.');}
    if(candidate&&publisherRoom!==candidate){try{candidate.disconnect();}catch{}}
@@ -299,8 +314,13 @@
   pttButton?.addEventListener('pointerdown',event=>{if(event.isPrimary===false)return;event.preventDefault();pointerPttHeld=true;try{pttButton.setPointerCapture(event.pointerId);}catch{}return updatePttFromControls();});
   const releasePointer=()=>{pointerPttHeld=false;return updatePttFromControls();};
   pttButton?.addEventListener('pointerup',releasePointer);pttButton?.addEventListener('pointercancel',releasePointer);pttButton?.addEventListener('lostpointercapture',releasePointer);pttButton?.addEventListener('blur',releasePointer);
-  doc.addEventListener('keydown',event=>{if(event.code==='KeyQ'&&event.ctrlKey&&!event.altKey&&!event.metaKey&&!event.shiftKey&&!event.repeat&&active?.connected&&!nativeRoom&&!keyboardTarget(event.target)){keyboardPttHeld=true;event.preventDefault();return updatePttFromControls();}});
-  doc.addEventListener('keyup',event=>{if(keyboardPttHeld&&(event.code==='KeyQ'||((event.code==='ControlLeft'||event.code==='ControlRight')&&!event.ctrlKey))){keyboardPttHeld=false;event.preventDefault();return updatePttFromControls();}});
+  doc.addEventListener('keydown',event=>{
+   if(event.code!=='Space'||!active?.connected||nativeRoom||keyboardTarget(event.target))return;
+   event.preventDefault();
+   if(event.ctrlKey||event.altKey||event.metaKey||event.shiftKey||event.repeat)return;
+   keyboardPttHeld=true;return updatePttFromControls();
+  });
+  doc.addEventListener('keyup',event=>{if(keyboardPttHeld&&event.code==='Space'){keyboardPttHeld=false;event.preventDefault();return updatePttFromControls();}});
   pttButton?.addEventListener('keydown',event=>{if(event.code==='Space'&&!event.repeat){buttonSpaceHeld=true;event.preventDefault();return updatePttFromControls();}});
   pttButton?.addEventListener('keyup',event=>{if(event.code==='Space'){buttonSpaceHeld=false;event.preventDefault();return updatePttFromControls();}});
  });
@@ -308,5 +328,6 @@
  root.addEventListener('blur',()=>{keyboardPttHeld=false;pointerPttHeld=false;buttonSpaceHeld=false;setPtt(false);});
  root.addEventListener('pagehide',suspend);
  root.addEventListener('storage',event=>{if(event.key==='gdap_web_token')sync();});
- root.GDAP_WALKIE_ROOMS=Object.freeze({load:refresh,sync,suspend,nativeState,nativeError,callState});
+ root.GDAP_WALKIE_ROOMS=Object.freeze({load:refresh,refreshMenuCount,sync,suspend,nativeState,nativeError,callState});
+ if(token())root.GDAP_COMMAND?.refreshCounts?.();
 })(window);

@@ -55,8 +55,10 @@ class VoiceRoomService : Service() {
     data class VideoEntry(val key: String,val name: String,val track: VideoTrack,val local: Boolean)
     companion object {
         const val CHANNEL = "gdap-room-active-v1"
+        private const val WALKIE_CHANNEL = "gdap-walkie-active-v1"
         const val STATE_EVENT = "id.gdap.NATIVE_VOICE_ROOM_STATE"
         private const val NOTIFICATION = 7003
+        private const val WALKIE_WARNING_NOTIFICATION = 7004
         @Volatile private var activeService: VoiceRoomService? = null
         @Volatile private var liveId = ""
         @Volatile private var liveRequestId = ""
@@ -192,6 +194,8 @@ class VoiceRoomService : Service() {
         when(intent.action.orEmpty()) {
             "JOIN" -> startRoom(intent)
             "END" -> endIfOwned(intent.getStringExtra("roomId").orEmpty(),intent.getStringExtra("sessionTag").orEmpty())
+            "TALK_ON" -> if(walkieMode)changeTalk(intent.getStringExtra("roomId").orEmpty(),intent.getStringExtra("sessionTag").orEmpty(),true)
+            "TALK_OFF" -> if(walkieMode)changeTalk(intent.getStringExtra("roomId").orEmpty(),intent.getStringExtra("sessionTag").orEmpty(),false)
             else -> if(roomId.isEmpty())stopSelf()
         }
         return START_NOT_STICKY
@@ -219,7 +223,8 @@ class VoiceRoomService : Service() {
         liveId=id;liveRequestId=request;liveTitle=title;liveState="connecting";liveMuted=true;liveCanPublish=false;liveWalkie=walkie;liveMessage="Menghubungkan audio ruang…"
         try {
             val manager=getSystemService(NotificationManager::class.java)
-            val channel=NotificationChannel(CHANNEL,"GDAP audio aktif",NotificationManager.IMPORTANCE_LOW)
+            val channelId=if(walkieMode)WALKIE_CHANNEL else CHANNEL
+            val channel=NotificationChannel(channelId,if(walkieMode)"Walkie Talkie aktif" else "GDAP audio aktif",if(walkieMode)NotificationManager.IMPORTANCE_HIGH else NotificationManager.IMPORTANCE_LOW)
             channel.setSound(null,null);channel.lockscreenVisibility=Notification.VISIBILITY_PRIVATE
             manager.createNotificationChannel(channel)
             if(Build.VERSION.SDK_INT>=30)startForeground(NOTIFICATION,notification(),ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
@@ -443,7 +448,7 @@ class VoiceRoomService : Service() {
         if(walkieMode){
             val version=++walkiePressVersion
             if(!enabled){val previous=walkieBurstId;walkieBurstId="";stopWalkiePublisher();scope.launch{releaseWalkieBurst(previous)};publish()}
-            else scope.launch{startWalkieBurst(version)}
+            else {liveMessage="Meminta giliran bicara… Mikrofon masih senyap.";publish();scope.launch{startWalkieBurst(version)}}
             return
         }
         scope.launch {
@@ -482,9 +487,23 @@ class VoiceRoomService : Service() {
         fun current()=!closing&&walkieMode&&desiredTalk&&version==walkiePressVersion&&sessionTag==SessionStore(this).read()?.let{CallPush.sessionTag(it)}.orEmpty()
         var candidate: Room? = null
         try {
+            val publisher=LiveKit.create(applicationContext,overrides=LiveKitOverrides(audioOptions=AudioOptions(audioHandler=object: AudioHandler {
+                override fun start() {}
+                override fun stop() {}
+            })));candidate=publisher
             val grant=api("talk",JSONObject().put("roomId",roomId).put("requestId",requestId).put("enabled",true).put("burstId",burst))
-            if(!current()){releaseWalkieBurst(burst);return}
-            if(!grant.optBoolean("granted")){desiredTalk=false;liveMuted=true;walkieBurstId="";liveMessage="Kanal sedang digunakan atau sedang melepaskan giliran. Coba kembali.";publish();return}
+            if(!current()){publisher.disconnect();publisher.release();candidate=null;releaseWalkieBurst(burst);return}
+            if(!grant.optBoolean("granted")){
+                desiredTalk=false;liveMuted=true;walkieBurstId=""
+                val speaker=grant.optString("speaker").trim()
+                liveMessage=when {
+                    speaker.isNotEmpty() -> "$speaker sedang berbicara. Tunggu sampai kanal kosong."
+                    grant.optBoolean("releasing") -> "Pembicara sebelumnya sedang menyelesaikan giliran. Tunggu sebentar."
+                    else -> "Kanal sedang digunakan. Tunggu sampai giliran tersedia."
+                }
+                notifyWalkieWait(liveMessage)
+                publisher.disconnect();publisher.release();candidate=null;publish();return
+            }
             val keys=grant.optJSONObject("publisher")?:throw IllegalStateException("Izin bicara belum tersedia.")
             if(keys.optString("burstId")!=burst||keys.optString("serverUrl")!="wss://gdap-team-dev-enwiygsx.livekit.cloud"||!keys.optBoolean("canPublish")||keys.optBoolean("canPublishCamera",true)||keys.optString("token").length !in 20..8192||keys.optLong("expiresAt")<=System.currentTimeMillis())throw IllegalStateException("Izin bicara tidak valid.")
             ownsFloor=true;floorConfirmedAt=SystemClock.elapsedRealtime()
@@ -503,10 +522,7 @@ class VoiceRoomService : Service() {
             }
             // The listener owns audio focus/routing. A per-burst publisher must
             // not steal focus from that same listener and pause its own PTT.
-            val publisher=LiveKit.create(applicationContext,overrides=LiveKitOverrides(audioOptions=AudioOptions(audioHandler=object: AudioHandler {
-                override fun start() {}
-                override fun stop() {}
-            })));candidate=publisher;walkiePublisher=publisher
+            walkiePublisher=publisher
             scope.launch{publisher.events.collect{event->if(current()&&walkiePublisher===publisher&&(event is RoomEvent.Disconnected||event is RoomEvent.Reconnecting))changeTalk(roomId,sessionTag,false)}}
             withTimeout(5000){publisher.connect(keys.getString("serverUrl"),keys.getString("token"))}
             if(!current()||walkiePublisher!==publisher){publisher.disconnect();publisher.release();releaseWalkieBurst(burst);return}
@@ -542,21 +558,44 @@ class VoiceRoomService : Service() {
         Intent(this,VoiceRoomService::class.java).setAction(action).putExtra("roomId",roomId).putExtra("sessionTag",sessionTag),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
 
+    private fun notifyWalkieWait(message: String) {
+        val open=PendingIntent.getActivity(this,NOTIFICATION,
+            Intent(this,MainActivity::class.java).putExtra("gdapVoiceRoomControls",true).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val warning=Notification.Builder(this,WALKIE_CHANNEL)
+            .setSmallIcon(R.drawable.ic_notification).setContentTitle("Tunggu giliran bicara")
+            .setContentText(message).setContentIntent(open).setVisibility(Notification.VISIBILITY_PRIVATE)
+            .setCategory(Notification.CATEGORY_EVENT).setAutoCancel(true).setOnlyAlertOnce(false)
+            .setTimeoutAfter(5000).build()
+        getSystemService(NotificationManager::class.java).notify(WALKIE_WARNING_NOTIFICATION,warning)
+    }
+
     private fun notification(): Notification {
         val open=PendingIntent.getActivity(this,NOTIFICATION,
             Intent(this,MainActivity::class.java).putExtra("gdapVoiceRoomControls",true).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val text=when(liveState) {
-            "paused" -> "Walkie dijeda untuk telepon: $roomTitle"
-            "active" -> if(liveMuted)"Mendengarkan: $roomTitle · mikrofon senyap" else if(walkieMode)"Walkie Talkie aktif: $roomTitle" else "Mikrofon aktif: $roomTitle"
+            "paused" -> "Walkie dijeda: $roomTitle"
+            "active" -> if(walkieMode&&desiredTalk&&liveMuted)"Meminta giliran bicara: $roomTitle · mikrofon masih senyap"
+                else if(walkieMode&&!liveMuted)"Sedang bicara: $roomTitle · gunakan Senyapkan saat selesai"
+                else if(walkieMode)"Aktif di latar belakang · mendengarkan: $roomTitle · mikrofon senyap"
+                else if(liveMuted)"Mendengarkan: $roomTitle · mikrofon senyap" else "Mikrofon aktif: $roomTitle"
             "reconnecting" -> "Menyambungkan kembali audio ruang…"
             else -> "Menyambungkan ke $roomTitle…"
         }
-        return Notification.Builder(this,CHANNEL)
-            .setSmallIcon(R.drawable.ic_notification).setContentTitle(if(walkieMode)"GDAP · Walkie Talkie" else "GDAP · Voice Room")
+        val builder=Notification.Builder(this,if(walkieMode)WALKIE_CHANNEL else CHANNEL)
+            .setSmallIcon(R.drawable.ic_notification).setContentTitle(if(walkieMode)"GDAP · Walkie Talkie aktif" else "GDAP · Voice Room")
             .setContentText(text).setContentIntent(open).setVisibility(Notification.VISIBILITY_PRIVATE)
             .setOngoing(true).setOnlyAlertOnce(true).setCategory(Notification.CATEGORY_SERVICE)
-            .addAction(Notification.Action.Builder(null,"Keluar ruang",actionIntent("END")).build()).build()
+        if(walkieMode) {
+            builder.addAction(Notification.Action.Builder(null,"Buka Walkie",open).build())
+            if(liveState=="active"&&liveCanPublish) {
+                val talking=desiredTalk
+                builder.addAction(Notification.Action.Builder(null,if(talking)"Senyapkan" else "Bicara",actionIntent(if(talking)"TALK_OFF" else "TALK_ON")).build())
+            }
+            builder.addAction(Notification.Action.Builder(null,"Keluar kanal",actionIntent("END")).build())
+        }else builder.addAction(Notification.Action.Builder(null,"Keluar ruang",actionIntent("END")).build())
+        return builder.build()
     }
 
     private fun publish() {
@@ -572,6 +611,7 @@ class VoiceRoomService : Service() {
         connected?.disconnect();connected?.release()
         videoVisible=false;liveCamera=false;participantNames=emptyMap();liveState="ended";liveMuted=true;liveCanPublish=false;liveMessage=message;publish()
         val walkie=walkieMode
+        getSystemService(NotificationManager::class.java).cancel(WALKIE_WARNING_NOTIFICATION)
         walkieMode=false;ownsFloor=false
         if(wake?.isHeld==true)wake?.release();wake=null
         val token=sessionToken;val id=roomId;val request=requestId;val leave=ownsSeat
