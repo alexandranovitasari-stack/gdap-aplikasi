@@ -49,9 +49,11 @@ test('authenticated cleanup keeps Walkie revocation running with feature flag di
 });
 
 const source=await fs.readFile(new URL('../web/walkie-rooms.js',import.meta.url),'utf8');
+const styles=await fs.readFile(new URL('../web/walkie-rooms.css',import.meta.url),'utf8');
 const builtPage=await fs.readFile(new URL('../web/index.html',import.meta.url),'utf8');
+const mainSource=await fs.readFile(new URL('../app-source/JS_Utama.html',import.meta.url),'utf8');
 class Element{
- constructor(tag='div'){this.tag=tag;this.children=[];this.events={};this.value='';this.hidden=false;this.classList={contains:()=>true,add(){}};}
+ constructor(tag='div'){this.tag=tag;this.children=[];this.events={};this.value='';this.hidden=false;this.scrollTop=0;this.style={};this.classList={contains:()=>true,add(){}};}
  append(...items){this.children.push(...items);}
  replaceChildren(...items){this.children=items;}
  addEventListener(name,fn){this.events[name]=fn;}
@@ -62,10 +64,11 @@ class Element{
  scrollIntoView(){}
  closest(){return null;}
 }
-function fixture({native=false,talkGrant=true,speakerName='',handle,fromBuiltPage=false,preparation=false}={}){
- let session='a'.repeat(64),heldBurst='';
+function fixture({native=false,talkGrant=true,speakerName='',handle,fromBuiltPage=false,preparation=false,notificationPermission='denied',notificationRequestResult='granted'}={}){
+ let session='a'.repeat(64),heldBurst='',permissionRequests=0;const notifications=[];
  const ids=['komandoView','walkieRoomList','walkieActivePanel','walkieCount','walkieCreate','walkieRefresh','walkieCreateForm','walkieTitleInput','walkieCreateSubmit','walkieStatus','walkieAudio','walkieActiveName','walkieActiveState','walkiePtt','walkieSound','walkieLeave','walkieCreateCancel'];
  const elements=new Map(ids.map(value=>[value,new Element()])),docEvents={},requests=[],timers=[],rooms=[];
+ const contentArea=new Element('main');
  elements.get('walkieCount').hidden=true;
  elements.get('walkieCreateForm').hidden=true;
  const participant=speakerName?{identity:requestId,name:speakerName,connected:true,speaking:true}:null;
@@ -77,9 +80,15 @@ function fixture({native=false,talkGrant=true,speakerName='',handle,fromBuiltPag
   async startAudio(){}
   async disconnect(){this.stopped=true;}
  }
+ class BrowserNotification{
+  constructor(title,options){this.title=title;this.options=options;this.closed=false;notifications.push(this);}
+  close(){this.closed=true;this.onclose?.();}
+ }
+ BrowserNotification.permission=notificationPermission;
+ BrowserNotification.requestPermission=async()=>{permissionRequests++;BrowserNotification.permission=notificationRequestResult;return BrowserNotification.permission;};
  if(preparation)Room.prototype.prepareConnection=async function(url,token){this.prepared={url,token};};
- const doc={hidden:false,getElementById:value=>elements.get(value),createElement:value=>new Element(value),addEventListener:(name,fn)=>docEvents[name]=fn,head:new Element()};
- const root={document:doc,location:{href:''},GDAP_CONFIG:{rpcUrl:'https://api.example/gdap-compatible'},localStorage:{getItem:()=>session},crypto:{randomUUID:()=>requestId},setTimeout:(fn,delay)=>{timers.push({fn,delay});return timers.length;},clearTimeout(){},confirm:()=>true,addEventListener(){},LivekitClient:{Room,RoomEvent:{TrackSubscribed:'track',TrackUnsubscribed:'untrack',AudioPlaybackStatusChanged:'playback',Disconnected:'disconnected',Reconnecting:'reconnecting'},Track:{Kind:{Audio:'audio'}}},fetch:async(url,options)=>{
+ const doc={hidden:false,body:new Element(),getElementById:value=>elements.get(value),querySelector:selector=>selector==='.content-area'?contentArea:null,createElement:value=>new Element(value),addEventListener:(name,fn)=>docEvents[name]=fn,head:new Element()};
+ const root={document:doc,Notification:BrowserNotification,location:{href:''},GDAP_CONFIG:{rpcUrl:'https://api.example/gdap-compatible'},localStorage:{getItem:()=>session},crypto:{randomUUID:()=>requestId},setTimeout:(fn,delay)=>{timers.push({fn,delay});return timers.length;},clearTimeout(){},confirm:()=>true,focus(){},switchView(){},addEventListener(){},LivekitClient:{Room,RoomEvent:{TrackSubscribed:'track',TrackUnsubscribed:'untrack',AudioPlaybackStatusChanged:'playback',Disconnected:'disconnected',Reconnecting:'reconnecting',Reconnected:'reconnected'},Track:{Kind:{Audio:'audio'}}},fetch:async(url,options)=>{
   const body=JSON.parse(options.body);requests.push(body);
   let result=await handle?.(body,data);
   if(result instanceof Response)return result;
@@ -98,12 +107,104 @@ function fixture({native=false,talkGrant=true,speakerName='',handle,fromBuiltPag
  if(!root.GDAP_WALKIE_ROOMS)return {root,elements,requests};
  docEvents.DOMContentLoaded();
  const all=element=>[element,...element.children.flatMap(all)];
- return {root,doc,docEvents,elements,requests,rooms,data,timers,find:text=>[...elements.values()].flatMap(all).find(element=>element.textContent===text)};
+ return {root,doc,docEvents,elements,requests,rooms,data,timers,contentArea,notifications,get permissionRequests(){return permissionRequests;},find:text=>[...elements.values()].flatMap(all).find(element=>element.textContent===text)};
 }
+
+test('Walkie instructions use Space on laptops and preserve the APK Volume Up control',()=>{
+ assert.match(builtPage,/Laptop: tahan spasi selama bicara, lalu lepas untuk mute; tombol bicara juga bisa ditahan\./);
+ assert.match(builtPage,/Walkie tetap terhubung saat pindah halaman GDAP/);
+ assert.match(builtPage,/notifikasi menampilkan status mendengarkan dan sedang ON MIC/);
+ assert.match(builtPage,/APK: tahan Volume Up/);
+ assert.match(builtPage,/aktifkan tombol HT mengambang dari notifikasi Walkie/);
+ assert.doesNotMatch(builtPage,/Laptop: tahan Ctrl\+Q/);
+});
+
+test('Walkie standby indicator is fixed below the top app bar',()=>{
+ assert.match(styles,/\.walkie-standby-banner\{[^}]*top:calc\(5\.5rem \+ env\(safe-area-inset-top,0px\)\);bottom:auto;/);
+});
+
+test('Walkie stays connected across app views and browser notification follows Space PTT',async()=>{
+ const app=fixture({notificationPermission:'default',notificationRequestResult:'granted'});
+ await app.root.GDAP_WALKIE_ROOMS.load();await app.find('Gabung kanal').events.click();await new Promise(setImmediate);
+ assert.equal(app.permissionRequests,1);
+ assert.equal(app.notifications.at(-1).options.body,'Team Channel · masih tergabung · Mendengarkan');
+ assert.equal(app.notifications.at(-1).options.requireInteraction,true);
+ const banner=app.doc.body.children.find(e=>e.className.includes('walkie-standby-banner'));
+ assert(banner);assert.equal(banner.hidden,false);assert.match(banner.textContent,/Masih tergabung.*Mendengarkan/);
+ app.elements.get('komandoView').classList.contains=()=>false;
+ let prevented=0;
+ app.docEvents.keydown({code:'Space',ctrlKey:false,altKey:false,metaKey:false,shiftKey:false,repeat:false,target:new Element(),preventDefault(){prevented++;}});
+ await new Promise(setImmediate);
+ assert.equal(prevented,1);
+ assert.equal(app.notifications.at(-1).options.body,'Team Channel · masih tergabung · Sedang ON MIC');
+ assert.match(banner.textContent,/Sedang ON MIC/);
+ app.docEvents.keyup({code:'Space',target:new Element(),preventDefault(){}});
+ await new Promise(setImmediate);
+ assert.equal(app.notifications.at(-1).options.body,'Team Channel · masih tergabung · Mendengarkan');
+ assert.match(banner.textContent,/Mendengarkan/);
+ assert(!app.requests.some(request=>request.operation==='walkieLeave'));
+ assert.match(mainSource,/if\(viewId!=='komandoView'\)window\.GDAP_VOICE_ROOMS\?\.suspend\(\);/);
+ assert.doesNotMatch(mainSource,/if\(viewId!=='komandoView'\).*GDAP_WALKIE_ROOMS\?\.suspend/s);
+ app.notifications.at(-1).close();
+ app.docEvents.keydown({code:'Space',ctrlKey:false,altKey:false,metaKey:false,shiftKey:false,repeat:false,target:new Element(),preventDefault(){}});
+ await new Promise(setImmediate);
+ assert.equal(app.notifications.at(-1).options.body,'Team Channel · masih tergabung · Sedang ON MIC');
+ app.docEvents.keyup({code:'Space',target:new Element(),preventDefault(){}});
+ await new Promise(setImmediate);
+ assert.equal(app.notifications.at(-1).options.body,'Team Channel · masih tergabung · Mendengarkan');
+ const finalNotification=app.notifications.at(-1);
+ app.root.GDAP_WALKIE_ROOMS.suspend();
+ assert.equal(finalNotification.closed,true);
+ assert(app.requests.some(request=>request.operation==='walkieLeave'));
+});
+
+test('hiding the browser tab keeps Walkie joined and its listening notification visible',async()=>{
+ const app=fixture({notificationPermission:'granted'});
+ await app.root.GDAP_WALKIE_ROOMS.load();await app.find('Gabung kanal').events.click();await new Promise(setImmediate);
+ const notification=app.notifications.at(-1);
+ app.doc.hidden=true;app.docEvents.visibilitychange();await new Promise(setImmediate);
+ assert.equal(app.rooms[0].stopped,undefined);assert.equal(notification.closed,false);
+ assert.equal(notification.options.body,'Team Channel · masih tergabung · Mendengarkan');
+ assert(!app.requests.some(request=>request.operation==='walkieLeave'));
+ app.doc.hidden=false;app.docEvents.visibilitychange();await new Promise(setImmediate);
+ assert.equal(app.rooms[0].stopped,undefined);assert(!app.requests.some(request=>request.operation==='walkieLeave'));
+});
+
+test('temporary listener reconnect keeps the Walkie room and restores PTT controls',async()=>{
+ const app=fixture({notificationPermission:'granted'});
+ await app.root.GDAP_WALKIE_ROOMS.load();await app.find('Gabung kanal').events.click();
+ app.docEvents.keydown({code:'Space',ctrlKey:false,altKey:false,metaKey:false,shiftKey:false,repeat:false,target:new Element(),preventDefault(){}});
+ await new Promise(setImmediate);assert.deepEqual(app.rooms[1].mic,[true]);
+ app.rooms[0].events.reconnecting();await new Promise(setImmediate);
+ assert.equal(app.rooms[0].stopped,undefined);assert.equal(app.rooms[1].stopped,true);
+ assert.match(app.elements.get('walkieActiveState').textContent,/menyambungkan kembali/);
+ assert(!app.requests.some(request=>request.operation==='walkieLeave'));
+ app.rooms[0].events.reconnected();
+ assert.match(app.elements.get('walkieActiveState').textContent,/Tahan spasi/);
+ app.docEvents.keydown({code:'Space',ctrlKey:false,altKey:false,metaKey:false,shiftKey:false,repeat:false,target:new Element(),preventDefault(){}});
+ await new Promise(setImmediate);assert.deepEqual(app.rooms[2].mic,[true]);
+ app.docEvents.keyup({code:'Space',target:new Element(),preventDefault(){}});
+ await new Promise(setImmediate);assert.equal(app.rooms[2].stopped,true);
+});
+
+test('denied browser notifications do not block Walkie audio',async()=>{
+ const app=fixture({notificationPermission:'default',notificationRequestResult:'denied'});
+ await app.root.GDAP_WALKIE_ROOMS.load();await app.find('Gabung kanal').events.click();await new Promise(setImmediate);
+ assert.equal(app.permissionRequests,1);
+ assert.equal(app.rooms.length,1);
+ assert.equal(app.rooms[0].stopped,undefined);
+ assert.equal(app.notifications.length,0);
+ assert.match(app.elements.get('walkieStatus').textContent,/Izinkan notifikasi browser/);
+});
 
 test('Walkie menu badge shows number of available channels',async()=>{
  const app=fixture();await app.root.GDAP_WALKIE_ROOMS.load();
  assert.equal(app.elements.get('walkieCount').textContent,'1');assert.equal(app.elements.get('walkieCount').hidden,false);
+});
+test('Walkie badge loads before opening the menu without connecting to a channel',async()=>{
+ const app=fixture();await app.root.GDAP_WALKIE_ROOMS.loadBadge();
+ assert.equal(app.elements.get('walkieCount').textContent,'1');assert.equal(app.elements.get('walkieCount').hidden,false);
+ assert.equal(app.requests[0].operation,'walkieList');assert.equal(app.rooms.length,0);
 });
 test('published entry page loads Walkie controls and Muat kanal enables channel creation',async()=>{
  assert.match(builtPage,/<script src="\.\/walkie-rooms\.js\?v=[a-f0-9]{16}"><\/script>/);
@@ -227,43 +328,52 @@ test('failed channel lookup replaces the permanent checking placeholder with an 
  assert(app.find('Coba lagi'));
 });
 
-test('walkie laptop Ctrl+Q holds the microphone and releases when either chord key is lifted',async()=>{
+test('walkie laptop Space holds the microphone and releases on keyup',async()=>{
  const app=fixture();
  await app.root.GDAP_WALKIE_ROOMS.load();
  await app.find('Gabung kanal').events.click();
- app.docEvents.keydown({code:'KeyQ',ctrlKey:true,altKey:false,metaKey:false,shiftKey:false,repeat:false,target:new Element(),preventDefault(){}});
+ app.contentArea.scrollTop=240;
+ const list=app.elements.get('walkieRoomList'),replace=list.replaceChildren.bind(list);
+ list.replaceChildren=(...items)=>{replace(...items);app.contentArea.scrollTop=0;};
+ let prevented=0;
+ app.docEvents.keydown({code:'Space',ctrlKey:false,altKey:false,metaKey:false,shiftKey:false,repeat:false,target:new Element(),preventDefault(){prevented++;}});
  await new Promise(setImmediate);
  assert.deepEqual(app.rooms[0].mic,[]);assert.deepEqual(app.rooms[1].mic,[true]);
- app.docEvents.keyup({code:'KeyQ',ctrlKey:true,target:new Element(),preventDefault(){}});
+ assert.equal(prevented,1);assert.equal(app.contentArea.scrollTop,240);
+ app.docEvents.keyup({code:'Space',target:new Element(),preventDefault(){}});
  await new Promise(setImmediate);
  assert.deepEqual(app.rooms[0].mic,[]);assert.equal(app.rooms[1].stopped,true);
- app.docEvents.keydown({code:'KeyQ',ctrlKey:true,altKey:false,metaKey:false,shiftKey:false,repeat:false,target:new Element(),preventDefault(){}});
+ assert.equal(app.contentArea.scrollTop,240);
+ app.docEvents.keydown({code:'Space',ctrlKey:false,altKey:false,metaKey:false,shiftKey:false,repeat:false,target:new Element(),preventDefault(){}});
  await new Promise(setImmediate);
  assert.deepEqual(app.rooms[0].mic,[]);assert.deepEqual(app.rooms[2].mic,[true]);
- app.docEvents.keyup({code:'ControlLeft',ctrlKey:false,target:new Element(),preventDefault(){}});
+ app.docEvents.keyup({code:'Space',target:new Element(),preventDefault(){}});
  await new Promise(setImmediate);
  assert.deepEqual(app.rooms[0].mic,[]);assert.equal(app.rooms[2].stopped,true);
 });
 
-test('walkie Ctrl+Q does not activate while typing or when Ctrl is not held',async()=>{
+test('walkie Space ignores typing, other controls and Ctrl+Q',async()=>{
  const app=fixture();
  await app.root.GDAP_WALKIE_ROOMS.load();
  await app.find('Gabung kanal').events.click();
- app.docEvents.keydown({code:'KeyQ',ctrlKey:false,repeat:false,target:new Element(),preventDefault(){}});
- app.docEvents.keydown({code:'KeyQ',ctrlKey:true,altKey:false,metaKey:false,shiftKey:false,repeat:false,target:{closest:()=>({})},preventDefault(){}});
+ app.docEvents.keydown({code:'Space',ctrlKey:false,altKey:false,metaKey:false,shiftKey:false,repeat:false,target:{closest:()=>({})},preventDefault(){}});
+ app.docEvents.keydown({code:'Space',ctrlKey:false,altKey:false,metaKey:false,shiftKey:false,repeat:false,target:{closest:()=>({})},preventDefault(){}});
+ app.docEvents.keydown({code:'KeyQ',ctrlKey:true,altKey:false,metaKey:false,shiftKey:false,repeat:false,target:new Element(),preventDefault(){}});
  await new Promise(setImmediate);
  assert.deepEqual(app.rooms[0].mic,[]);
 });
 
-test('hiding the page stops local audio and releases the walkie session',async()=>{
+test('hiding the page mutes Walkie but keeps the listener session joined',async()=>{
  const app=fixture();
  await app.root.GDAP_WALKIE_ROOMS.load();
  await app.find('Gabung kanal').events.click();
  await app.elements.get('walkiePtt').events.pointerdown({isPrimary:true,pointerId:1,preventDefault(){}});
+ await new Promise(setImmediate);assert.deepEqual(app.rooms[1].mic,[true]);
  app.doc.hidden=true;
  app.docEvents.visibilitychange();
- assert.equal(app.rooms[0].stopped,true);
- assert(app.requests.some(request=>request.operation==='walkieLeave'));
+ await new Promise(setImmediate);
+ assert.equal(app.rooms[1].stopped,true);assert.equal(app.rooms[0].stopped,undefined);
+ assert(!app.requests.some(request=>request.operation==='walkieLeave'));
 });
 
 test('Android walkie join carries its mode to the native service bridge',async()=>{
@@ -283,6 +393,39 @@ test('releasing while a publisher grant is pending never opens the microphone',a
  await new Promise(setImmediate);await app.elements.get('walkiePtt').events.pointerup();
  grantResolve({granted:true,publisher:{serverUrl:'wss://test.example',token:'LATE',canPublish:true,canPublishCamera:false,burstId:pressInput.burstId}});
  await down;assert.equal(app.rooms.length,1);assert.deepEqual(app.rooms[0].mic,[]);assert(app.requests.some(r=>r.operation==='walkieTalk'&&!r.input.enabled&&r.input.burstId===pressInput.burstId));
+});
+test('Space retries a releasing floor while held and activates the microphone without another press',async()=>{
+ let attempts=0,firstBurst;
+ const app=fixture({handle:body=>{
+  if(body.operation==='walkieTalk'&&body.input.enabled){
+   attempts++;firstBurst??=body.input.burstId;
+   assert.equal(body.input.burstId,firstBurst);
+   if(attempts===1)return {granted:false,releasing:true,speaker:null};
+  }
+ }});
+ await app.root.GDAP_WALKIE_ROOMS.load();await app.find('Gabung kanal').events.click();
+ const down=app.docEvents.keydown({code:'Space',ctrlKey:false,altKey:false,metaKey:false,shiftKey:false,repeat:false,target:new Element(),preventDefault(){}});
+ await new Promise(setImmediate);
+ assert.equal(attempts,1);assert.match(app.elements.get('walkieStatus').textContent,/Menunggu giliran sebelumnya/);
+ const retry=app.timers.at(-1);assert.equal(retry.delay,2000);retry.fn();
+ await down;
+ assert.equal(attempts,2);assert.deepEqual(app.rooms[1].mic,[true]);
+ app.docEvents.keyup({code:'Space',target:new Element(),preventDefault(){}});
+ await new Promise(setImmediate);assert.equal(app.rooms[1].stopped,true);
+});
+test('Space does not retry a releasing floor after keyup',async()=>{
+ let attempts=0;
+ const app=fixture({handle:body=>{
+  if(body.operation==='walkieTalk'&&body.input.enabled){attempts++;return {granted:false,releasing:true,speaker:null};}
+ }});
+ await app.root.GDAP_WALKIE_ROOMS.load();await app.find('Gabung kanal').events.click();
+ const down=app.docEvents.keydown({code:'Space',ctrlKey:false,altKey:false,metaKey:false,shiftKey:false,repeat:false,target:new Element(),preventDefault(){}});
+ await new Promise(setImmediate);
+ const retry=app.timers.find(timer=>timer.delay===2000);assert(retry);
+ app.docEvents.keyup({code:'Space',target:new Element(),preventDefault(){}});
+ retry.fn();await down;
+ assert.equal(attempts,1);assert.equal(app.rooms.length,1);assert.deepEqual(app.rooms[0].mic,[]);
+ assert(app.requests.some(request=>request.operation==='walkieTalk'&&request.input.enabled===false));
 });
 test('missing floor renewal closes the publisher while leaving listener audio connected',async()=>{
  const app=fixture();await app.root.GDAP_WALKIE_ROOMS.load();await app.find('Gabung kanal').events.click();

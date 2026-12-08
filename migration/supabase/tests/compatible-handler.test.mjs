@@ -22,11 +22,25 @@ test('voice configuration uses the authenticated session and rejects unexpected 
 test('command API hashes authenticated session, routes fixed operations and rejects malformed envelopes',async()=>{
  const h=setup(async()=>Response.json({items:[]})),auth={Authorization:'Bearer '+'a'.repeat(64)};
  assert.equal((await h.run(request({method:'getCommandContext',args:[]}))).status,401);
- for(const [method,operation,args] of [['getCommandContext','context',[]],['getCommandAnnouncements','list',[{}]],['publishCommandAnnouncement','publish',[{title:'Synthetic',subject:'forged'}]],['getCommandAnnouncement','detail',[{id:'synthetic'}]],['confirmCommandAnnouncement','confirm',[{id:'synthetic'}]]]){
+ for(const [method,operation,args] of [['getCommandContext','context',[]],['getCommandAnnouncements','list',[{}]],['publishCommandAnnouncement','publish',[{title:'Synthetic',subject:'forged'}]],['getCommandAnnouncement','detail',[{id:'synthetic'}]],['confirmCommandAnnouncement','confirm',[{id:'synthetic'}]],['editCommandAnnouncement','edit',[{id:'synthetic',title:'Updated',body:'Updated body'}]],['deleteCommandAnnouncement','delete',[{id:'synthetic'}]]]){
   assert.equal((await h.run(request({method,args},auth))).status,200);const call=h.calls.at(-1);assert.ok(call.location.endsWith('gdap_command'));assert.equal(call.input.operation_input,operation);assert.notEqual(call.input.token_hash_input,'a'.repeat(64));assert.deepEqual(Object.keys(call.input).sort(),['input','operation_input','token_hash_input']);
  }
  assert.equal((await h.run(request({method:'getCommandContext',args:[{}]},auth))).status,400);
  assert.equal((await h.run(request({method:'publishCommandAnnouncement',args:[[]]},auth))).status,400);
+});
+test('delete reports the missing DEV lifecycle migration instead of a generic invalid-input error',async()=>{
+ const h=setup(async()=>Response.json({code:'22023',message:'Operasi tidak tersedia.'},{status:400}));
+ const response=await h.run(request({method:'deleteCommandAnnouncement',args:[{id:'11111111-1111-4111-8111-111111111111'}]},{Authorization:'Bearer '+'a'.repeat(64)}));
+ assert.equal(response.status,503);
+ const body=await response.json();assert.equal(body.error.code,'COMMAND_DELETE_NOT_READY');
+ assert.match(body.error.message,/belum aktif di server DEV karena pembaruan database belum diterapkan/);
+});
+test('edit reports the missing DEV edit operation instead of a generic invalid-input error',async()=>{
+ const h=setup(async()=>Response.json({code:'22023',message:'Operasi tidak tersedia.'},{status:400}));
+ const response=await h.run(request({method:'editCommandAnnouncement',args:[{id:'11111111-1111-4111-8111-111111111111',title:'Updated',body:'Updated body'}]},{Authorization:'Bearer '+'a'.repeat(64)}));
+ assert.equal(response.status,503);
+ const body=await response.json();assert.equal(body.error.code,'COMMAND_EDIT_NOT_READY');
+ assert.match(body.error.message,/belum aktif di server DEV karena pembaruan database belum diterapkan/);
 });
 test('market listing and claims authenticate on dedicated narrow RPCs, ignoring forged legacy name',async()=>{
  const h=setup(async()=>Response.json({items:[],message:'Diambil'})),auth={Authorization:'Bearer '+'a'.repeat(64)},id='11111111-1111-4111-8111-111111111111';

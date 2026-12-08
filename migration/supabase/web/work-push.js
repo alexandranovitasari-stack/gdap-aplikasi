@@ -29,7 +29,7 @@
    root.localStorage.setItem('gdap_push_optin','1');mode='active';say('Notifikasi perangkat aktif. Detail pekerjaan tetap memerlukan login.');
    if(!root.gdapPushForegroundListening){root.gdapPushForegroundListening=true;msg.onMessage(messaging,payload=>{
     if(!owner||owner!==session()||mode!=='active'||payload.data?.gdapInbox!=='1'||!/^[a-f0-9-]{36}$/i.test(payload.data?.eventId||''))return;
-    const copy=root.GDAP_NOTIFICATION_COPY.forKind(payload.data.kind,payload.data.project);
+    const reminder=payload.data.kind==='announcement'&&payload.data.reminder==='1',copy=root.GDAP_NOTIFICATION_COPY.forKind(payload.data.kind,payload.data.project,reminder,payload.data.priority);
     registration.showNotification(copy.pushTitle,{body:copy.pushBody,tag:'gdap-work-'+payload.data.eventId,icon:'./push-icon.png',data:{gdapInbox:true}}).catch(()=>{});
     root.GDAP_INBOX?.refresh();say(copy.title+'. Buka kotak notifikasi untuk melihat nomor WO dan detail.');
    });}
@@ -64,7 +64,7 @@
  root.navigator.serviceWorker?.addEventListener('message',event=>{
   if(event.data?.type==='gdap-open-inbox'){if(session())root.GDAP_INBOX?.open();else root.sessionStorage.setItem('gdap_open_inbox','1');}
   if(event.data?.type==='gdap-push-received'&&owner&&owner===session()&&mode==='active'&&/^[a-f0-9-]{36}$/i.test(event.data.eventId||'')){
-   const copy=root.GDAP_NOTIFICATION_COPY.forKind(event.data.kind,event.data.project);say(copy.title+' · '+new Date().toLocaleString('id-ID',{timeZone:'Asia/Jakarta'})+' WIB.');root.GDAP_INBOX?.refresh();
+   const copy=root.GDAP_NOTIFICATION_COPY.forKind(event.data.kind,event.data.project,event.data.reminder===true,event.data.priority);say(copy.title+' · '+new Date().toLocaleString('id-ID',{timeZone:'Asia/Jakarta'})+' WIB.');root.GDAP_INBOX?.refresh();
   }
  });
  doc.addEventListener('DOMContentLoaded',()=>settings(doc.getElementById('deviceNotificationSettings')));

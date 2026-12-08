@@ -6,6 +6,7 @@ import android.content.*;
 import android.net.Uri;
 import android.os.*;
 import android.provider.MediaStore;
+import android.provider.Settings;
 import android.view.KeyEvent;
 import android.view.View;
 import android.webkit.*;
@@ -46,10 +47,12 @@ public class MainActivity extends Activity {
     private final BroadcastReceiver voiceRoomStateReceiver=new BroadcastReceiver(){@Override public void onReceive(Context context,Intent intent){publishNativeVoiceRoom();}};
     private static final int NATIVE_ROOM_REQUEST=16;
     private static final int PHOTO_CAMERA_REQUEST=17;
+    private static final int WALKIE_OVERLAY_REQUEST=18;
     private Runnable pendingPhotoCamera,deniedPhotoCamera;
     private String photoCameraSession="";
     private String nativeRoomId="",nativeRoomRequest="",nativeRoomTitle="",nativeRoomTag="";
     private boolean nativeRoomWalkie;
+    private String pendingWalkieOverlayRoom="",pendingWalkieOverlayTag="";
     private static final int LOCATION_REQUEST=10,NOTIFICATION_REQUEST=11,FILE_REQUEST=12,WORK_NOTIFICATION_REQUEST=13;
     private final Runnable guard=new Runnable(){@Override public void run(){if(visible){checkAccess();handler.postDelayed(this,1000);}}};
 
@@ -63,6 +66,7 @@ public class MainActivity extends Activity {
         else if(sessions.read()==null)openWebLogin();else showGate("Memeriksa GPS…");
     }
     @Override public void onStart(){super.onStart();visible=true;handler.post(guard);WorkPush.sync(this);requestWorkNotificationPermission();publishNativeVoice();publishNativeVoiceRoom();if(getIntent().getBooleanExtra("gdapVoiceControls",false)){getIntent().removeExtra("gdapVoiceControls");showNativeControls();}if(getIntent().getBooleanExtra("gdapVoiceRoomControls",false)){getIntent().removeExtra("gdapVoiceRoomControls");showNativeVoiceRoomControls();}}
+    @Override protected void onResume(){super.onResume();completeWalkieOverlayRequest();}
     private void requestWorkNotificationPermission(){
         JSONObject current=sessions.read();
         if(!visible||current==null||SessionStore.canTrack(current)||workPermissionPrompted||GpsRuntime.notificationPermission(this))return;
@@ -422,10 +426,41 @@ public class MainActivity extends Activity {
         boolean walkie=snapshot.optBoolean("walkie");
         String title=walkie?"Walkie Talkie GDAP":"Voice Room GDAP";
         if("idle".equals(state)||"ended".equals(state)){new AlertDialog.Builder(this).setTitle(title).setMessage("Tidak ada sesi audio yang aktif.").setPositiveButton("OK",null).show();return;}
-        String control=walkie?"Tahan Volume Up saat GDAP terbuka; lepas untuk mute.":snapshot.optBoolean("canPublish")?"Gunakan tombol mikrofon untuk berbicara, atau Turun untuk menjadi pendengar.":"Anda masuk sebagai pendengar; tekan kursi kosong di Voice Room untuk naik.";
-        new AlertDialog.Builder(this).setTitle(title)
+        String control=walkie?"Di GDAP: tahan Volume Up. Di aplikasi lain: aktifkan tombol HT dari notifikasi, lalu tahan tombol mengambang untuk bicara. Notifikasi menampilkan status mendengarkan atau sedang berbicara.":snapshot.optBoolean("canPublish")?"Gunakan tombol mikrofon untuk berbicara, atau Turun untuk menjadi pendengar.":"Anda masuk sebagai pendengar; tekan kursi kosong di Voice Room untuk naik.";
+        AlertDialog.Builder dialog=new AlertDialog.Builder(this).setTitle(title)
             .setMessage(("active".equals(state)?"Mendengarkan: ":"Menyambungkan: ")+snapshot.optString("title")+". "+control+" Audio diterima saat layar terkunci.")
-            .setNegativeButton("Kembali",null).setPositiveButton("Keluar ruang",(dialog,which)->VoiceRoomService.endFromActivity(snapshot.optString("id"),CallPush.sessionTag(sessions.read()))).show();
+            .setNegativeButton("Kembali",null).setPositiveButton("Keluar ruang",(d,w)->VoiceRoomService.endFromActivity(snapshot.optString("id"),CallPush.sessionTag(sessions.read())));
+        if(walkie&&"active".equals(state)&&snapshot.optBoolean("canPublish")) {
+            boolean overlay=snapshot.optBoolean("walkieOverlay");
+            dialog.setNeutralButton(overlay?"Sembunyikan tombol HT":"Tombol HT mengambang",(d,w)->{
+                JSONObject current=sessions.read();if(current==null)return;
+                String id=snapshot.optString("id"),tag=CallPush.sessionTag(current);
+                if(overlay)VoiceRoomService.setWalkieOverlay(id,tag,false);else requestWalkieOverlay(id,tag);
+            });
+        }
+        dialog.show();
+    }
+    private void requestWalkieOverlay(String id,String tag){
+        JSONObject snapshot=VoiceRoomService.snapshot();
+        if(!snapshot.optBoolean("walkie")||!"active".equals(snapshot.optString("state"))||!id.equals(snapshot.optString("id")))return;
+        if(Settings.canDrawOverlays(this)){VoiceRoomService.setWalkieOverlay(id,tag,true);return;}
+        new AlertDialog.Builder(this).setTitle("Tombol HT mengambang")
+            .setMessage("Izinkan GDAP tampil di atas aplikasi lain agar tombol tahan-lepas dapat dipakai di latar belakang. Mikrofon hanya aktif selama tombol ditahan.")
+            .setNegativeButton("Batal",null)
+            .setPositiveButton("Buka pengaturan",(dialog,which)->{
+                pendingWalkieOverlayRoom=id;pendingWalkieOverlayTag=tag;
+                Intent settings=new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+getPackageName()));
+                try{startActivityForResult(settings,WALKIE_OVERLAY_REQUEST);}
+                catch(android.content.ActivityNotFoundException unavailable){pendingWalkieOverlayRoom="";pendingWalkieOverlayTag="";Toast.makeText(this,"Pengaturan tombol mengambang tidak tersedia di perangkat ini.",Toast.LENGTH_LONG).show();}
+            }).show();
+    }
+    private void completeWalkieOverlayRequest(){
+        if(pendingWalkieOverlayRoom.isEmpty())return;
+        String id=pendingWalkieOverlayRoom,tag=pendingWalkieOverlayTag;pendingWalkieOverlayRoom="";pendingWalkieOverlayTag="";
+        JSONObject current=sessions.read(),snapshot=VoiceRoomService.snapshot();
+        if(Settings.canDrawOverlays(this)&&current!=null&&tag.equals(CallPush.sessionTag(current))&&snapshot.optBoolean("walkie")&&"active".equals(snapshot.optString("state"))&&id.equals(snapshot.optString("id"))) {
+            VoiceRoomService.setWalkieOverlay(id,tag,true);
+        }else if(visible)Toast.makeText(this,Settings.canDrawOverlays(this)?"Sesi Walkie Talkie sudah berakhir.":"Izin tombol HT mengambang belum diberikan.",Toast.LENGTH_LONG).show();
     }
     private void requestTrackingConsent(){
         JSONObject current=sessions.read();if(current==null||!visible||!SessionStore.canTrack(current)||promptShown)return;
@@ -483,7 +518,7 @@ public class MainActivity extends Activity {
         if(previous!=null)network.execute(()->{try{ApiClient.call(new JSONObject().put("action","logout").put("token",previous.optString("token")));}catch(Exception ignored){}});
     }
     @Override protected void onActivityResult(int request,int result,Intent data){
-        super.onActivityResult(request,result,data);if(startWork.cameraResult(request,result))return;if(request!=FILE_REQUEST||chooser==null)return;
+        super.onActivityResult(request,result,data);if(startWork.cameraResult(request,result))return;if(request==WALKIE_OVERLAY_REQUEST){completeWalkieOverlayRequest();return;}if(request!=FILE_REQUEST||chooser==null)return;
         ArrayList<Uri> selected=new ArrayList<>();
         if(result==RESULT_OK){
             if(captureUri!=null)selected.add(captureUri);

@@ -61,7 +61,7 @@ class RoomVideoActivity : Activity() {
             if(!tiles.containsKey(entry.key)){
                 val card=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL;setPadding(0,dp(8),0,dp(12)) };val label=text(entry.name);val renderer=TextureViewRenderer(this)
                 if(!VoiceRoomService.initRenderer(roomId,tag,renderer)){renderer.release();continue}
-                renderer.setMirror(entry.local);entry.track.addRenderer(renderer);card.addView(label);card.addView(renderer,LinearLayout.LayoutParams(-1,dp(210)))
+                entry.track.addRenderer(renderer);renderer.setMirror(false);renderer.scaleX=-1f;card.addView(label);card.addView(renderer,LinearLayout.LayoutParams(-1,dp(210)))
                 val zoom=button("Perbesar") { expanded=if(expanded==entry.key)"" else entry.key;render() };card.addView(zoom);tiles[entry.key]=Tile(card,renderer,entry.track,label,zoom);list.addView(card)
             }
             val tile=tiles[entry.key]?:continue;tile.label.text=entry.name;tile.root.visibility=if(expanded.isEmpty()||expanded==entry.key)View.VISIBLE else View.GONE;tile.renderer.layoutParams=LinearLayout.LayoutParams(-1,if(expanded==entry.key)(resources.displayMetrics.heightPixels*.62).toInt() else dp(210));tile.zoom.text=if(expanded==entry.key)"Perkecil" else "Perbesar"

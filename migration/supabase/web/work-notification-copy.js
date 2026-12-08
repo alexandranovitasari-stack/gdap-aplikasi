@@ -69,7 +69,12 @@ const NOTIFICATION_TYPES = {
   }
 };
 const UNKNOWN_NOTIFICATION = {"title":"Notifikasi pekerjaan","message":"Ada kejadian pekerjaan yang jenisnya belum diketahui.","category":"Pembaruan","tone":"neutral","icon":"bi-bell","action":"Buka pekerjaan"};
-function notificationCopy(kind, project) {
+function notificationCopy(kind, project, reminder=false, priority='urgent') {
+ if(reminder&&kind==='announcement'){
+  const info=NOTIFICATION_TYPES.announcement;
+  const important=priority==='important',title=important?'Pengingat Penting':'Pengingat Darurat';
+  return {...info,title,pushTitle:'GDAP · '+title,pushBody:(important?'Pengumuman Penting':'Pengumuman Darurat')+' masih berlaku. Buka GDAP untuk melihatnya.'};
+ }
  const info=Object.prototype.hasOwnProperty.call(NOTIFICATION_TYPES,kind)?NOTIFICATION_TYPES[kind]:UNKNOWN_NOTIFICATION;
  const workType=kind==='announcement'?'':project===true||project==='1'?'Proyek':project===false||project==='0'?'Tiket ritel':'';
  return {...info,workType,title:info.title,pushTitle:'GDAP · '+info.title,pushBody:(workType?workType+': ':'')+info.message+' Buka GDAP untuk detail.'};

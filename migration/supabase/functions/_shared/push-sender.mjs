@@ -80,9 +80,11 @@ export function pushMessage(job){
  if(!job||!UUID.test(job.eventId)||!['android','web'].includes(job.platform)||typeof job.token!=='string'||job.token.length<20||job.token.length>4096)throw Error('Invalid delivery');
  const copy=notificationCopy(job.kind,job.project);
  const kind=Object.prototype.hasOwnProperty.call(NOTIFICATION_TYPES,job.kind)?job.kind:'unknown';
- const notification={title:copy.pushTitle,body:copy.pushBody};
- const data={gdapInbox:'1',eventId:job.eventId,kind,project:job.project===true?'1':job.project===false?'0':'unknown'};
- const androidNotification={title:copy.title,body:copy.pushBody};
+ const reminder=job.reminder===true&&kind==='announcement';
+ const reminderPriority=job.priority==='important'?'important':'urgent',reminderTitle=reminderPriority==='important'?'Pengingat Penting':'Pengingat Darurat';
+ const notification={title:reminder?'GDAP · '+reminderTitle:copy.pushTitle,body:reminder?(reminderPriority==='important'?'Pengumuman Penting masih berlaku. Buka GDAP untuk melihatnya.':'Pengumuman Darurat masih berlaku. Buka GDAP untuk melihatnya.'):copy.pushBody};
+ const data={gdapInbox:'1',eventId:job.eventId,kind,project:job.project===true?'1':job.project===false?'0':'unknown',...(reminder?{reminder:'1',priority:reminderPriority}:{})};
+ const androidNotification={title:reminder?reminderTitle:copy.title,body:notification.body};
  return {token:job.token,notification,data,
   android:{priority:'HIGH',ttl:'3600s',data:{...data,...androidNotification},notification:{...androidNotification,channel_id:'gdap-work-connect-v2',tag:'gdap-work-'+job.eventId,icon:'ic_notification',color:'#00A6B2',sound:'default'}},
   webpush:{headers:{TTL:'3600',Urgency:'normal'},notification:{...notification,tag:'gdap-work-'+job.eventId,icon:'/push-icon.png'},fcm_options:{link:'https://gdap-dev-team.movingdrum16.chatgpt.site/?gdap_inbox=1'}}};

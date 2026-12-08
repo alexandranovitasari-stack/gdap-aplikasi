@@ -8,6 +8,7 @@ import {createRoomHandler,roomToken} from '../functions/gdap-voice-rooms/handler
 const id='11111111-1111-4111-8111-111111111111';
 const requestId='22222222-2222-4222-8222-222222222222';
 const listenerId='33333333-3333-4333-8333-333333333333';
+const styles=await fs.readFile(new URL('../web/voice-rooms.css',import.meta.url),'utf8');
 const credentials={serverUrl:'wss://gdap-team-dev-enwiygsx.livekit.cloud',apiKey:'APISYNTHETIC123',apiSecret:'SYNTHETIC-PRIVATE-SECRET-123456'};
 const edgeRequest=(operation,input,origin='https://app.example')=>new Request('https://edge.example',{
  method:'POST',
@@ -88,7 +89,7 @@ test('permission denials return safe messages instead of internal database detai
 
 const source=await fs.readFile(new URL('../web/voice-rooms.js',import.meta.url),'utf8');
 class Element{
- constructor(tag='div'){this.tag=tag;this.children=[];this.events={};this.value='';this.hidden=false;this.classList={contains:()=>true,add(){},toggle(){return true}};}
+ constructor(tag='div'){this.tag=tag;this.children=[];this.events={};this.dataset={};this.className='';this.value='';this.hidden=false;this.scrollTop=0;this.style={};const toggled=new Set();this.classList={contains:()=>true,add(){},remove(){},toggle:name=>{if(toggled.has(name)){toggled.delete(name);return false;}toggled.add(name);return true;}};}
  append(...items){for(const item of items){if(item.parentElement){const index=item.parentElement.children.indexOf(item);if(index>=0)item.parentElement.children.splice(index,1);}this.children.push(item);item.parentElement=this;}}
  prepend(...items){for(let index=items.length-1;index>=0;index--){const item=items[index];if(item.parentElement){const previous=item.parentElement.children.indexOf(item);if(previous>=0)item.parentElement.children.splice(previous,1);}this.children.unshift(item);item.parentElement=this;}}
  replaceChildren(...items){for(const child of this.children)if(child.parentElement===this)child.parentElement=null;this.children=[];this.append(...items);}
@@ -100,6 +101,8 @@ class Element{
  scrollIntoView(){}
  remove(){if(this.parentElement){const index=this.parentElement.children.indexOf(this);if(index>=0)this.parentElement.children.splice(index,1);this.parentElement=null;}this.removed=true;}
  querySelectorAll(){return [];}
+ querySelector(selector){return selector==='.communication-center-back'?this.backButton||null:null;}
+ closest(selector){return selector==='.communication-center-grid'&&this.parentElement?.className==='communication-center-grid'?this.parentElement:null;}
  set innerHTML(_){assert.fail('Untrusted room data must not be assigned as HTML');}
 }
 
@@ -134,13 +137,23 @@ test('native microphone and camera controls appear only after receiving a speaki
 test('subscribed video stays inside its speaker chair and chat sits below the chairs',async()=>{
  const app=fixture({chairs:[{seat:2,subject:listenerId,name:'Rina'}]});app.data.rooms[0].participants=[{identity:listenerId,speakerSeat:2,name:'Rina',connected:true}];await app.root.GDAP_VOICE_ROOMS.load();await app.find('Gabung ruang').events.click();
  const track={kind:'video',sid:'video1',attach:()=>new Element('video'),detach:()=>[]};app.rooms[0].events.track(track,{}, {identity:listenerId});
- const slot=app.doc.getElementById('vrSeatSlot-'+id+'-2'),chair=slot.children[0];assert.equal(chair.children[0].className,'vr-video-tile');const zoom=app.find('Perbesar');zoom.events.click();assert.equal(zoom.textContent,'Perkecil');
+ const slot=app.doc.getElementById('vrSeatSlot-'+id+'-2'),chair=slot.children[0],tile=chair.children[0];assert.equal(tile.className,'vr-video-tile');assert.equal(tile.children[0].style.transform,'none');assert.equal(tile.children[0].style.webkitTransform,'none');const zoom=app.find('Perbesar');app.rooms[0].events.speakers([{identity:listenerId}]);assert(app.find('Berbicara'));assert.equal(zoom.textContent,'Perbesar');zoom.events.click();assert.equal(zoom.textContent,'Perkecil');app.rooms[0].events.speakers([]);assert(app.find('Hadir'));assert.equal(zoom.textContent,'Perkecil');zoom.events.click();assert.equal(zoom.textContent,'Perbesar');
  const roomCard=app.doc.getElementById('vrRoomList').children[0],grid=roomCard.children.find(child=>child.className==='vr-chairs'),chat=app.doc.getElementById('vrChat');assert.equal(app.doc.getElementById('vrActivePanel').parentElement,roomCard);assert.equal(chat.parentElement,roomCard);assert(roomCard.children.indexOf(chat)>roomCard.children.indexOf(grid));
+});
+test('camera height stays fixed unless the viewer explicitly expands it and is not mirrored by CSS',()=>{assert.match(styles,/#voiceRoomWorkspace \.vr-video-tile video\{height:96px;min-height:96px;max-height:96px;flex:none;transition:none;transform:none!important;-webkit-transform:none!important\}/);assert.match(styles,/#voiceRoomWorkspace \.vr-video-expanded video\{height:clamp\(180px,30vw,300px\)/);});
+test('Voice Room shows at most four chairs in each row',()=>{assert.match(styles,/#voiceRoomWorkspace \.vr-chairs\{display:grid;grid-template-columns:repeat\(4,minmax\(0,1fr\)\)/);});
+test('Communication Center loads only the feature selected from its menu',()=>{
+ const app=fixture(),loaded=[];app.root.GDAP_COMMAND={load:()=>loaded.push('announcements')};
+ app.menuButtons.find(button=>button.dataset.panelTarget==='announcementWorkspace').events.click();
+ assert.deepEqual(loaded,['announcements']);assert.equal(app.elements.get('announcementWorkspace').hidden,false);assert.equal(app.menuGrid.hidden,true);
 });
 function fixture({native=false,handle,microphone,camera,requests=[],approvedSeat=null,chairs=[]}={}){
  let session='a'.repeat(64),counter=0;
  const ids=['komandoView','vrRoomList','vrActivePanel','voiceRoomWorkspace','voiceRoomCount','vrCreate','vrRefresh','vrCreateForm','vrMembers','vrTitle','vrCapacity','vrCreateSubmit','vrStatus','vrAudio','vrActiveName','vrActiveState','vrMute','vrSound','vrLeave','vrCreateCancel'];
  const elements=new Map(ids.map(value=>[value,new Element(value)])),events={},calls=[],timers=[],rooms=[];
+ const menuGrid=new Element('div');menuGrid.className='communication-center-grid';
+ const menuButtons=['voiceWorkspace','voiceRoomWorkspace','announcementWorkspace','walkieWorkspace'].map(panelId=>{const button=new Element('button');button.dataset.panelTarget=panelId;menuGrid.append(button);return button;});
+ const panels=['voiceWorkspace','voiceRoomWorkspace','announcementWorkspace','walkieWorkspace'].map(panelId=>{const panel=new Element('section');panel.id=panelId;panel.className='communication-panel';panel.hidden=true;panel.backButton=new Element('button');elements.set(panelId,panel);return panel;});
  elements.get('voiceRoomCount').hidden=true;
  elements.get('vrCreateForm').hidden=true;
  const data={me:requestId,ready:true,canCreate:true,contacts:[],rooms:[{id,title:'<b>Room literal</b>',capacity:50,speakerSeats:5,canClose:true,owner:true,participants:[],chairs,requests,mySeat:null,approvedSeat}]};
@@ -152,7 +165,7 @@ function fixture({native=false,handle,microphone,camera,requests=[],approvedSeat
   async disconnect(){this.stopped=true;}
  }
  const scan=e=>[e,...e.children.flatMap(scan)];
- const doc={hidden:false,getElementById:value=>elements.get(value)||[...elements.values()].flatMap(scan).find(e=>e.id===value),createElement:value=>new Element(value),addEventListener:(name,fn)=>events[name]=fn,head:new Element()};
+ const contentArea=new Element('main'),doc={hidden:false,getElementById:value=>elements.get(value)||[...elements.values()].flatMap(scan).find(e=>e.id===value),querySelector:selector=>selector==='.content-area'?contentArea:null,querySelectorAll:selector=>selector==='[data-panel-target]'?menuButtons:selector==='.communication-panel'?panels:[],createElement:value=>new Element(value),addEventListener:(name,fn)=>events[name]=fn,head:new Element()};
  const root={
   document:doc,location:{href:''},GDAP_CONFIG:{rpcUrl:'https://api.example/gdap-compatible'},
   localStorage:{getItem:()=>session},crypto:{randomUUID:()=>[requestId,listenerId,id][counter++%3]},
@@ -177,12 +190,12 @@ function fixture({native=false,handle,microphone,camera,requests=[],approvedSeat
  vm.runInNewContext(source,{window:root,AbortSignal,console,Set,Number,JSON});
  events.DOMContentLoaded();
  const all=element=>[element,...element.children.flatMap(all)];
- return {root,doc,events,elements,calls,rooms,data,timers,setSession:value=>session=value,find:text=>[...elements.values()].flatMap(all).find(element=>element.textContent===text),findLabel:label=>[...elements.values()].flatMap(all).find(element=>element.attributes?.['aria-label']===label)};
+ return {root,doc,events,elements,calls,rooms,data,timers,contentArea,menuGrid,menuButtons,setSession:value=>session=value,find:text=>[...elements.values()].flatMap(all).find(element=>element.textContent===text),findLabel:label=>[...elements.values()].flatMap(all).find(element=>element.attributes?.['aria-label']===label)};
 }
 
 test('locked chairs remain visible but disabled, and moderators can unlock them',async()=>{
  const app=fixture({handle:(body,data)=>{if(body.operation==='list')data.rooms[0].lockedSeats=[2];if(body.operation==='lockSeat')data.rooms[0].lockedSeats=body.input.locked?[2]:[];}});
- await app.root.GDAP_VOICE_ROOMS.load();await app.find('Gabung ruang').events.click();assert.equal(app.findLabel('Naik ke kursi 2').disabled,true);assert(app.find('Terkunci'));
+ await app.root.GDAP_VOICE_ROOMS.load();assert.equal(app.findLabel('Naik ke kursi 2'),undefined);await app.find('Gabung ruang').events.click();assert.equal(app.findLabel('Naik ke kursi 2').disabled,true);assert(app.find('Terkunci'));
  await app.findLabel('Naik ke kursi 2').events.click();assert(!app.calls.some(c=>c.operation==='claimSeat'));
  await app.findLabel('Buka kunci kursi 2').events.click();assert.equal(app.calls.find(c=>c.operation==='lockSeat').input.locked,false);assert.equal(app.findLabel('Naik ke kursi 2').disabled,false);
 });
@@ -221,16 +234,40 @@ test('transfer removes old owner chat deletion controls immediately before the n
  await app.root.GDAP_VOICE_ROOMS.load();await app.find('Gabung ruang').events.click();await new Promise(setImmediate);assert(app.findLabel('Hapus pesan 1'));app.findLabel('Pemilik baru <b>Room literal</b>').value=listenerId;await app.find('Serahkan ruang').events.click();assert.equal(app.findLabel('Hapus pesan 1'),undefined);
 });
 
-test('Voice Room lists visible chairs and labels occupied seats',async()=>{
+test('Voice Room shows chairs only after joining and labels occupied seats',async()=>{
  const app=fixture({chairs:[{seat:2,subject:listenerId,name:'Rina'}]});
  await app.root.GDAP_VOICE_ROOMS.load();
  assert.equal(app.doc.getElementById('voiceRoomCount').textContent,'1');assert.equal(app.doc.getElementById('voiceRoomCount').hidden,false);
+ assert.equal(app.find('Kursi 1'),undefined);assert.equal(app.find('Gabung ruang').textContent,'Gabung ruang');
+ await app.find('Gabung ruang').events.click();
  assert(app.find('Kursi 1'));
  assert(app.find('Kursi 5'));
  assert(app.find('Kosong · tekan untuk naik'));
  assert(app.find('Rina'));
  assert(app.find('0 peserta · 5 kursi'));
- assert.equal(app.rooms.length,0);
+ assert.equal(app.rooms.length,1);
+});
+test('unchanged room polls do not rebuild the list or disturb page scrolling',async()=>{
+ const app=fixture();await app.root.GDAP_VOICE_ROOMS.load();
+ const list=app.doc.getElementById('vrRoomList'),card=list.children[0],replace=list.replaceChildren.bind(list);let rebuilds=0;
+ app.contentArea.scrollTop=210;list.replaceChildren=(...children)=>{rebuilds++;replace(...children);app.contentArea.scrollTop=0;};
+ await app.timers.filter(timer=>timer.delay===15000).at(-1).fn();
+ assert.equal(rebuilds,0);assert.equal(list.children[0],card);assert.equal(app.contentArea.scrollTop,210);
+});
+test('changed room data preserves the main and participant-list scroll positions',async()=>{
+ const app=fixture();await app.root.GDAP_VOICE_ROOMS.load();
+ const list=app.doc.getElementById('vrRoomList'),participants=list.children[0].children.find(child=>child.className==='vr-participants'),replace=list.replaceChildren.bind(list);
+ participants.scrollTop=72;participants.events.scroll();app.contentArea.scrollTop=260;
+ list.replaceChildren=(...children)=>{replace(...children);app.contentArea.scrollTop=0;};
+ app.data.rooms[0].participants=[{subject:listenerId,name:'Rina',connected:true}];
+ await app.timers.filter(timer=>timer.delay===15000).at(-1).fn();
+ const nextParticipants=list.children[0].children.find(child=>child.className==='vr-participants');
+ assert.equal(app.contentArea.scrollTop,260);assert.equal(nextParticipants.scrollTop,72);
+});
+test('Voice Room badge loads before opening the menu without starting an audio session',async()=>{
+ const app=fixture();await app.root.GDAP_VOICE_ROOMS.loadBadge();
+ assert.equal(app.doc.getElementById('voiceRoomCount').textContent,'1');assert.equal(app.doc.getElementById('voiceRoomCount').hidden,false);
+ assert.equal(app.calls[0].operation,'list');assert.equal(app.rooms.length,0);
 });
 
 test('listeners join muted and click an empty chair without requesting approval',async()=>{

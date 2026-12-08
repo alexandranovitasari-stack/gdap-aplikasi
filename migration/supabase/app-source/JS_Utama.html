@@ -149,6 +149,7 @@ function logout() {
         try { await Promise.race([lokasiRef.remove().then(function() { return lokasiRef.onDisconnect().cancel(); }), new Promise(function(resolve) { setTimeout(resolve, 2000); })]); }
         catch (error) { console.warn('Pembersihan lokasi saat logout:', error.message); }
       }
+      window.stopKomandoBadgeUpdates?.();
       window.GDAP_VOICE_ROOMS?.suspend();
       window.GDAP_WALKIE_ROOMS?.suspend();
       google.script.run.logoutSesiWeb(localStorage.getItem('gdap_web_token')||'');localStorage.removeItem('gdap_web_token');
@@ -174,7 +175,7 @@ function jalankanSesiSistem(sudahDicek) {
   if (userLogin.role!=='Sales Utama' && localStorage.getItem('gdap_android') !== '1' && String(userLogin.role).trim().toUpperCase() !== "ADMINISTRATOR") { if(typeof mulaiRadarTeknisi === 'function') mulaiRadarTeknisi(); }
   terapkanMenuAkses();
   if(window.GDAP_INBOX)GDAP_INBOX.sync();
-  var first=window.GDAP_ANDROID_SHELL?GDAP_ANDROID_SHELL.firstView(bolehMenu,aksesRute):(bolehMenu('technicianHomeView')?'technicianHomeView':bolehMenu('dashboardView')?'dashboardView':bolehMenu('techView')?'techView':Object.keys(aksesRute).find(bolehMenu));if(first)switchView(first);else Swal.fire('Belum ada akses','Hubungi Administrator untuk mengaktifkan akses fitur.','info');
+  var first=window.GDAP_ANDROID_SHELL?GDAP_ANDROID_SHELL.firstView(bolehMenu,aksesRute):(bolehMenu('technicianHomeView')?'technicianHomeView':bolehMenu('dashboardView')?'dashboardView':bolehMenu('techView')?'techView':Object.keys(aksesRute).find(bolehMenu));if(first)switchView(first);else Swal.fire('Belum ada akses','Hubungi Administrator untuk mengaktifkan akses fitur.','info');if(first)window.startKomandoBadgeUpdates?.(true);
   if(userLogin.role!=='Sales Utama'&&typeof startUniversalTimer === 'function') startUniversalTimer(); // Fungsi ini sekarang dipanggil dari JS_Absensi
   if (userLogin.role === "Administrator") {
               var btnSettings = document.getElementById('menuSettings');
@@ -183,7 +184,7 @@ function jalankanSesiSistem(sudahDicek) {
 }
 
 function switchView(viewId) {
- if(viewId!=='komandoView'){window.GDAP_VOICE_ROOMS?.suspend();window.GDAP_WALKIE_ROOMS?.suspend();}
+ if(viewId!=='komandoView')window.GDAP_VOICE_ROOMS?.suspend();
  if(viewId==='dashboardView'&&bolehMenu('technicianHomeView'))viewId='technicianHomeView';
  if(!bolehMenu(viewId))return;
  if(typeof gisFrontendModules!=='undefined'&&!gisFrontendModules.beforeView(viewId))return;

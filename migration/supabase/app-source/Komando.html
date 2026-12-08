@@ -1,6 +1,6 @@
 <div class="gdap-page-heading"><div class="gdap-page-title"><div><span class="gdap-eyebrow">GDAP / KOMUNIKASI INTERNAL</span><h2>Pusat Komunikasi</h2><p>Telepon, Voice Room, peserta, dan pengumuman tersedia untuk semua akun aktif. Aksi pengelola mengikuti izin akun.</p></div></div><div class="gdap-page-actions"><button type="button" class="btn btn-outline-primary" id="commandRefresh">Muat ulang</button><button type="button" class="btn btn-primary" id="commandCompose" hidden>Buat pengumuman</button></div></div>
 <section class="communication-center-grid mb-4" aria-label="Menu Communication Center">
- <button type="button" class="communication-center-card" data-panel-target="voiceWorkspace" aria-controls="voiceWorkspace"><i class="bx bx-phone-call" aria-hidden="true"></i><span><strong>Telepon tim</strong><small>Panggilan antaranggota</small></span><span class="communication-count" id="voiceCallCount" hidden aria-label="Jumlah panggilan di riwayat Telepon Tim">0</span></button>
+ <button type="button" class="communication-center-card" data-panel-target="voiceWorkspace" aria-controls="voiceWorkspace"><i class="bx bx-phone-call" aria-hidden="true"></i><span><strong>Telepon tim</strong><small>Panggilan antaranggota</small></span></button>
  <button type="button" class="communication-center-card" data-panel-target="voiceRoomWorkspace" aria-controls="voiceRoomWorkspace"><i class="bx bx-headphone" aria-hidden="true"></i><span><strong>Voice Room</strong><small>Suara, video &amp; chat ruang</small></span><span class="communication-count" id="voiceRoomCount" hidden aria-label="Jumlah ruang Voice Room">0</span></button>
  <button type="button" class="communication-center-card" data-panel-target="announcementWorkspace" aria-controls="announcementWorkspace"><i class="bx bx-bell" aria-hidden="true"></i><span><strong>Pengumuman</strong><small>Informasi dan pengumuman tim</small></span><span class="communication-count" id="announcementCount" hidden aria-label="Pengumuman belum dikonfirmasi">0</span></button>
  <button type="button" class="communication-center-card" data-panel-target="walkieWorkspace" aria-controls="walkieWorkspace"><i class="bx bx-radio" aria-hidden="true"></i><span><strong>Walkie Talkie</strong><small>Saluran push-to-talk</small></span><span class="communication-count" id="walkieCount" hidden aria-label="Jumlah kanal Walkie Talkie">0</span></button>
@@ -33,7 +33,7 @@
  <form class="walkie-create" id="walkieCreateForm" hidden><h4 class="h6">Buat kanal Walkie Talkie</h4><div class="mb-3"><label class="form-label" for="walkieTitleInput">Nama kanal</label><input class="form-control" id="walkieTitleInput" placeholder="Contoh: Tim Lapangan" required maxlength="80"></div><div class="d-flex flex-wrap gap-2"><button id="walkieCreateSubmit" class="btn btn-primary" type="submit">Buat kanal</button><button id="walkieCreateCancel" class="btn btn-outline-secondary" type="button">Batal</button></div></form>
  <section class="walkie-active" id="walkieActivePanel" hidden aria-label="Kanal Walkie Talkie aktif"><span class="walkie-eyebrow">SESI WALKIE TALKIE</span><h4 class="h5" id="walkieActiveName"></h4><p id="walkieActiveState"></p><div class="d-flex flex-wrap gap-2"><button type="button" class="btn btn-warning walkie-ptt" id="walkiePtt" aria-label="Tekan dan tahan untuk bicara" aria-pressed="false" disabled>Tekan &amp; tahan untuk bicara</button><button type="button" class="btn btn-outline-primary" id="walkieSound" hidden>Aktifkan suara</button><button type="button" class="btn btn-danger" id="walkieLeave">Keluar kanal</button></div><div id="walkieAudio"></div></section>
  <div class="walkie-room-list" id="walkieRoomList"></div>
- <p class="small text-muted mt-3 mb-0">Laptop: tahan Ctrl+Q selama bicara, lalu lepas untuk mute; tombol bicara juga bisa ditahan. APK: tahan Volume Up saat GDAP terbuka; mikrofon otomatis mute ketika tombol dilepas atau layar aplikasi ditinggalkan.</p>
+ <p class="small text-muted mt-3 mb-0">Laptop: tahan spasi selama bicara, lalu lepas untuk mute; tombol bicara juga bisa ditahan. Walkie tetap terhubung saat pindah halaman GDAP. Izinkan notifikasi browser saat bergabung agar notifikasi menampilkan status mendengarkan dan sedang ON MIC; jika izin ditolak, audio tetap berfungsi selama halaman GDAP terlihat. Tab tersembunyi tetap tergabung selama browser berjalan; menutup browser mengakhiri sesi. APK: tahan Volume Up saat GDAP terbuka. Untuk memakai HT di aplikasi lain, aktifkan tombol HT mengambang dari notifikasi Walkie. Indikator melayang menampilkan status tergabung, mendengarkan, atau ON MIC; tahan tombolnya untuk bicara. Mikrofon hanya aktif selama tombol ditahan.</p>
 </div></section>
 <section class="card command-workspace communication-panel mb-4" id="announcementWorkspace" aria-labelledby="announcementTitle" hidden><div class="card-body">
  <h3 class="h5 mb-3" id="announcementTitle">Pengumuman</h3>
@@ -47,4 +47,35 @@
  <p id="commandStatus" class="text-muted" role="status" aria-live="polite">Buka Pusat Komando untuk memuat pengumuman.</p>
  <div id="commandList" class="command-list"></div><button type="button" class="btn btn-outline-primary mt-3" id="commandMore" hidden>Muat berikutnya</button>
 </div></section>
-<script>window.GDAP_COMMUNICATION_BADGES=(()=>{const counts={calls:null,voiceRooms:null,announcements:null,walkie:null},keys=Object.keys(counts);return Object.freeze({set(key,count){if(!Object.prototype.hasOwnProperty.call(counts,key))return;counts[key]=Number.isSafeInteger(count)&&count>=0?count:null;const badge=document.getElementById('communicationCenterCount');if(!badge)return;const ready=keys.every(name=>counts[name]!==null),total=ready?keys.reduce((sum,name)=>sum+counts[name],0):0;badge.textContent=String(total);badge.hidden=!ready||total===0;badge.setAttribute('aria-label','Jumlah notifikasi Pusat Komunikasi: '+total);}});})();function loadKomando(){window.GDAP_COMMAND?.load();window.GDAP_VOICE?.load();window.GDAP_VOICE_ROOMS?.load();window.GDAP_WALKIE_ROOMS?.load();}</script>
+<script>
+window.GDAP_COMMUNICATION_BADGES=(()=>{const counts={voiceRooms:null,announcements:null,walkie:null},keys=Object.keys(counts);return Object.freeze({set(key,count){if(!Object.prototype.hasOwnProperty.call(counts,key))return;counts[key]=Number.isSafeInteger(count)&&count>=0?count:null;const badge=document.getElementById('communicationCenterCount');if(!badge)return;const ready=keys.every(name=>counts[name]!==null),total=ready?keys.reduce((sum,name)=>sum+counts[name],0):0;badge.textContent=String(total);badge.hidden=!ready||total===0;badge.setAttribute('aria-label','Jumlah notifikasi Pusat Komunikasi: '+total);}});})();
+let communicationBadgeRefresh=null,communicationBadgeTimer=null,communicationBadgeFocus=null,communicationBadgeVisibility=null,communicationBadgeLastRefresh=0;
+window.loadKomandoBadges=function(){
+ if(communicationBadgeRefresh)return communicationBadgeRefresh;
+ communicationBadgeRefresh=Promise.all([
+  window.GDAP_COMMAND?.loadBadge?.(),
+  window.GDAP_VOICE_ROOMS?.loadBadge?.(),window.GDAP_WALKIE_ROOMS?.loadBadge?.()
+ ]).catch(error=>console.error('Pembaruan badge Pusat Komunikasi gagal:',error)).finally(()=>{communicationBadgeRefresh=null;});
+ return communicationBadgeRefresh;
+};
+function refreshKomandoBadges(){
+ if(window.document.hidden)return;
+ const now=Date.now();if(now-communicationBadgeLastRefresh<2500)return;
+ communicationBadgeLastRefresh=now;return window.loadKomandoBadges();
+}
+window.startKomandoBadgeUpdates=function(loadImmediately=true){
+ window.stopKomandoBadgeUpdates();
+ if(loadImmediately)refreshKomandoBadges();
+ communicationBadgeFocus=refreshKomandoBadges;communicationBadgeVisibility=refreshKomandoBadges;
+ window.addEventListener('focus',communicationBadgeFocus);
+ window.document.addEventListener('visibilitychange',communicationBadgeVisibility);
+ communicationBadgeTimer=window.setInterval(refreshKomandoBadges,5000);
+};
+window.stopKomandoBadgeUpdates=function(){
+ if(communicationBadgeTimer!==null){window.clearInterval(communicationBadgeTimer);communicationBadgeTimer=null;}
+ if(communicationBadgeFocus){window.removeEventListener('focus',communicationBadgeFocus);communicationBadgeFocus=null;}
+ if(communicationBadgeVisibility){window.document.removeEventListener('visibilitychange',communicationBadgeVisibility);communicationBadgeVisibility=null;}
+ communicationBadgeLastRefresh=0;
+};
+window.loadKomando=function(){window.loadKomandoBadges?.();};
+</script>

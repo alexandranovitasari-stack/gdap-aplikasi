@@ -39,7 +39,7 @@ if(/<\?/.test(html))throw Error('Unresolved GAS template');
 // intact, while removing the old Firebase clients from this generated artifact.
 html=html.replace(/<script src="https:\/\/www\.gstatic\.com\/firebasejs\/[^"\n]+"><\/script>\s*/g,'');
 html=html.replace(/<script>\s*const firebaseConfig = \{[\s\S]*?firebase\.initializeApp\(firebaseConfig\);[\s\S]*?<\/script>/,'');
-html=html.replace('</head>','<script src="./market-policy.js"></script>\n<script src="./work-notification-copy.js?v=20261129"></script>\n<script src="./work-push.js?v=20261129-connect"></script>\n</head>');
+html=html.replace('</head>','<script src="./market-policy.js"></script>\n<script src="./work-notification-copy.js?v=20261208-announcement"></script>\n<script src="./work-push.js?v=20261208-reminders"></script>\n</head>');
 const bodyEnd=html.lastIndexOf('</body>');
 if(bodyEnd<0)throw Error('Document body end missing');
 const reportEnd=html.lastIndexOf('</body>');
@@ -62,7 +62,7 @@ html=html.slice(0,workflowBodyEnd)+'<script src="./technician-home-model.js"></s
 html=html.replace('<head>','<head>\n<link rel="stylesheet" href="./android-shell.css">\n<script src="./android-shell.js"></script>');
 html=html.replace('</head>','<link rel="stylesheet" href="./workspace-theme.css">\n</head>');
 html=html.replace('</head>','<link rel="stylesheet" href="./login-theme.css">\n</head>');
-html=html.replace('command-center.js?v=20261129','command-center.js?v=20261129-audio');
+html=html.replace('command-center.js?v=20261129','command-center.js?v=20261208-lifecycle');
 const voiceEnd=html.lastIndexOf('</body>');
 // The channel controls are inert unless the assembled entry page loads this
 // controller. Fingerprint both assets so a published fix replaces cached code.
