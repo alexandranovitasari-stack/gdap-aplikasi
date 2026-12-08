@@ -12,7 +12,7 @@ Simpan perubahan dengan commit yang jelas, ambil perubahan rekan sebelum push da
 
 ## Pemisahan lingkungan
 
-- Repository tetap privat. Backend DEV: ynfqolxzidbjvrujkbda; web DEV: https://gdap-dev-team.movingdrum16.chatgpt.site.
+- Repository tetap privat. Backend DEV: ynfqolxzidbjvrujkbda; web DEV: https://gdap-dev-web.hendrik-nurdiansah5.workers.dev.
 - APK DEV memakai id.gdap.woabsensi.dev. Jangan mengganti ke identitas APK utama.
 - Gunakan akses dan layanan DEV. Jangan menaruh kunci server, password, ekspor data atau foto privat di Git/hosting/bukti publik. Salinan data nyata di DEV tetap data privat.
 - Jangan menyalin database DEV secara keseluruhan ke utama atau menggunakan kredensial utama sebagai pengganti konfigurasi DEV.

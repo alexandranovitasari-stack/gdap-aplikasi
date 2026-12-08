@@ -1,5 +1,6 @@
 {
   "date": "2026-12-06",
+  "historical": true,
   "environment": "staging",
   "webUrl": "https://gdap-dev-team.movingdrum16.chatgpt.site",
   "siteProjectId": "appgprj_6b1392598f00819185070bc9baaf5868",

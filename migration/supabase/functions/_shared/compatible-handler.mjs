@@ -6,7 +6,7 @@ import {containsInternalReference,createFileStore} from './files.mjs';
 import {createBackupStore} from './backups.mjs';
 import {canonicalRequest,woCreateMethods,validRequestId} from './wo-idempotency.mjs';
 const hex64=value=>typeof value==='string'&&/^[0-9a-f]{64}$/.test(value);
-const appUrl='https://gdap-dev-team.movingdrum16.chatgpt.site';
+const appUrl='https://gdap-dev-web.hendrik-nurdiansah5.workers.dev';
 const operations=new Set(['getSesiAkses','logoutSesiWeb','getIPAM','getVLAN','addIPAM','updateIPAM','deleteIPAM','addVLAN','updateVLAN','deleteVLAN']);
 const gisOperations=new Set(['getInfrastrukturGIS','getAreaGIS','simpanDataNode','updateDataNode','hapusDataNode','simpanDataKabel','hapusDataKabel','potongJalurKabel','simpanMatriksCoreNode','pratinjauMatriksVisualGIS','simpanMatriksVisualGIS','pratinjauPindahPonGIS','pindahPonGIS','pratinjauManuverGIS','simpanManuverGIS','pratinjauPenggantianSegmenGIS','gantiSegmenGIS']);
 const operationalReads=new Set(['getSesiAkses','getDashboardData','getRekapHarian','getWorkOrders','getWorkOrderPage','getWorkOrderDetail','getRiwayatPelanggan','getWorkOrderById','getRiwayatPekerjaanTeknisi','getUsersListForDropdown','getUsersListFull','getIdentitasPerusahaan','getAturanAbsensi','cekStatusAbsenHariIni','getPendingLembur','getJadwalKehadiranKaryawan','getPusatJadwal','getJadwalMingguanKaryawan','getAturanOperasional','getPengaturanSistem','getSalesPSB','getDaftarPelanggan']);

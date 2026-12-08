@@ -15,7 +15,7 @@ Tanggal: 6 Desember 2026. Target: paket uji GDAP DEV, bukan penerapan ke GDAP ut
 ## 2. Kondisi awal dan bukti
 
 - Sumber acuan sebelum rencana: main f7e2eb6316bed789270d7891da761062399fffbf.
-- Backend DEV ynfqolxzidbjvrujkbda. Website https://gdap-dev-team.movingdrum16.chatgpt.site. APK id.gdap.woabsensi.dev.
+- Backend DEV ynfqolxzidbjvrujkbda. Website https://gdap-dev-web.hendrik-nurdiansah5.workers.dev. APK id.gdap.woabsensi.dev.
 - LiveKit DEV gdap-team-dev tersedia. Database DEV memiliki RPC Walkie dan migrasi walkie_provider_floor_v2; pemeriksaan baca-saja 6 Desember mencatat enabled=false, protocol=2. Versi riwayat remote: 20261203091337; nama file sumber: 20261203090807_walkie_provider_floor_v2.sql. Cocokkan riwayat sebelum menjalankan migrasi baru.
 - File pending 20261201120000_walkie_talkie_rooms.sql berstatus SUPERSEDED. Tidak diterapkan sebagai prasyarat v2.
 - Kode web sudah memiliki kanal, buat/gabung/keluar, peserta, tombol tahan-bicara dan pemisahan listener/publisher. Tombol buat disembunyikan sampai context menyatakan siap.

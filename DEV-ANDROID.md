@@ -18,8 +18,8 @@ konfigurasi utama ke paket DEV.
 
 ## Kesiapan yang belum terbukti
 
-- Web DEV tersedia di https://gdap-dev-team.movingdrum16.chatgpt.site dan
-  `woWebUrl` pada sumber sudah diperbarui. [Bukti penerapan](docs/hosting-dev-20261205.md)
+- Web DEV tersedia di https://gdap-dev-web.hendrik-nurdiansah5.workers.dev dan
+  `woWebUrl` pada sumber sudah diperbarui. [Panduan uji APK DEV Cloudflare](docs/tugas-magang/PANDUAN-TAYANG-GDAP-DEV.md)
   mencatat pemeriksaan halaman login dan API; instalasi/login APK fisik
   dengan URL baru masih perlu diuji oleh Alexa.
 - Provider media/Walkie DEV belum siap pada pemeriksaan 5 Desember 2026.

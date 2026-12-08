@@ -1,6 +1,8 @@
 # Web DEV HTTPS — hasil penerapan 5 Desember 2026
 
-**URL:** https://gdap-dev-team.movingdrum16.chatgpt.site
+> Arsip ChatGPT Sites, bukan hosting aktif. Untuk Cloudflare lihat [panduan deploy DEV](tugas-magang/PANDUAN-TAYANG-GDAP-DEV.md).
+
+**URL lama:** https://gdap-dev-team.movingdrum16.chatgpt.site
 
 Halaman login dapat dibuka lewat tautan sesuai persetujuan pemilik. Data aplikasi tetap memerlukan akun/sesi DEV. Ini Site terpisah dari GDAP utama.
 

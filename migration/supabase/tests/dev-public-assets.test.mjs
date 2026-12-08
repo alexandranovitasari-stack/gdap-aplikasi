@@ -12,7 +12,7 @@ test('unpublished DEV APK status displays availability without offering stale ar
  const doc={querySelectorAll:()=>[container],createElement:()=>element(),addEventListener(){}};
  const context=vm.createContext({window:null,AbortSignal,console});context.window=context;context.document=doc;
  context.GDAP_APK_POLICY={device:()=>null,release:()=>{throw Error('Unavailable release must not be interpreted as installable');}};
- context.fetch=async url=>{calls++;assert.equal(url,'https://gdap-dev-team.movingdrum16.chatgpt.site/android-release.json');return new Response(JSON.stringify({available:false}));};
+ context.fetch=async url=>{calls++;assert.equal(url,'https://gdap-dev-web.hendrik-nurdiansah5.workers.dev/android-release.json');return new Response(JSON.stringify({available:false}));};
  vm.runInContext(await fs.readFile(new URL('web/apk-updates.js',root),'utf8'),context);
  await context.GDAP_APK_UPDATE.check();assert.equal(calls,1);
  const texts=node=>[node.textContent,...node.children.flatMap(texts)];

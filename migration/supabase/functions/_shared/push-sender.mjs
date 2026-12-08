@@ -85,7 +85,7 @@ export function pushMessage(job){
  const androidNotification={title:copy.title,body:copy.pushBody};
  return {token:job.token,notification,data,
   android:{priority:'HIGH',ttl:'3600s',data:{...data,...androidNotification},notification:{...androidNotification,channel_id:'gdap-work-connect-v2',tag:'gdap-work-'+job.eventId,icon:'ic_notification',color:'#00A6B2',sound:'default'}},
-  webpush:{headers:{TTL:'3600',Urgency:'normal'},notification:{...notification,tag:'gdap-work-'+job.eventId,icon:'/push-icon.png'},fcm_options:{link:'https://gdap-dev-team.movingdrum16.chatgpt.site/?gdap_inbox=1'}}};
+  webpush:{headers:{TTL:'3600',Urgency:'normal'},notification:{...notification,tag:'gdap-work-'+job.eventId,icon:'/push-icon.png'},fcm_options:{link:'https://gdap-dev-web.hendrik-nurdiansah5.workers.dev/?gdap_inbox=1'}}};
 }
 export function createPushSender({serviceAccount,fetchImpl=fetch,cryptoImpl=crypto,now=()=>Date.now()}){
  if(!serviceAccount||serviceAccount.project_id!=='gdap-team-dev'||typeof serviceAccount.client_email!=='string'||!serviceAccount.client_email.endsWith('@gdap-team-dev.iam.gserviceaccount.com')||typeof serviceAccount.private_key!=='string')throw Error('FCM not configured');

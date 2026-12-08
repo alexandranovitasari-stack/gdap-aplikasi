@@ -10,7 +10,7 @@ test('DEV sender refuses production or mismatched credentials before any network
   {project_id:'other',client_email:'synthetic@gdap-team-dev.iam.gserviceaccount.com',private_key:'synthetic'}
  ])assert.throws(()=>createPushSender({serviceAccount,fetchImpl}),/FCM not configured/);
  assert.equal(requests,0);
- assert.equal(pushMessage(job).webpush.fcm_options.link,'https://gdap-dev-team.movingdrum16.chatgpt.site/?gdap_inbox=1');
+ assert.equal(pushMessage(job).webpush.fcm_options.link,'https://gdap-dev-web.hendrik-nurdiansah5.workers.dev/?gdap_inbox=1');
 });
 test('notification payload is generic, stable-tagged and cannot carry work/customer fields',()=>{
  const message=pushMessage({...job,customer:'PRIVATE_CUSTOMER',gps:'PRIVATE_GPS',report:'PRIVATE_REPORT'});

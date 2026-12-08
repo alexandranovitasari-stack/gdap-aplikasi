@@ -6,7 +6,7 @@ Rencana pengerjaan Walkie terbaru: [mode siaga, prioritas telepon, dan paket sia
 
 **Kebijakan terbaru:** [Hendrik dan Alexa bebas mengembangkan seluruh DEV](KEBIJAKAN-DEV.md). Branch/PR opsional; push langsung dan self-merge DEV diperbolehkan. Hanya Hendrik memberi persetujuan penerapan ke GDAP utama.
 
-Web HTTPS DEV: **https://gdap-dev-team.movingdrum16.chatgpt.site**. Baca [hasil penerapan dan langkah uji APK Alexa](docs/hosting-dev-20261205.md). Gunakan akun DEV; provider Walkie dan pengujian HP belum otomatis selesai karena URL sudah tersedia.
+Web HTTPS DEV: **https://gdap-dev-web.hendrik-nurdiansah5.workers.dev**. Baca [panduan VS Code hingga APK GDAP DEV](docs/tugas-magang/PANDUAN-TAYANG-GDAP-DEV.md). Gunakan akun DEV; provider Walkie dan pengujian HP belum otomatis selesai karena URL sudah tersedia.
 
 Telepon Tim, Direktori Rekan dan Voice Room sekarang aktif di backend DEV. Baca [status komunikasi dan cara pemeriksaan](docs/communication-dev-parity-20261205.md). Pengujian API telah lulus; suara/video nyata serta penerimaan notifikasi pada HP tetap perlu uji perangkat yang ditunda pemilik.
 
@@ -24,6 +24,7 @@ Mulai dari laptop sendiri: clone repository ini, buka folder hasil clone di VS C
 ```powershell
 git clone https://github.com/hendriknurdiansah5-pixel/gdap-workspace.git
 cd gdap-workspace
+git switch dev
 npm.cmd run build
 npm.cmd test
 npm.cmd run test:android-source
@@ -32,7 +33,7 @@ npm.cmd start
 
 Buka http://localhost:4174/ di laptop yang menjalankan perintah tersebut. Akses GitHub privat menggunakan akun pribadi yang sudah diundang; login aplikasi memakai akun DEV terpisah dari pemilik. Tidak perlu akun/password GitHub pemilik.
 
-Build web dan APK tidak memublikasikan GDAP utama. Android memakai ID `id.gdap.woabsensi.dev`. URL web HTTPS DEV untuk HP dan provider Walkie Talkie masih perlu disiapkan; keberhasilan build belum berarti audio atau halaman kerja HP sudah diuji.
+Build web dan APK tidak memublikasikan GDAP utama. Android memakai ID `id.gdap.woabsensi.dev`. Push ke branch `dev` memicu deploy web DEV di Cloudflare. Build atau deploy yang berhasil bukan bukti audio di HP sudah diuji.
 
 Baca [PETUNJUK-DEV.md](PETUNJUK-DEV.md) untuk mulai, mengirim perubahan, dan alur review menuju GDAP utama.
 

@@ -1,6 +1,6 @@
 (function(root){
  'use strict';
- const doc=root.document,origin='https://gdap-dev-team.movingdrum16.chatgpt.site',labels={'arm64-v8a':'Android 64-bit','armeabi-v7a':'Android 32-bit','x86_64':'Android x86 64-bit','x86':'Android x86 32-bit'};
+ const doc=root.document,origin='https://gdap-dev-web.hendrik-nurdiansah5.workers.dev',labels={'arm64-v8a':'Android 64-bit','armeabi-v7a':'Android 32-bit','x86_64':'Android x86 64-bit','x86':'Android x86 32-bit'};
  let latest,busy=false,message='Tekan Periksa pembaruan untuk memuat versi APK terbaru.';
  const node=(tag,text,cls='')=>{const e=doc.createElement(tag);e.textContent=text;e.className=cls;return e;};
  function draw(){for(const container of doc.querySelectorAll('[data-apk-updates]')){
