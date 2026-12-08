@@ -107,7 +107,7 @@
     if(!updated.changed){detail(result,run,t);return;}
     detailSequence++;root.bootstrap.Modal.getOrCreateInstance(detailModal).hide();
     root.GDAP_INBOX?.refresh();refreshCommunicationCounts(true);await load();
-    if(t===token())get('commandStatus').textContent={edit:'Perubahan disimpan.',withdraw:'Pengumuman ditarik. Lihat riwayat di daftar Diterbitkan.',delete:'Pengumuman dihapus permanen.'}[action];
+    if(t===token())get('commandStatus').textContent={edit:'Perubahan disimpan.',withdraw:'Pengumuman ditarik. Lihat riwayat di daftar Semua pengumuman terkirim.',delete:'Pengumuman dihapus permanen.'}[action];
    }catch(error){if(t===token()&&run===detailSequence)status.textContent=error.message;}
    finally{saving=false;for(const field of [...fields,cancel,submit])field.disabled=false;}
   });
