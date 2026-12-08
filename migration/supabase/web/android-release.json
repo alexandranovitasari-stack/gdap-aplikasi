@@ -1,7 +1,36 @@
 {
   "applicationId": "id.gdap.woabsensi.dev",
-  "available": false,
+  "available": true,
+  "versionName": "0.9.22-supabase-dev",
+  "versionCode": 36,
+  "signingCertificateSha256": "4fa3e8b4e466c29b8139e5ba985386743058064a27598b0e405a5e87f768fc24",
   "notes": [
-    "Rilis unduhan APK DEV belum diterbitkan."
+    "Rilis uji GDAP DEV. Termasuk kontrol notifikasi Walkie Talkie dan konfigurasi dering Telepon Tim untuk DEV."
+  ],
+  "artifacts": [
+    {
+      "abi": "arm64-v8a",
+      "bytes": 13092277,
+      "sha256": "8f4c3bec6b4991ccb83f01b53d1220001c33bb3a46349078b485ade50eae874b",
+      "url": "releases/gdap-0.9.22-supabase-dev-arm64-v8a.apk"
+    },
+    {
+      "abi": "armeabi-v7a",
+      "bytes": 11243145,
+      "sha256": "f63d47ea888bab2ba48c70fe58415b548fa6ae5da21cb562c6a7506f7d1799ea",
+      "url": "releases/gdap-0.9.22-supabase-dev-armeabi-v7a.apk"
+    },
+    {
+      "abi": "x86_64",
+      "bytes": 14155405,
+      "sha256": "51f9e59d7cc8f793ec5cac59be556a4ef56be361357eafc9fcd16b577d1167fb",
+      "url": "releases/gdap-0.9.22-supabase-dev-x86_64.apk"
+    },
+    {
+      "abi": "x86",
+      "bytes": 12020770,
+      "sha256": "d9da67abe90bd7038e2d3e261e76044f4021193f7ec6aa4b020665a1be307f0e",
+      "url": "releases/gdap-0.9.22-supabase-dev-x86.apk"
+    }
   ]
 }

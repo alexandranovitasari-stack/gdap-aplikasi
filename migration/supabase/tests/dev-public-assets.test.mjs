@@ -1,10 +1,20 @@
-import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs/promises';import vm from 'node:vm';
+import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs/promises';import vm from 'node:vm';import crypto from 'node:crypto';
 const root=new URL('../',import.meta.url);
 test('DEV public metadata does not configure primary push or advertise unavailable APK artifacts',async()=>{
  const push=JSON.parse(await fs.readFile(new URL('web/push-config.json',root),'utf8'));
  const apk=JSON.parse(await fs.readFile(new URL('web/android-release.json',root),'utf8'));
  assert.equal(push.enabled,false);assert.equal(push.firebase,undefined);assert.equal(push.vapidKey,undefined);
- assert.equal(apk.applicationId,'id.gdap.woabsensi.dev');assert.equal(apk.available,false);assert.equal(apk.artifacts,undefined);
+ assert.equal(apk.applicationId,'id.gdap.woabsensi.dev');
+ if(apk.available===false){assert.equal(apk.artifacts,undefined);return;}
+ assert.equal(apk.available,true);
+ const ctx=vm.createContext({window:null,URL});ctx.window=ctx;
+ vm.runInContext(await fs.readFile(new URL('web/apk-update-policy.js',root),'utf8'),ctx);
+ const release=ctx.GDAP_APK_POLICY.release(apk,'https://gdap-dev-web.hendrik-nurdiansah5.workers.dev');
+ for(const artifact of release.artifacts){
+  const file=await fs.readFile(new URL('web'+new URL(artifact.url).pathname,root));
+  assert.equal(file.length,artifact.bytes);
+  assert.equal(crypto.createHash('sha256').update(file).digest('hex'),artifact.sha256);
+ }
 });
 test('unpublished DEV APK status displays availability without offering stale artifacts',async()=>{
  const element=()=>({textContent:'',children:[],append(...nodes){this.children.push(...nodes);},replaceChildren(...nodes){this.children=nodes;},setAttribute(){},addEventListener(){}});
