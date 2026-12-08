@@ -1,6 +1,7 @@
 import {walkiePublisherToken,cleanupWalkieFloor} from '../_shared/walkie-provider.mjs';
 const HOST='gdap-team-dev-enwiygsx.livekit.cloud', enc=new TextEncoder();
 const uuid=v=>typeof v==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(v);
+const validRoomPassword=value=>typeof value==='string'&&Array.from(value).length>=12&&enc.encode(value).length<=72&&!/[\u0000-\u001f\u007f]/.test(value);
 const base64=bytes=>btoa(String.fromCharCode(...bytes)).replace(/=/g,'').replace(/\+/g,'-').replace(/\//g,'_');
 const json64=obj=>base64(enc.encode(JSON.stringify(obj)));
 async function hash(token,cryptoImpl){return Array.from(new Uint8Array(await cryptoImpl.subtle.digest('SHA-256',enc.encode(token))),v=>v.toString(16).padStart(2,'0')).join('');}
@@ -45,7 +46,7 @@ const errorMessage={
  '53300':[429,'Tunggu beberapa saat sebelum mengulangi.']
 };
 const allowed={
- list:[],create:['title','speakerSeats','requestId','layout'],join:['roomId','requestId'],pulse:['roomId','requestId'],leave:['roomId','requestId'],close:['roomId'],
+ list:[],create:['title','speakerSeats','requestId','layout','password'],join:['roomId','requestId','password'],authorizeJoin:['roomId','requestId','password'],pulse:['roomId','requestId'],leave:['roomId','requestId'],close:['roomId'],
  requestSeat:['roomId','requestId'],cancelSeat:['roomId','requestId'],reseat:['roomId','requestId'],
  approveSeat:['roomId','subject','seat'],rejectSeat:['roomId','subject'],demote:['roomId','subject'],setSeats:['roomId','speakerSeats'],
  claimSeat:['roomId','requestId','seat'],dropSeat:['roomId','requestId'],
@@ -54,7 +55,7 @@ const allowed={
  walkieList:[],walkieCreate:['title','requestId'],walkieJoin:['roomId','requestId'],walkiePulse:['roomId','requestId','talking'],
  walkieTalk:['roomId','requestId','enabled','burstId'],walkieLeave:['roomId','requestId'],walkieClose:['roomId']
 };
-const optional={create:['layout']};
+const optional={create:['layout','password'],join:['password']};
 allowed.walkiePulse=['roomId','requestId','talking','burstId'];
 export function createRoomHandler({supabaseUrl,serverKey,origins,fetchImpl=fetch,cryptoImpl=crypto,now=Date.now,rpcImpl,walkieEnabled=false}){
  async function rpc(method,args){
@@ -89,8 +90,12 @@ export function createRoomHandler({supabaseUrl,serverKey,origins,fetchImpl=fetch
    const input=payload.input??{};
    if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).some(k=>!allowed[op].includes(k))||allowed[op].some(k=>!optional[op]?.includes(k)&&!Object.hasOwn(input,k)))return fail(400,'Isian tidak lengkap.');
    if(['create','walkieCreate'].includes(op)&&(!uuid(input.requestId)||typeof input.title!=='string'||input.title.trim().length<1||input.title.length>80))return fail(400,'Periksa nama ruang.');
+   if(op==='create'&&input.password!==undefined&&input.password!==''&&!validRoomPassword(input.password))return fail(400,'Sandi ruang harus 12 sampai 72 byte dan tidak memuat karakter kontrol.');
+   if(op==='join'&&input.password!==undefined&&input.password!==''&&!validRoomPassword(input.password))return fail(400,'Sandi ruang harus 12 sampai 72 byte dan tidak memuat karakter kontrol.');
+   if(op==='authorizeJoin'&&!validRoomPassword(input.password))return fail(400,'Sandi ruang harus 12 sampai 72 byte dan tidak memuat karakter kontrol.');
    if(['create','setSeats'].includes(op)&&(!Number.isInteger(input.speakerSeats)||input.speakerSeats<1||input.speakerSeats>20))return fail(400,'Jumlah kursi harus 1 sampai 20.');
    if(op==='create'&&input.layout!==undefined&&!['grid','spotlight'].includes(input.layout))return fail(400,'Tata letak ruang tidak valid.');
+   if(['join','authorizeJoin'].includes(op)&&!uuid(input.requestId))return fail(400,'Sesi ruang tidak valid.');
    if(['requestSeat','cancelSeat','reseat','claimSeat','dropSeat'].includes(op)&&!uuid(input.requestId))return fail(400,'Sesi ruang tidak valid.');
    if(op==='claimSeat'&&(!Number.isInteger(input.seat)||input.seat<1||input.seat>20))return fail(400,'Kursi tidak valid.');
    if(['messages','sendMessage'].includes(op)&&!uuid(input.requestId))return fail(400,'Sesi ruang tidak valid.');
@@ -109,6 +114,8 @@ export function createRoomHandler({supabaseUrl,serverKey,origins,fetchImpl=fetch
    const walkie=op.startsWith('walkie'),rpcOperation=walkie?op.slice(6).toLowerCase():op;
    const rpcInput=op==='create'?{...input,layout:input.layout??'spotlight'}:input;
    let result=await rpc(['messages','sendMessage'].includes(op)?'gdap_voice_room_chat':walkie?'gdap_walkie_room_rpc':'gdap_voice_room_rpc',{token_hash_input:tokenHash,operation_input:rpcOperation,input:rpcInput});
+   if(result?.passwordRequired===true)return fail(403,'Sandi diperlukan untuk bergabung ke ruang ini.');
+   if(result?.passwordRejected===true)return fail(403,'Sandi ruang salah atau percobaan sementara dibatasi.');
    // The talk RPC authenticates the session and atomically checks the floor.
    // An empty channel needs one round trip, without listing every channel or
    // draining unrelated rooms before returning its short-lived grant.

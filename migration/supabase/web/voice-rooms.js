@@ -2,9 +2,15 @@
  'use strict';
  const doc=root.document,get=id=>doc.getElementById(id),token=()=>root.localStorage.getItem('gdap_web_token')||'';
  const endpoint=()=>root.GDAP_CONFIG.rpcUrl.replace(/\/gdap-compatible$/,'/gdap-voice-rooms');
- let owner='',epoch=0,context=null,active=null,room=null,loading=false,creating=false,busy=false,timer,sdkPromise,audioContext,muted=true,soundBlocked=false,speakers=new Set(),createRequest=null,nativeRoom=false,nativePending=null,nativeStateValue=null,roomListFailed=false,menuRoomCount=null,menuRoomCountFailed=false;
+ let owner='',epoch=0,context=null,active=null,room=null,loading=false,creating=false,busy=false,timer,sdkPromise,audioContext,muted=true,soundBlocked=false,speakers=new Set(),createRequest=null,nativeRoom=false,nativePending=null,nativeStateValue=null,roomListFailed=false,menuRoomCount=null,menuRoomCountFailed=false,passwordRoomId='';
  const el=(tag,text,classes='')=>{const e=doc.createElement(tag);e.className=classes;if(text!==undefined)e.textContent=text;return e;};
  const button=(text,fn,cls='btn btn-outline-primary')=>{const b=el('button',text,cls);b.type='button';b.addEventListener('click',fn);return b;};
+ async function passwordFingerprint(value){
+  if(!value)return '';
+  if(!root.crypto?.subtle||!root.TextEncoder)throw Error('Perangkat belum mendukung pembuatan ruang dengan sandi.');
+  const digest=await root.crypto.subtle.digest('SHA-256',new root.TextEncoder().encode(value));
+  return Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('');
+ }
  const status=(value)=>{const e=get('vrStatus');if(e)e.textContent=value;};
  const revealRoom=()=>get('vrActivePanel')?.scrollIntoView?.({behavior:'smooth',block:'center'});
  const visible=()=>!doc.hidden&&get('komandoView')?.classList.contains('active-view');
@@ -123,7 +129,7 @@
  }
  function sync(){
   const t=token();
-  if(t!==owner){detach('',true);owner=t;context=null;roomListFailed=false;menuRoomCount=null;menuRoomCountFailed=false;createRequest=null;ownerTransfer=null;const form=get('vrCreateForm');if(form){form.hidden=true;form.reset();}get('vrMembers')?.replaceChildren();render();}
+  if(t!==owner){detach('',true);owner=t;context=null;roomListFailed=false;menuRoomCount=null;menuRoomCountFailed=false;createRequest=null;ownerTransfer=null;passwordRoomId='';const form=get('vrCreateForm');if(form){form.hidden=true;form.reset();}get('vrMembers')?.replaceChildren();render();}
   return t;
  }
  function updateMenuRoomCount(count,failed=false){
@@ -161,6 +167,12 @@
   else{const details=el('details',undefined,'vr-participant-details');details.append(el('summary',item.canClose?'Kelola peserta':'Lihat peserta'),participantRows(item));preview.append(details);}
   return preview;
  }
+ function roomPasswordForm(item){
+  const form=el('form',undefined,'vr-password-form'),field=el('div'),label=el('label','Sandi untuk bergabung','form-label'),input=el('input');
+  input.id='vrRoomPassword-'+item.id;input.className='form-control';input.type='password';input.minLength=12;input.maxLength=72;input.autocomplete='current-password';input.required=true;label.htmlFor=input.id;field.append(label,input);
+  const submit=el('button','Gabung dengan sandi','btn btn-primary');submit.type='submit';const cancel=button('Batal',()=>{passwordRoomId='';render();});
+  form.append(field,submit,cancel);form.addEventListener('submit',event=>{event.preventDefault();const password=input.value;input.value='';joinRoom(item,password);});return form;
+ }
  function render(){
   const list=get('vrRoomList'),panel=get('vrActivePanel'),create=get('vrCreate'),refreshBtn=get('vrRefresh');if(!list||!panel)return;
   socialUI();
@@ -169,22 +181,31 @@
   if(refreshBtn)refreshBtn.disabled=loading||busy;
   if(create){create.hidden=!context?.canCreate||!context.ready;create.disabled=!!active||busy;}
   const rooms=context?.rooms||[],count=menuRoomCount!==null||menuRoomCountFailed?menuRoomCount:context?rooms.length:null;
+  if(passwordRoomId&&!rooms.some(item=>item.id===passwordRoomId))passwordRoomId='';
   updateMenuRoomCount(count,menuRoomCountFailed||(!context&&roomListFailed));
   list.replaceChildren();
   if(!rooms.length)list.append(el('div',context?('Belum ada ruang. Buat ruang komunitas untuk tim.'):'Memeriksa ruang suara…','vr-empty'));
   for(const item of rooms){
    const card=el('article',undefined,'vr-card');if(active?.roomId===item.id)card.classList.add('vr-card-active');
-   const heading=el('div',undefined,'vr-card-heading'),title=el('h4',item.title,'h6 mb-0'),count=el('span',item.participants.length+' peserta · '+item.speakerSeats+' kursi','vr-count'),layout=el('span',item.layout==='grid'?'Grid':'Sorotan','vr-layout-badge');
-   heading.append(title,count,layout);card.append(heading,el('p',item.ownerName?'Pemilik: '+item.ownerName:item.participants.length?'Ruang sedang digunakan':'Ruang tersedia','small text-muted mb-2'),participants(item));
+   const privatePreview=item.privatePreview===true;
+   const heading=el('div',undefined,'vr-card-heading'),title=el('h4',item.title,'h6 mb-0'),count=el('span',privatePreview?'Ruang privat':item.participants.length+' peserta · '+item.speakerSeats+' kursi','vr-count'),layout=el('span',item.layout==='grid'?'Grid':'Sorotan','vr-layout-badge');
+   heading.append(title,count,layout);
+   card.append(heading,el('p',privatePreview?'Ruang dilindungi sandi. Daftar peserta hanya terlihat setelah berhasil bergabung.':item.ownerName?'Pemilik: '+item.ownerName:item.participants.length?'Ruang sedang digunakan':'Ruang tersedia','small text-muted mb-2'));
+   if(!privatePreview)card.append(participants(item));
    const actions=el('div',undefined,'vr-actions');
    if(active?.roomId===item.id){actions.append(el('span',(nativeRoom?nativeStateValue?.state==='active':!!room)?'Anda berada di ruang ini':'Sedang menyambungkan…','vr-live'));}
    else if(item.mySeat)actions.append(el('span','Sesi ruang sudah digunakan; tunggu sesi sebelumnya berakhir.','small text-muted'));
    else{
-    const join=button(item.blocked?'Akses ruang dibatasi':'Gabung ruang',()=>joinRoom(item),'btn btn-primary');
+    const join=button(item.blocked?'Akses ruang dibatasi':item.passwordProtected?(passwordRoomId===item.id?'Tutup':'Masukkan sandi'):'Gabung ruang',()=>{
+     if(item.passwordProtected){passwordRoomId=passwordRoomId===item.id?'':item.id;render();return;}
+     joinRoom(item);
+    },'btn btn-primary');
     join.disabled=item.blocked||!!active||busy||!context.ready||item.participants.length>=item.capacity;actions.append(join);
    }
    if(item.canClose){const close=button('Tutup ruang',()=>closeRoom(item),'btn btn-outline-danger');close.disabled=busy||!!active;actions.append(close);}
-   card.append(actions);communityControls(card,item);list.append(card);
+   card.append(actions);
+   if(item.passwordProtected&&passwordRoomId===item.id&&!item.blocked)card.append(roomPasswordForm(item));
+   communityControls(card,item);list.append(card);
   }
   panel.hidden=!active;
   if(active){
@@ -228,11 +249,19 @@
  function prime(){
   try{const C=root.AudioContext||root.webkitAudioContext;if(C&&!audioContext){audioContext=new C();audioContext.resume().catch(()=>{});}}catch{}
  }
- async function joinRoom(item){
+ async function joinRoom(item,password){
   const t=sync();if(!visible()||!context?.ready||active||busy||!t||item.blocked)return;
+  const protectedRoom=item.passwordProtected===true;
+  if(protectedRoom&&(!password||Array.from(password).length<12||!root.TextEncoder||new root.TextEncoder().encode(password).length>72)){status('Sandi ruang minimal 12 karakter dan maksimal 72 byte.');return;}
   const seat={roomId:item.id,requestId:root.crypto.randomUUID(),owner:t,title:item.title,connected:false};active=seat;busy=true;loading=false;
   if(root.GDAP_ANDROID_APP?.applicationId==='id.gdap.woabsensi.dev'&&root.GDAP_ANDROID_APP?.capabilities?.voiceRoomSessionOwner===1){
    nativeRoom=true;nativePending=seat;nativeStateValue={state:'connecting'};busy=false;render();status('Meminta izin mikrofon untuk menyambungkan Voice Room…');
+   if(protectedRoom){
+    try{await rpc('authorizeJoin',{roomId:seat.roomId,requestId:seat.requestId,password},t);}
+    catch(error){if(active===seat){passwordRoomId=item.id;detach(error.message,false);schedule();}return;}
+    if(t!==token()||active!==seat||!visible())return;
+   }
+   passwordRoomId='';
    root.location.href='gdapmigration://voice-room/join?roomId='+encodeURIComponent(seat.roomId)+'&requestId='+encodeURIComponent(seat.requestId)+'&title='+encodeURIComponent(seat.title);
    return;
   }
@@ -240,8 +269,9 @@
   prime();render();status('Meminta izin bergabung…');let candidate;
   try{
    const lk=await sdk();if(!current())return;
-   const keys=await rpc('join',{roomId:seat.roomId,requestId:seat.requestId},t);
+   const keys=await rpc('join',{roomId:seat.roomId,requestId:seat.requestId,...(protectedRoom?{password}:{})},t);
    if(!current()){rpc('leave',{roomId:seat.roomId,requestId:seat.requestId},t,true).catch(()=>{});return;}
+   passwordRoomId='';
    candidate=new lk.Room({adaptiveStream:true,dynacast:true,...(audioContext?{webAudioMix:{audioContext}}:{})});room=candidate;
    candidate.on(lk.RoomEvent.TrackSubscribed,(track,publication,participant)=>{
     if(!current()||room!==candidate)return;
@@ -266,7 +296,7 @@
    seat.connected=true;seat.canPublish=keys.canPublish===true;seat.speakerSeat=keys.speakerSeat;seat.identity=keys.identity;muted=true;busy=false;status(soundBlocked?'Tekan Aktifkan suara jika peserta belum terdengar.':seat.canPublish?'Terhubung sebagai pemegang kursi. Mikrofon tetap senyap.':'Terhubung sebagai pendengar. Tekan kursi kosong untuk mulai berbicara.');render();revealRoom();await refresh();
   }catch(e){
    if(candidate&&room!==candidate)candidate.disconnect().catch(()=>{});
-   if(current()){detach(e.message||'Belum dapat bergabung. Periksa jaringan.');schedule();}
+   if(current()){if(protectedRoom)passwordRoomId=item.id;detach(e.message||'Belum dapat bergabung. Periksa jaringan.');schedule();}
   }finally{if(current()){busy=false;render();schedule(active?.connected?8000:15000);}}
  }
  async function activateSound(){if(!room||!active?.connected)return;const candidate=room,run=epoch;try{await candidate.startAudio();if(run===epoch){soundBlocked=candidate.canPlaybackAudio===false;status(soundBlocked?'Browser masih memblokir suara.':'Suara ruang diaktifkan.');render();}}catch{if(run===epoch)status('Periksa izin suara browser.');}}
@@ -288,17 +318,21 @@
  async function leaveRoom(){if(!active)return;const seat=active; if(nativeRoom){root.location.href='gdapmigration://voice-room/leave?roomId='+encodeURIComponent(seat.roomId);status('Menutup sesi Voice Room…');return;}detach('Keluar dari ruang. Audio dihentikan.',false);status('Menyelesaikan sesi ruang…');const run=epoch;let confirmed=false;try{await rpc('leave',{roomId:seat.roomId,requestId:seat.requestId},seat.owner,true);confirmed=true;}catch{}if(run===epoch){status(confirmed?'Anda telah keluar.':'Audio lokal berhenti. Server akan membersihkan sesi.');await refresh();}}
  function openCreate(){
   if(!context?.canCreate||creating||active||busy)return;const form=get('vrCreateForm'),members=get('vrMembers');form.hidden=!form.hidden;if(form.hidden)return;
-  members.replaceChildren(el('p','Semua anggota dapat bergabung sebagai pendengar dan menekan kursi kosong untuk naik.','text-muted small'));
+  members.replaceChildren(el('p','Sandi bersifat opsional. Jika diisi, bagikan hanya kepada orang yang Anda izinkan.','text-muted small'));
   get('vrTitle')?.focus();
  }
  async function createRoom(event){
   event.preventDefault();const t=sync();if(!context?.canCreate||creating||busy||active||!visible())return;
   const fields={title:get('vrTitle').value.trim(),speakerSeats:Number(get('vrCapacity').value),layout:get('vrLayout').value};
+  const password=get('vrPassword')?.value||'';
   if(!fields.title){status('Masukkan nama ruang.');return;}
   if(!Number.isInteger(fields.speakerSeats)||fields.speakerSeats<1||fields.speakerSeats>20){status('Jumlah kursi harus 1 sampai 20.');return;}
-  const serialized=JSON.stringify(fields);if(createRequest?.serialized!==serialized)createRequest={serialized,id:root.crypto.randomUUID()};
+  if(password&&(Array.from(password).length<12||!root.TextEncoder||new root.TextEncoder().encode(password).length>72)){status('Sandi ruang minimal 12 karakter dan maksimal 72 byte.');return;}
+  let fingerprint;
+  try{fingerprint=JSON.stringify(fields)+':'+await passwordFingerprint(password);}catch(error){status(error.message);return;}
+  if(createRequest?.fingerprint!==fingerprint)createRequest={fingerprint,id:root.crypto.randomUUID()};
   creating=true;const run=epoch;get('vrCreateSubmit').disabled=true;status('Membuat Voice Room…');
-  try{const data=await rpc('create',{...fields,requestId:createRequest.id},t);if(run!==epoch||t!==token())return;context=data;createRequest=null;get('vrCreateForm').reset();get('vrCreateForm').hidden=true;status('Ruang berhasil dibuat. Anggota dapat memilih kursi kosong untuk berbicara.');render();}
+  try{const data=await rpc('create',{...fields,requestId:createRequest.id,...(password?{password}:{})},t);if(run!==epoch||t!==token())return;context=data;createRequest=null;get('vrCreateForm').reset();get('vrCreateForm').hidden=true;status('Ruang berhasil dibuat. Anggota dapat memilih kursi kosong untuk berbicara.');render();}
   catch(e){if(run===epoch)status(e.message+' Isian dipertahankan.');}
   finally{if(run===epoch){creating=false;get('vrCreateSubmit').disabled=false;schedule();}}
  }
@@ -417,7 +451,7 @@
  doc.addEventListener('DOMContentLoaded',()=>{
   socialUI();
   get('vrRefresh')?.addEventListener('click',refresh);get('vrCreate')?.addEventListener('click',openCreate);
-  get('vrCreateForm')?.addEventListener('submit',createRoom);get('vrCreateCancel')?.addEventListener('click',()=>{get('vrCreateForm').hidden=true;});
+  get('vrCreateForm')?.addEventListener('submit',createRoom);get('vrCreateCancel')?.addEventListener('click',()=>{get('vrPassword').value='';get('vrCreateForm').hidden=true;});
   get('vrMute')?.addEventListener('click',toggleMic);get('vrSound')?.addEventListener('click',activateSound);get('vrLeave')?.addEventListener('click',leaveRoom);
  });
  doc.addEventListener('visibilitychange',()=>{if(doc.hidden)suspend();else if(visible())refresh();});
