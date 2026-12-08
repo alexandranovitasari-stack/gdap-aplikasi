@@ -2,7 +2,7 @@ import test from 'node:test';import assert from 'node:assert/strict';import fs f
 const source=await fs.readFile(new URL('../web/voice-calls.js',import.meta.url),'utf8');
 class Element{constructor(tag='div'){this.tag=tag;this.children=[];this.events={};this.value='';}setAttribute(){}addEventListener(name,fn){this.events[name]=fn;}append(...items){this.children.push(...items);}replaceChildren(...items){this.children=items;}get firstChild(){return this.children[0];}remove(){this.removed=true;}set innerHTML(_){assert.fail('Untrusted HTML');}}
 const call={id:'11111111-1111-4111-8111-111111111111',peer:{id:'22222222-2222-4222-8222-222222222222',name:'<img onerror=alert(1)>'},state:'accepted',direction:'incoming',canControl:true};
-function setup({ready=true,state=call,handle,microphone,playback,cueBlocked=false,disconnectMedia,ringDenied=false,canPlaybackAudio,audioContext=false,contacts=[{id:call.peer.id,name:'Rekan',role:'Teknisi',availability:'available'}]}={}){let session='a'.repeat(64);const elements=new Map(['voiceStatus','voiceDial','voiceDialForm','voiceContact','voiceHistory','voiceRefresh','voiceDirectorySearch','voiceDirectoryStatus','voiceDirectoryList','voiceHistoryRefresh'].map(id=>[id,new Element()])),events={},requests=[],timers=new Map(),rooms=[],sounds=[],contexts=[];let next=0;
+function setup({ready=true,state=call,handle,microphone,playback,cueBlocked=false,disconnectMedia,ringDenied=false,canPlaybackAudio,audioContext=false,contacts=[{id:call.peer.id,name:'Rekan',role:'Teknisi',availability:'reachable'}]}={}){let session='a'.repeat(64);const elements=new Map(['voiceStatus','voiceDial','voiceDialForm','voiceContact','voiceHistory','voiceRefresh','voiceDirectorySearch','voiceDirectoryStatus','voiceDirectoryList','voiceHistoryRefresh'].map(id=>[id,new Element()])),events={},requests=[],timers=new Map(),rooms=[],sounds=[],contexts=[];let next=0;
  class Audio{constructor(src){this.src=src;this.plays=0;sounds.push(this);}load(){}pause(){this.paused=true;}async play(){this.plays++;if(this.src.includes('gdap-connect')?ringDenied:cueBlocked)throw Error('NotAllowedError');}}
  class Context{constructor(){this.state='suspended';contexts.push(this);}async resume(){this.state='running';}async close(){this.state='closed';}}
  class Room{constructor(options){this.options=options;this.canPlaybackAudio=canPlaybackAudio;this.events={};this.mic=[];this.localParticipant={setMicrophoneEnabled:async value=>{this.mic.push(value);await microphone?.(value);}};rooms.push(this);}on(name,fn){this.events[name]=fn;return this;}async connect(...args){this.connection=args;}disconnect(){this.disconnected=true;this.events.disconnected?.();return disconnectMedia?.();}async startAudio(){await playback?.();}}
@@ -28,8 +28,8 @@ test('native audio uses a gesture link without a browser token or microphone and
 test('native gate must be explicitly enabled and native state shows control in APK',async()=>{const h=setup();h.root.GDAP_NATIVE_VOICE=true;await h.root.GDAP_VOICE.load();assert.equal(h.find('Audio APK belum diaktifkan').disabled,true);h.root.GDAP_VOICE.nativeState({id:call.id,state:'active',muted:false});assert.equal(h.find('Kontrol panggilan APK').href,'gdapmigration://voice/controls');assert.equal(h.rooms.length,0);h.root.GDAP_VOICE.nativeState({id:call.id,state:'ended'});assert.equal(h.find('Kontrol panggilan APK'),undefined);});
 
 test('dial authorizes only that browser call; audio waits for acceptance and connects once',async()=>{
- let started=false,accepted=false;const outgoing={...call,direction:'outgoing'};
- const h=setup({handle:body=>{if(body.method==='startVoiceCall'){started=true;return {...outgoing,state:'ringing'};}if(body.method==='pollVoiceCalls')return {mediaEnabled:true,calls:started?[{...outgoing,state:accepted?'accepted':'ringing'}]:[]};}});
+ let started=false,accepted=false;const outgoing={...call,direction:'outgoing'},contacts=[{id:call.peer.id,name:'Rekan',role:'Teknisi',availability:'reachable'}];
+ const h=setup({contacts,handle:body=>{if(body.method==='startVoiceCall'){started=true;return {...outgoing,state:'ringing'};}if(body.method==='pollVoiceCalls')return {mediaEnabled:true,calls:started?[{...outgoing,state:accepted?'accepted':'ringing'}]:[],contacts};}});
  await h.root.GDAP_VOICE.load();h.elements.get('voiceContact').value=call.peer.id;
  await h.elements.get('voiceDialForm').events.submit({preventDefault(){}});assert.equal(h.rooms.length,0);assert(!h.requests.some(r=>r.method==='getVoiceCallToken'));
  accepted=true;await [...h.timers.values()][0]();await new Promise(setImmediate);
@@ -37,17 +37,44 @@ test('dial authorizes only that browser call; audio waits for acceptance and con
  await [...h.timers.values()][0]();await new Promise(setImmediate);assert.equal(h.requests.filter(r=>r.method==='getVoiceCallToken').length,1);
 });
 test('directory searches safe contact text and starts a call only for a listed active contact',async()=>{
- const contacts=[{id:'33333333-3333-4333-8333-333333333333',name:'Ayu <Teknisi>',role:'NOC',availability:'available'},{id:call.peer.id,name:'Rekan',role:'Teknisi',availability:'busy'}];
+ const contacts=[{id:'33333333-3333-4333-8333-333333333333',name:'Ayu <Teknisi>',role:'NOC',availability:'reachable'},{id:call.peer.id,name:'Rekan',role:'Teknisi',availability:'busy'}];
  const outgoing={...call,peer:{id:contacts[0].id,name:contacts[0].name},direction:'outgoing',state:'ringing'};
- const h=setup({state:null,contacts,handle:body=>body.method==='startVoiceCall'?outgoing:body.method==='pollVoiceCalls'?{mediaEnabled:true,calls:[]}:undefined});
+ const h=setup({state:null,contacts,handle:body=>body.method==='startVoiceCall'?outgoing:body.method==='pollVoiceCalls'?{mediaEnabled:true,calls:[],contacts}:undefined});
  await h.root.GDAP_VOICE.load();const list=h.elements.get('voiceDirectoryList');
- assert.equal(list.children.length,2);assert.equal(list.children[0].children[1].textContent,'Dapat dihubungi');assert.equal(list.children[1].children[1].textContent,'Sedang ada panggilan');assert.equal(list.children[1].children[2].disabled,true);
+ assert.equal(list.children.length,2);assert.equal(list.children[0].children[1].textContent,'Dapat dihubungi');assert.equal(list.children[1].children[1].textContent,'Sedang sibuk');assert.equal(list.children[1].children[2].disabled,true);
  h.elements.get('voiceDirectorySearch').value='noc';h.elements.get('voiceDirectorySearch').events.input();
  assert.equal(list.children.length,1);assert.equal(list.children[0].children[0].children[0].textContent,'Ayu <Teknisi>');assert.equal(list.children[0].children[1].textContent,'Dapat dihubungi');
  await list.children[0].children[2].events.click();
  assert.equal(h.requests.find(request=>request.method==='startVoiceCall').args[0].target,contacts[0].id);
  h.elements.get('voiceDirectorySearch').value='<Teknisi>';h.elements.get('voiceDirectorySearch').events.input();assert.equal(list.children.length,1);assert.equal(list.children[0].children[0].children[0].textContent,'Ayu <Teknisi>');
  h.setToken('b'.repeat(64));h.root.GDAP_VOICE.sync();assert.equal(list.children.length,0);
+});
+test('directory is reachable only from confirmed current server status and disables offline or legacy states',async()=>{
+ const contacts=[
+  {id:'33333333-3333-4333-8333-333333333333',name:'Online',role:'Teknisi',availability:'reachable'},
+  {id:'44444444-4444-4444-8444-444444444444',name:'Offline',role:'Teknisi',availability:'offline'},
+  {id:'55555555-5555-4555-8555-555555555555',name:'Legacy status',role:'Teknisi',availability:'available'}
+ ];
+ const h=setup({state:null,contacts,handle:body=>body.method==='pollVoiceCalls'?{mediaEnabled:true,calls:[],contacts}:undefined});
+ await h.root.GDAP_VOICE.load();const list=h.elements.get('voiceDirectoryList');
+ assert.equal(list.children[0].children[1].textContent,'Dapat dihubungi');assert.equal(list.children[0].children[2].disabled,false);
+ assert.equal(list.children[1].children[1].textContent,'Tidak dapat dihubungi');assert.equal(list.children[1].children[2].disabled,true);
+ assert.equal(list.children[2].children[1].textContent,'Status belum diketahui');assert.equal(list.children[2].children[2].disabled,true);
+ assert.equal(h.elements.get('voiceContact').children[2].disabled,true);assert.equal(h.elements.get('voiceContact').children[3].disabled,true);
+ await list.children[1].children[2].events.click();assert(!h.requests.some(request=>request.method==='startVoiceCall'));
+});
+test('poll refreshes directory statuses and disables newly unreachable dial options',async()=>{
+ const contacts=[{id:'33333333-3333-4333-8333-333333333333',name:'Ayu',role:'Teknisi',availability:'reachable'}];
+ const h=setup({state:null,contacts,handle:body=>body.method==='pollVoiceCalls'?{mediaEnabled:true,calls:[],contacts:contacts.map(user=>({...user,availability:'offline'}))}:undefined});
+ await h.root.GDAP_VOICE.load();const list=h.elements.get('voiceDirectoryList');
+ assert.equal(list.children[0].children[1].textContent,'Tidak dapat dihubungi');assert.equal(list.children[0].children[2].disabled,true);
+ assert.equal(h.elements.get('voiceContact').children[1].disabled,true);
+});
+test('poll without confirmed statuses clears stale reachable state',async()=>{
+ const contacts=[{id:'33333333-3333-4333-8333-333333333333',name:'Ayu',role:'Teknisi',availability:'reachable'}];
+ const h=setup({state:null,contacts,handle:body=>body.method==='pollVoiceCalls'?{mediaEnabled:true,calls:[]}:undefined});
+ await h.root.GDAP_VOICE.load();const list=h.elements.get('voiceDirectoryList');
+ assert.equal(list.children[0].children[1].textContent,'Status belum diketahui');assert.equal(list.children[0].children[2].disabled,true);
 });
 test('permission denial leaves manual recovery and never retries microphone from polling',async()=>{
  let accepted=false;const h=setup({microphone:()=>{throw Error('NotAllowedError');},handle:body=>{if(body.method==='acceptVoiceCall'){accepted=true;return call;}if(body.method==='pollVoiceCalls')return {mediaEnabled:true,calls:[{...call,state:accepted?'accepted':'ringing'}]};}});

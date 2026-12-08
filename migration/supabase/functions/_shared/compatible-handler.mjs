@@ -368,6 +368,7 @@ export function createCompatibleHandler({supabaseUrl,serverKey,origins=[],fetchI
    return respond(200,{ok:true,data:result});
   }catch(error){
    if(error.dbCode==='55000')return fail(503,'VOICE_NOT_READY','Telepon internal masih disiapkan.');
+   if(error.dbCode==='PT410'&&method==='startVoiceCall')return fail(409,'RECIPIENT_UNREACHABLE','Penerima sedang tidak dapat dihubungi. Status telepon diperbarui otomatis.');
    if(error.dbCode==='22023'&&['getVoiceCallContext','pollVoiceCalls','getVoiceCallHistory','startVoiceCall','acceptVoiceCall','declineVoiceCall','endVoiceCall','heartbeatVoiceCall','getVoiceCall'].includes(method))return fail(400,'VALIDATION','Panggilan atau penerima tidak valid. Muat ulang daftar panggilan.');
    if(error.code==='RATE_LIMIT')return fail(429,error.code,error.message);
    if(error.code==='LOGIN_FAILED')return fail(401,error.code,error.message);

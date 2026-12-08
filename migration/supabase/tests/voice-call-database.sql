@@ -36,13 +36,21 @@ begin
  result:=public.gdap_voice_call(a,'context');perform pg_temp.check_true(result->>'signallingEnabled'='true' and result::text not like '%apiSecret%' and result::text not like '%token_hash%','context safe');checks:=checks+1;
  perform pg_temp.check_true(
   (select count(*) from jsonb_array_elements(result->'contacts'))=(select count(*)-1 from gdap_private.accounts where active)
-  and exists(select 1 from jsonb_array_elements(result->'contacts') item where item->>'id'='caca0000-0000-4000-8000-000000000002' and item->>'availability'='available')
-   and exists(select 1 from jsonb_array_elements(result->'contacts') item where item->>'id'='caca0000-0000-4000-8000-000000000003' and item->>'availability'='available')
+  and exists(select 1 from jsonb_array_elements(result->'contacts') item where item->>'id'='caca0000-0000-4000-8000-000000000002' and item->>'availability'='offline')
+   and exists(select 1 from jsonb_array_elements(result->'contacts') item where item->>'id'='caca0000-0000-4000-8000-000000000003' and item->>'availability'='offline')
    and not exists(select 1 from jsonb_array_elements(result->'contacts') item where item->>'id'='caca0000-0000-4000-8000-000000000004'),
-  'all active accounts appear in directory with non-busy status');checks:=checks+1;
+  'active accounts without a live call endpoint are offline');checks:=checks+1;
   perform pg_temp.reject_sql(format('select public.gdap_voice_call(%L,''start'',%L)',a,jsonb_build_object('target','caca0000-0000-4000-8000-000000000004','requestId',gen_random_uuid())),'55000');checks:=checks+1;
  perform pg_temp.reject_sql(format('select public.gdap_voice_call(%L,''start'',%L)',a,jsonb_build_object('target','caca0000-0000-4000-8000-000000000001','requestId',gen_random_uuid())),'22023');checks:=checks+1;
  perform pg_temp.reject_sql(format('select public.gdap_voice_call(%L,''context'',''{"caller":"forged"}'')',a),'22023');checks:=checks+1;
+ update gdap_private.configuration set value=value||'{"mediaEnabled":true}' where key='voice_calls';
+ perform public.gdap_voice_call(b,'context');
+ result:=public.gdap_voice_call(a,'context');
+ perform pg_temp.check_true(
+  (select item->>'availability' from jsonb_array_elements(result->'contacts') item where item->>'id'='caca0000-0000-4000-8000-000000000002')='reachable'
+  and (select item->>'availability' from jsonb_array_elements(result->'contacts') item where item->>'id'='caca0000-0000-4000-8000-000000000003')='offline',
+  'a fresh telephony session alone is reachable');
+ perform pg_temp.reject_sql(format('select public.gdap_voice_call(%L,''start'',%L)',a,jsonb_build_object('target','caca0000-0000-4000-8000-000000000003','requestId',gen_random_uuid())),'PT410');checks:=checks+1;
  req:=gen_random_uuid();result:=public.gdap_voice_call(a,'start',jsonb_build_object('target','caca0000-0000-4000-8000-000000000002','requestId',req));id_value:=(result->>'id')::uuid;
  perform pg_temp.check_true(result->>'state'='ringing' and result->>'direction'='outgoing' and not(result ? 'caller_session') and not(result ? 'room') and result::text not like '%'||a||'%','safe ringing');checks:=checks+1;
  result:=public.gdap_voice_call(c,'context');perform pg_temp.check_true(

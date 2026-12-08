@@ -18,7 +18,7 @@ test('voice signalling rejects forged identities, grants, provider secrets, inva
  assert.equal(calls.length,0);assert.equal((await run(request('getVoiceCallToken',[{id,grants:['roomAdmin']}]))).status,400);
 });
 test('voice signalling returns safe readiness/auth/conflict errors without internal detail',async()=>{
- for(const [code,status] of [['55000',503],['42501',403],['28000',401],['PT409',409],['53300',429],['22023',400]]){
+ for(const [code,status] of [['55000',503],['42501',403],['28000',401],['PT409',409],['PT410',409],['53300',429],['22023',400]]){
   const {run}=fixture(code),response=await run(request('startVoiceCall',[{target:id,requestId:id}]));assert.equal(response.status,status);assert.doesNotMatch(await response.text(),/INTERNAL SECRET|server-only/);
  }
 });
