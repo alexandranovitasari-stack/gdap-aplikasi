@@ -66,9 +66,11 @@ html=html.replace('command-center.js?v=20261129','command-center.js?v=20261129-a
 const voiceEnd=html.lastIndexOf('</body>');
 // The channel controls are inert unless the assembled entry page loads this
 // controller. Fingerprint both assets so a published fix replaces cached code.
+const voiceRevision=hash(await readFile(path.join(root,'web/voice-rooms.js'),'utf8')).slice(0,16);
+const voiceStyleRevision=hash(await readFile(path.join(root,'web/voice-rooms.css'),'utf8')).slice(0,16);
 const walkieRevision=hash(await readFile(path.join(root,'web/walkie-rooms.js'),'utf8')).slice(0,16);
 const walkieStyleRevision=hash(await readFile(path.join(root,'web/walkie-rooms.css'),'utf8')).slice(0,16);
-html=html.slice(0,voiceEnd)+'<script src="./voice-calls.js?v=20261130-team-directory"></script><script src="./voice-rooms.js?v=20261202-room-owner-controls"></script><link rel="stylesheet" href="./voice-rooms.css?v=20261202-room-owner-controls"><link rel="stylesheet" href="./voice-calls.css?v=20261130-team-directory"><script src="./apk-update-policy.js?v=20261129"></script><script src="./apk-updates.js?v=20261129"></script>'+html.slice(voiceEnd);
+html=html.slice(0,voiceEnd)+'<script src="./voice-calls.js?v=20261130-team-directory"></script><script src="./voice-rooms.js?v='+voiceRevision+'"></script><link rel="stylesheet" href="./voice-rooms.css?v='+voiceStyleRevision+'"><link rel="stylesheet" href="./voice-calls.css?v=20261130-team-directory"><script src="./apk-update-policy.js?v=20261129"></script><script src="./apk-updates.js?v=20261129"></script>'+html.slice(voiceEnd);
 const walkieEnd=html.lastIndexOf('</body>');
 html=html.slice(0,walkieEnd)+'<script src="./walkie-rooms.js?v='+walkieRevision+'"></script><link rel="stylesheet" href="./walkie-rooms.css?v='+walkieStyleRevision+'">\n'+html.slice(walkieEnd);
 await writeFile(path.join(root,'web/index.html'),html);

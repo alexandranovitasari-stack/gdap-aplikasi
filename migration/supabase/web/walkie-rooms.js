@@ -4,6 +4,7 @@
  const endpoint=()=>root.GDAP_CONFIG.rpcUrl.replace(/\/gdap-compatible$/,'/gdap-voice-rooms');
  let owner='',epoch=0,context=null,active=null,room=null,loading=false,creating=false,busy=false,timer,sdkPromise,audioContext,muted=true,soundBlocked=false,createRequest=null,ptt=false,keyboardPttHeld=false,pointerPttHeld=false,buttonSpaceHeld=false,pttQueue=Promise.resolve(),floor=false,nativeRoom=false,nativePending=null,nativeStateValue=null,loadError='';
  let publisherRoom=null,preparedPublisher=null,burstId='',pressVersion=0,floorTimer=null,standbyButton=null,localCall=false;
+ function menuCount(count){const badge=get('walkieCount');if(badge){if(count===null)badge.hidden=true;else{badge.textContent=String(count);badge.hidden=count===0;badge.setAttribute('aria-label','Jumlah kanal Walkie Talkie: '+count);}}root.GDAP_COMMUNICATION_BADGES?.set('walkie',count);}
  const el=(tag,text,classes='')=>{const e=doc.createElement(tag);e.className=classes;if(text!==undefined)e.textContent=text;return e;};
  const button=(text,fn,cls='btn btn-outline-primary')=>{const b=el('button',text,cls);b.type='button';b.addEventListener('click',fn);return b;};
  const status=value=>{const e=get('walkieStatus');if(e)e.textContent=value;};
@@ -47,7 +48,7 @@
  }
  function sync(){
   const t=token();
-  if(t!==owner){detach('',true);owner=t;context=null;loadError='';createRequest=null;localCall=false;const form=get('walkieCreateForm');if(form){form.hidden=true;form.reset();}render();}
+  if(t!==owner){detach('',true);owner=t;context=null;loadError='';createRequest=null;localCall=false;menuCount(null);const form=get('walkieCreateForm');if(form){form.hidden=true;form.reset();}render();}
   return t;
  }
  function schedule(delay=15000){root.clearTimeout(timer);if(owner===token()&&owner&&visible())timer=root.setTimeout(()=>refresh(),delay);}
@@ -69,7 +70,7 @@
   const list=get('walkieRoomList'),panel=get('walkieActivePanel'),create=get('walkieCreate'),refreshBtn=get('walkieRefresh');if(!list||!panel)return;
   if(refreshBtn)refreshBtn.disabled=loading||busy;
   if(create){create.hidden=!context?.canCreate;create.disabled=!context?.ready||!!active||busy;}
-  const rooms=context?.rooms||[];list.replaceChildren();
+  const rooms=context?.rooms||[];if(context)menuCount(rooms.length);list.replaceChildren();
   if(!rooms.length){
    if(context)list.append(el('div',context.ready?'Belum ada kanal. Tekan Buat kanal, lalu ajak rekan bergabung.':'Belum ada kanal yang dapat digunakan. Pembuatan kanal tersedia setelah layanan siap.','walkie-empty'));
    else if(loading)list.append(el('div','Memeriksa ruang Walkie Talkie…','walkie-empty'));

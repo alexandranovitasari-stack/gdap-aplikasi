@@ -64,8 +64,9 @@ class Element{
 }
 function fixture({native=false,talkGrant=true,speakerName='',handle,fromBuiltPage=false,preparation=false}={}){
  let session='a'.repeat(64),heldBurst='';
- const ids=['komandoView','walkieRoomList','walkieActivePanel','walkieCreate','walkieRefresh','walkieCreateForm','walkieTitleInput','walkieCreateSubmit','walkieStatus','walkieAudio','walkieActiveName','walkieActiveState','walkiePtt','walkieSound','walkieLeave','walkieCreateCancel'];
+ const ids=['komandoView','walkieRoomList','walkieActivePanel','walkieCount','walkieCreate','walkieRefresh','walkieCreateForm','walkieTitleInput','walkieCreateSubmit','walkieStatus','walkieAudio','walkieActiveName','walkieActiveState','walkiePtt','walkieSound','walkieLeave','walkieCreateCancel'];
  const elements=new Map(ids.map(value=>[value,new Element()])),docEvents={},requests=[],timers=[],rooms=[];
+ elements.get('walkieCount').hidden=true;
  elements.get('walkieCreateForm').hidden=true;
  const participant=speakerName?{identity:requestId,name:speakerName,connected:true,speaking:true}:null;
  const data={me:requestId,ready:true,canCreate:true,rooms:[{id,title:'Team Channel',roomMode:'walkie',capacity:50,canClose:true,participants:participant?[participant]:[],speaker:speakerName?{identity:requestId,name:speakerName}:null,mySeat:null}]};
@@ -100,6 +101,10 @@ function fixture({native=false,talkGrant=true,speakerName='',handle,fromBuiltPag
  return {root,doc,docEvents,elements,requests,rooms,data,timers,find:text=>[...elements.values()].flatMap(all).find(element=>element.textContent===text)};
 }
 
+test('Walkie menu badge shows number of available channels',async()=>{
+ const app=fixture();await app.root.GDAP_WALKIE_ROOMS.load();
+ assert.equal(app.elements.get('walkieCount').textContent,'1');assert.equal(app.elements.get('walkieCount').hidden,false);
+});
 test('published entry page loads Walkie controls and Muat kanal enables channel creation',async()=>{
  assert.match(builtPage,/<script src="\.\/walkie-rooms\.js\?v=[a-f0-9]{16}"><\/script>/);
  assert.match(builtPage,/<link rel="stylesheet" href="\.\/walkie-rooms\.css\?v=[a-f0-9]{16}">/);

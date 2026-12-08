@@ -3,38 +3,42 @@
  const doc=root.document,get=id=>doc.getElementById(id),token=()=>root.localStorage.getItem('gdap_web_token')||'';
  const endpoint=()=>root.GDAP_CONFIG.rpcUrl.replace(/\/gdap-compatible$/,'/gdap-voice-rooms');
  let owner='',epoch=0,context=null,active=null,room=null,loading=false,creating=false,busy=false,timer,sdkPromise,audioContext,muted=true,soundBlocked=false,speakers=new Set(),createRequest=null,nativeRoom=false,nativePending=null,nativeStateValue=null;
+ function menuCount(count){const badge=get('voiceRoomCount');if(badge){if(count===null)badge.hidden=true;else{badge.textContent=String(count);badge.hidden=count===0;badge.setAttribute('aria-label','Jumlah ruang Voice Room: '+count);}}root.GDAP_COMMUNICATION_BADGES?.set('voiceRooms',count);}
  const el=(tag,text,classes='')=>{const e=doc.createElement(tag);e.className=classes;if(text!==undefined)e.textContent=text;return e;};
  const button=(text,fn,cls='btn btn-outline-primary')=>{const b=el('button',text,cls);b.type='button';b.addEventListener('click',fn);return b;};
  const status=(value)=>{const e=get('vrStatus');if(e)e.textContent=value;};
  const revealRoom=()=>get('vrActivePanel')?.scrollIntoView?.({behavior:'smooth',block:'center'});
  const visible=()=>!doc.hidden&&get('komandoView')?.classList.contains('active-view');
- let cameraOn=false,cameraBusy=false,chatTimer,chatRoom='',chatOwner='',chatSending=false,chatRequest=null,chatLoading=false,chatRun=0,chatMore=false,chatSignature='',chatCanModerate=false,chatRevision=null,ownerTransfer=null;
- const videoTiles=new Map(),chatMessages=new Map();
+ let cameraOn=false,cameraBusy=false,chatTimer,chatRoom='',chatOwner='',chatSending=false,chatRequest=null,chatLoading=false,chatRun=0,chatMore=false,chatSignature='',chatCanModerate=false,chatRevision=null,ownerTransfer=null,activePanel=null,chatPanel=null,chatMessagesElement=null,chatInputElement=null,chatMoreButton=null;
+ const videoTiles=new Map(),videoSlots=new Map(),chatMessages=new Map();
+ const seatSlotKey=(roomId,seat)=>roomId+':'+seat;
  function socialUI(){
-  const panel=get('vrActivePanel');if(!panel||get('vrChat'))return;
+  const panel=activePanel||get('vrActivePanel');if(!panel||chatPanel)return;activePanel=panel;
   const actions=el('div',undefined,'vr-actions mt-3');
   const camera=button('Aktifkan kamera',toggleCamera);camera.id='vrCamera';camera.setAttribute('aria-pressed','false');
   const nativeVideo=button('Buka video ruang',()=>{if(active?.connected&&nativeRoom)nativeCommand('video',active.roomId);});nativeVideo.id='vrNativeVideo';nativeVideo.hidden=true;
-  actions.append(camera,nativeVideo);const videos=el('div',undefined,'vr-videos');videos.id='vrVideos';videos.setAttribute('aria-label','Video peserta');panel.append(actions,el('p','Kamera hanya untuk pemegang kursi dan awalnya mati. Perbesar atau perkecil video sesuai kebutuhan.','small text-muted mt-2'),videos);
-  const chat=el('section',undefined,'vr-chat');chat.id='vrChat';chat.setAttribute('aria-label','Chat umum ruang');
-  const heading=el('h5','Chat ruang','h6'),more=button('Pesan sebelumnya',()=>loadChat(true));more.id='vrChatMore';more.hidden=true;
-  const messages=el('div',undefined,'vr-messages');messages.id='vrMessages';messages.setAttribute('role','log');messages.setAttribute('aria-label','Pesan ruang');
+  actions.append(camera,nativeVideo);panel.append(actions);
+  const chat=el('section',undefined,'vr-chat');chat.id='vrChat';chat.setAttribute('aria-label','Chat umum ruang');chatPanel=chat;
+  const heading=el('h5','Chat ruang','h6'),more=button('Pesan sebelumnya',()=>loadChat(true));more.id='vrChatMore';more.hidden=true;chatMoreButton=more;
+  const messages=el('div',undefined,'vr-messages');messages.id='vrMessages';messages.setAttribute('role','log');messages.setAttribute('aria-label','Pesan ruang');chatMessagesElement=messages;
   const state=el('p','Pesan hanya tersedia bagi peserta di ruang ini.','small text-muted');state.id='vrChatStatus';state.setAttribute('role','status');
-  const form=el('form',undefined,'vr-chat-compose'),label=el('label','Pesan','visually-hidden'),input=el('textarea');form.id='vrChatForm';input.id='vrChatInput';input.className='form-control';input.rows=2;input.maxLength=2000;input.placeholder='Tulis pesan ke semua peserta ruang…';label.htmlFor=input.id;
+  const form=el('form',undefined,'vr-chat-compose'),label=el('label','Pesan','visually-hidden'),input=el('textarea');form.id='vrChatForm';input.id='vrChatInput';input.className='form-control';input.rows=2;input.maxLength=2000;input.placeholder='Tulis pesan ke semua peserta ruang…';label.htmlFor=input.id;chatInputElement=input;
   const send=el('button','Kirim','btn btn-primary');send.type='submit';send.id='vrChatSend';form.append(label,input,send);form.addEventListener('submit',sendChat);
   chat.append(heading,more,messages,state,form);panel.append(chat);
  }
  function clearSocial(){
   root.clearTimeout(chatTimer);chatRun++;chatRoom='';chatOwner='';chatSending=false;chatRequest=null;chatLoading=false;chatSignature='';chatCanModerate=false;chatRevision=null;chatMessages.clear();
-  get('vrMessages')?.replaceChildren();if(get('vrChatInput'))get('vrChatInput').value='';
-  for(const tile of videoTiles.values())tile.remove();videoTiles.clear();cameraOn=false;cameraBusy=false;
+  chatMessagesElement?.replaceChildren();if(chatInputElement)chatInputElement.value='';
+  for(const entry of videoTiles.values())entry.tile.remove();videoTiles.clear();videoSlots.clear();cameraOn=false;cameraBusy=false;
  }
  function renderSocial(){
   socialUI();const ready=!!active?.connected&&!busy;
+  if(chatPanel)chatPanel.hidden=!active?.connected;
   const currentRoom=context?.rooms?.find(item=>item.id===active?.roomId);
   if(currentRoom&&chatCanModerate&&!currentRoom.canClose){chatCanModerate=false;chatSignature='';showMessages();}
-  if(get('vrCamera')){get('vrCamera').hidden=nativeRoom;get('vrCamera').disabled=!ready||!active?.canPublish||cameraBusy;get('vrCamera').textContent=cameraOn?'Matikan kamera':'Aktifkan kamera';get('vrCamera').setAttribute('aria-pressed',String(cameraOn));}
-  if(get('vrNativeVideo')){get('vrNativeVideo').hidden=!nativeRoom;get('vrNativeVideo').disabled=!ready||root.GDAP_ANDROID_APP?.capabilities?.roomVideo!==1;get('vrNativeVideo').textContent=root.GDAP_ANDROID_APP?.capabilities?.roomVideo===1?'Buka video ruang':'Perbarui APK untuk video ruang';}
+  const hasChair=active?.canPublish===true&&Number.isInteger(active.speakerSeat);
+  if(get('vrCamera')){get('vrCamera').hidden=nativeRoom||!hasChair;get('vrCamera').disabled=!ready||!hasChair||cameraBusy;get('vrCamera').textContent=cameraOn?'Matikan kamera':'Aktifkan kamera';get('vrCamera').setAttribute('aria-pressed',String(cameraOn));}
+  if(get('vrNativeVideo')){get('vrNativeVideo').hidden=!nativeRoom||!hasChair;get('vrNativeVideo').disabled=!ready||root.GDAP_ANDROID_APP?.capabilities?.roomVideo!==1;get('vrNativeVideo').textContent=root.GDAP_ANDROID_APP?.capabilities?.roomVideo===1?'Buka video ruang':'Perbarui APK untuk video ruang';}
   if(get('vrChatSend'))get('vrChatSend').disabled=!ready||chatSending;
   if(active?.connected&&(chatRoom!==active.roomId||chatOwner!==active.owner)){
    if(chatRoom)clearSocial();chatRoom=active.roomId;chatOwner=active.owner;loadChat();
@@ -42,7 +46,7 @@
  }
  function messageStatus(text){if(get('vrChatStatus'))get('vrChatStatus').textContent=text;}
  function showMessages(older=false){
-  const list=get('vrMessages');if(!list)return;const messages=[...chatMessages.values()].sort((a,b)=>BigInt(a.id)<BigInt(b.id)?-1:1),signature=JSON.stringify([chatCanModerate,messages]);if(signature===chatSignature)return;chatSignature=signature;
+  const list=chatMessagesElement;if(!list)return;const messages=[...chatMessages.values()].sort((a,b)=>BigInt(a.id)<BigInt(b.id)?-1:1),signature=JSON.stringify([chatCanModerate,messages]);if(signature===chatSignature)return;chatSignature=signature;
   const previousTop=list.scrollTop,previousHeight=list.scrollHeight,bottom=previousHeight-previousTop-list.clientHeight<70;
   list.replaceChildren();
   for(const msg of messages){
@@ -61,13 +65,13 @@
    for(const msg of data.messages)chatMessages.set(msg.id,msg);
    // Keep a bounded in-memory history; older messages can be loaded again.
    if(chatMessages.size>500){const ids=[...chatMessages.keys()].sort((a,b)=>BigInt(a)<BigInt(b)?-1:1);for(const id of (older?ids.slice(500):ids.slice(0,-500)))chatMessages.delete(id);}
-   if(older||reset||!get('vrMessages')?.children?.length)chatMore=data.hasMore;
-   if(get('vrChatMore'))get('vrChatMore').hidden=!chatMore;showMessages(older);messageStatus('Chat untuk semua peserta ruang ini.');
+   if(older||reset||!chatMessagesElement?.children?.length)chatMore=data.hasMore;
+   if(chatMoreButton)chatMoreButton.hidden=!chatMore;showMessages(older);messageStatus('Chat untuk semua peserta ruang ini.');
   }catch(e){if(run===chatRun)messageStatus(e.message+' Pesan yang diketik tetap tersedia.');}
   finally{if(run===chatRun){chatLoading=false;if(active?.connected&&visible())chatTimer=root.setTimeout(()=>loadChat(),4000);}}
  }
  async function sendChat(event){
-  event.preventDefault();const seat=active,input=get('vrChatInput'),body=input?.value.trim(),run=chatRun;
+  event.preventDefault();  const seat=active,input=chatInputElement,body=input?.value.trim(),run=chatRun;
   if(!body||!seat?.connected||busy||chatSending||!visible())return;
   if(chatRequest?.body!==body)chatRequest={body,clientId:root.crypto.randomUUID()};const request=chatRequest;
   chatSending=true;renderSocial();messageStatus('Mengirim pesan…');
@@ -84,9 +88,18 @@
   const key=identity+':'+track.sid;if(videoTiles.has(key))return;
   const tile=el('article',undefined,'vr-video-tile'),video=track.attach();video.autoplay=true;video.playsInline=true;video.muted=true;
   const person=context?.rooms?.find(r=>r.id===active?.roomId)?.participants?.find(p=>p.identity===identity);
-  const caption=el('div',undefined,'vr-video-caption'),zoom=button('Perbesar',()=>{const expanded=tile.classList.toggle('vr-video-expanded');zoom.textContent=expanded?'Perkecil':'Perbesar';zoom.setAttribute('aria-pressed',String(expanded));},'btn btn-sm btn-outline-primary');zoom.setAttribute('aria-pressed','false');caption.append(el('span',local?'Anda':person?.name||'Peserta'),zoom);tile.append(video,caption);videoTiles.set(key,tile);get('vrVideos')?.append(tile);
+  const caption=el('div',undefined,'vr-video-caption'),zoom=button('Perbesar',()=>{const expanded=tile.classList.toggle('vr-video-expanded');zoom.textContent=expanded?'Perkecil':'Perbesar';zoom.setAttribute('aria-pressed',String(expanded));},'btn btn-sm btn-outline-primary');zoom.setAttribute('aria-pressed','false');caption.append(el('span',local?'Anda':person?.name||'Peserta'),zoom);tile.append(video,caption);videoTiles.set(key,{tile,identity,local,roomId:active?.roomId});placeVideoTiles();
  }
- function removeVideo(track){for(const element of track.detach())element.remove();for(const [key,tile]of videoTiles)if(key.endsWith(':'+track.sid)){tile.remove();videoTiles.delete(key);}}
+ function placeVideoTiles(){
+  const currentRoom=context?.rooms?.find(item=>item.id===active?.roomId);
+  for(const entry of videoTiles.values()){
+   const participant=entry.local?null:currentRoom?.participants?.find(person=>person.identity===entry.identity);
+   const seat=entry.local?active?.speakerSeat:participant?.speakerSeat;
+   const slot=entry.roomId===active?.roomId&&Number.isInteger(seat)?videoSlots.get(seatSlotKey(entry.roomId,seat)):null;
+   if(slot)slot.prepend(entry.tile);else entry.tile.remove();
+  }
+ }
+ function removeVideo(track){for(const element of track.detach())element.remove();for(const [key,entry]of videoTiles)if(key.endsWith(':'+track.sid)){entry.tile.remove();videoTiles.delete(key);}}
  async function toggleCamera(){
   const seat=active,candidate=room,run=epoch;if(!seat?.connected||!seat.canPublish||busy||cameraBusy||!candidate||nativeRoom||!visible())return;
   cameraBusy=true;renderSocial();const enabled=!cameraOn;
@@ -116,7 +129,7 @@
  }
  function sync(){
   const t=token();
-  if(t!==owner){detach('',true);owner=t;context=null;createRequest=null;ownerTransfer=null;const form=get('vrCreateForm');if(form){form.hidden=true;form.reset();}get('vrMembers')?.replaceChildren();render();}
+  if(t!==owner){detach('',true);owner=t;context=null;createRequest=null;ownerTransfer=null;menuCount(null);const form=get('vrCreateForm');if(form){form.hidden=true;form.reset();}get('vrMembers')?.replaceChildren();render();}
   return t;
  }
  function schedule(delay=15000){root.clearTimeout(timer);if(owner===token()&&owner&&visible())timer=root.setTimeout(()=>refresh(),delay);}
@@ -133,11 +146,12 @@
   }return wrap;
  }
  function render(){
-  const list=get('vrRoomList'),panel=get('vrActivePanel'),create=get('vrCreate'),refreshBtn=get('vrRefresh');if(!list||!panel)return;
+  const list=get('vrRoomList'),panel=activePanel||get('vrActivePanel'),create=get('vrCreate'),refreshBtn=get('vrRefresh');if(!list||!panel)return;activePanel=panel;
   if(refreshBtn)refreshBtn.disabled=loading||busy;
   if(create){create.hidden=!context?.canCreate||!context.ready;create.disabled=!!active||busy;}
   const rooms=context?.rooms||[];
-  list.replaceChildren();
+  if(context)menuCount(rooms.length);
+  list.replaceChildren();videoSlots.clear();
   if(!rooms.length)list.append(el('div',context?('Belum ada ruang. Buat ruang komunitas untuk tim.'):'Memeriksa ruang suara…','vr-empty'));
   for(const item of rooms){
    const card=el('article',undefined,'vr-card');if(active?.roomId===item.id)card.classList.add('vr-card-active');
@@ -151,15 +165,18 @@
     join.disabled=item.blocked||!!active||busy||!context.ready||item.participants.length>=item.capacity;actions.append(join);
    }
    if(item.canClose){const close=button('Tutup ruang',()=>closeRoom(item),'btn btn-outline-danger');close.disabled=busy||!!active;actions.append(close);}
-   card.append(actions);communityControls(card,item);list.append(card);
+   card.append(actions);if(active?.roomId===item.id)card.append(panel);communityControls(card,item);list.append(card);
   }
+  placeVideoTiles();
+  if(!active)get('voiceRoomWorkspace')?.append(panel);
   panel.hidden=!active;
   if(active){
    get('vrActiveName').textContent=active.title;
+   const hasChair=active.canPublish===true&&Number.isInteger(active.speakerSeat);
    const connected=active.connected&&(nativeRoom?nativeStateValue?.state==='active':!!room);
    const chairLabel=active.speakerSeat?'Kursi '+active.speakerSeat:'Pemegang kursi';
    get('vrActiveState').textContent=connected?(active.canPublish?(muted?chairLabel+' · mikrofon senyap':chairLabel+' · mikrofon aktif'):'Terhubung sebagai pendengar. Tekan kursi kosong untuk mulai berbicara.'):(nativeStateValue?.state==='reconnecting'?'Jaringan berubah. Mikrofon disenyapkan; menyambungkan kembali…':'Menyambungkan audio…');
-   const muteButton=get('vrMute');if(muteButton){muteButton.disabled=!connected||!active.canPublish||busy;muteButton.textContent=muted?'Aktifkan mikrofon':'Senyapkan mikrofon';muteButton.setAttribute('aria-label',muted?'Aktifkan mikrofon':'Senyapkan mikrofon');muteButton.setAttribute('aria-pressed',String(!muted));}
+   const muteButton=get('vrMute');if(muteButton){muteButton.hidden=!hasChair;muteButton.disabled=!connected||!hasChair||busy;muteButton.textContent=muted?'Aktifkan mikrofon':'Senyapkan mikrofon';muteButton.setAttribute('aria-label',muted?'Aktifkan mikrofon':'Senyapkan mikrofon');muteButton.setAttribute('aria-pressed',String(!muted));}
    get('vrSound').hidden=nativeRoom||!room;
    get('vrSound').textContent=soundBlocked?'Aktifkan suara':'Periksa suara';
   }
@@ -290,10 +307,11 @@
     if(occupied.subject===context?.me&&here){const down=button('Turun',()=>changeChair(item,0),'btn btn-sm btn-outline-primary');down.disabled=busy||!compatible;chair.append(down);}
     else if(item.canClose){const demote=button('Turunkan',()=>roomAction('demote',{roomId:item.id,subject:occupied.subject}),'btn btn-sm btn-outline-danger');demote.disabled=busy;chair.append(demote);}
    }
-   const slot=el('div',undefined,'vr-chair-slot');slot.append(chair);
+   const slot=el('div',undefined,'vr-chair-slot');slot.id='vrSeatSlot-'+item.id+'-'+number;slot.append(chair);if(occupied)videoSlots.set(seatSlotKey(item.id,number),chair);
    if(item.canClose&&!occupied){const lock=button(locked?'Buka kunci':'Kunci kursi',()=>ownerAction('lockSeat',{roomId:item.id,seat:number,locked:!locked}),'btn btn-sm btn-outline-secondary');lock.disabled=busy;lock.setAttribute('aria-label',(locked?'Buka kunci kursi ':'Kunci kursi ')+number);slot.append(lock);}grid.append(slot);
   }
   card.append(grid);
+  if(here&&active?.connected&&chatPanel)card.append(chatPanel);
   if(here&&!compatible)card.append(el('p','Perbarui APK untuk naik dan turun kursi langsung.','small text-muted'));
   if(item.canClose){
    const label=el('label','Jumlah kursi bicara','form-label mt-3'),count=el('select',undefined,'form-select');count.setAttribute('aria-label','Jumlah kursi '+item.title);
@@ -383,9 +401,32 @@
   get('vrRefresh')?.addEventListener('click',refresh);get('vrCreate')?.addEventListener('click',openCreate);
   get('vrCreateForm')?.addEventListener('submit',createRoom);get('vrCreateCancel')?.addEventListener('click',()=>{get('vrCreateForm').hidden=true;});
   get('vrMute')?.addEventListener('click',toggleMic);get('vrSound')?.addEventListener('click',activateSound);get('vrLeave')?.addEventListener('click',leaveRoom);
-  doc.querySelectorAll?.('[data-scroll-target]').forEach?.(button=>button.addEventListener('click',()=>{
-   const target=doc.getElementById(button.dataset.scrollTarget);
-   target?.scrollIntoView({behavior:'smooth',block:'start'});
+  doc.querySelectorAll?.('[data-panel-target]').forEach?.(button=>button.addEventListener('click',()=>{
+   const panelId=button.dataset.panelTarget;
+   const grid=button.closest('.communication-center-grid');
+   if(grid)grid.hidden=true;
+   doc.querySelectorAll?.('.communication-panel').forEach?.(panel=>{
+    panel.hidden=panel.id!==panelId;
+   });
+   doc.querySelectorAll?.('[data-panel-target]').forEach?.(card=>{
+    card.classList.remove('is-selected');
+    card.setAttribute('aria-pressed','false');
+   });
+   const panel=doc.getElementById(panelId);
+   if(panel&&!panel.querySelector('.communication-center-back')){
+    const back=doc.createElement('button');
+    back.type='button';
+    back.className='btn btn-outline-primary communication-center-back';
+    back.innerHTML='<i class="bx bx-arrow-back" aria-hidden="true"></i> Kembali ke menu';
+    back.addEventListener('click',()=>{
+     panel.hidden=true;
+     if(grid)grid.hidden=false;
+     grid?.scrollIntoView({behavior:'smooth',block:'start'});
+    });
+    const body=panel.querySelector('.card-body');
+    (body||panel).prepend(back);
+   }
+   panel?.scrollIntoView({behavior:'smooth',block:'start'});
   }));
  });
  doc.addEventListener('visibilitychange',()=>{if(doc.hidden)suspend();else if(visible())refresh();});

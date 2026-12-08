@@ -89,27 +89,28 @@ test('permission denials return safe messages instead of internal database detai
 const source=await fs.readFile(new URL('../web/voice-rooms.js',import.meta.url),'utf8');
 class Element{
  constructor(tag='div'){this.tag=tag;this.children=[];this.events={};this.value='';this.hidden=false;this.classList={contains:()=>true,add(){},toggle(){return true}};}
- append(...items){this.children.push(...items);}
- replaceChildren(...items){this.children=items;}
+ append(...items){for(const item of items){if(item.parentElement){const index=item.parentElement.children.indexOf(item);if(index>=0)item.parentElement.children.splice(index,1);}this.children.push(item);item.parentElement=this;}}
+ prepend(...items){for(let index=items.length-1;index>=0;index--){const item=items[index];if(item.parentElement){const previous=item.parentElement.children.indexOf(item);if(previous>=0)item.parentElement.children.splice(previous,1);}this.children.unshift(item);item.parentElement=this;}}
+ replaceChildren(...items){for(const child of this.children)if(child.parentElement===this)child.parentElement=null;this.children=[];this.append(...items);}
  addEventListener(name,fn){this.events[name]=fn;}
  setAttribute(name,value){this.attributes??={};this.attributes[name]=value;}
  reset(){this.value='';}
  focus(){}
  setPointerCapture(){}
  scrollIntoView(){}
- remove(){this.removed=true;}
+ remove(){if(this.parentElement){const index=this.parentElement.children.indexOf(this);if(index>=0)this.parentElement.children.splice(index,1);this.parentElement=null;}this.removed=true;}
  querySelectorAll(){return [];}
  set innerHTML(_){assert.fail('Untrusted room data must not be assigned as HTML');}
 }
 
 test('camera remains off on join and listeners cannot enable it',async()=>{
  const app=fixture();await app.root.GDAP_VOICE_ROOMS.load();await app.find('Gabung ruang').events.click();
- assert.deepEqual(app.rooms[0].cameras,[]);assert.equal(app.doc.getElementById('vrCamera').disabled,true);
+ assert.deepEqual(app.rooms[0].cameras,[]);assert.equal(app.doc.getElementById('vrCamera').hidden,true);assert.equal(app.doc.getElementById('vrMute').hidden,true);
  await app.doc.getElementById('vrCamera').events.click();assert.deepEqual(app.rooms[0].cameras,[]);
 });
 test('speaker camera starts only on explicit click and can be switched off',async()=>{
  const app=fixture({approvedSeat:2});await app.root.GDAP_VOICE_ROOMS.load();await app.find('Gabung ruang').events.click();
- assert.deepEqual(app.rooms[0].cameras,[]);await app.doc.getElementById('vrCamera').events.click();assert.deepEqual(app.rooms[0].cameras,[true]);
+ assert.deepEqual(app.rooms[0].cameras,[]);assert.equal(app.doc.getElementById('vrCamera').hidden,false);assert.equal(app.doc.getElementById('vrMute').hidden,false);await app.doc.getElementById('vrCamera').events.click();assert.deepEqual(app.rooms[0].cameras,[true]);
  assert.equal(app.doc.getElementById('vrCamera').attributes['aria-pressed'],'true');await app.doc.getElementById('vrCamera').events.click();assert.deepEqual(app.rooms[0].cameras,[true,false]);
 });
 test('late camera permission after hiding the page immediately disables capture',async()=>{
@@ -124,17 +125,23 @@ test('chat send retries reuse a request ID and preserve literal text on failure'
 });
 test('native chat uses its published reservation ID without taking over heartbeats',async()=>{
  const app=fixture({native:true});await app.root.GDAP_VOICE_ROOMS.load();await app.find('Gabung ruang').events.click();app.root.GDAP_VOICE_ROOMS.nativeState({id,requestId,title:'Room',state:'active',canPublish:false,muted:true});
- await new Promise(setImmediate);assert(app.calls.some(c=>c.operation==='messages'&&c.input.requestId===requestId));assert(!app.calls.some(c=>c.operation==='pulse'));assert.equal(app.doc.getElementById('vrNativeVideo').disabled,true);
+ await new Promise(setImmediate);assert(app.calls.some(c=>c.operation==='messages'&&c.input.requestId===requestId));assert(!app.calls.some(c=>c.operation==='pulse'));assert.equal(app.doc.getElementById('vrNativeVideo').hidden,true);assert.equal(app.doc.getElementById('vrMute').hidden,true);
 });
-test('subscribed videos render with an independent enlarge control',async()=>{
- const app=fixture();await app.root.GDAP_VOICE_ROOMS.load();await app.find('Gabung ruang').events.click();
+test('native microphone and camera controls appear only after receiving a speaking chair',async()=>{
+ const app=fixture({native:true});await app.root.GDAP_VOICE_ROOMS.load();await app.find('Gabung ruang').events.click();app.root.GDAP_VOICE_ROOMS.nativeState({id,requestId,title:'Room',state:'active',canPublish:true,speakerSeat:2,muted:true});
+ assert.equal(app.doc.getElementById('vrNativeVideo').hidden,false);assert.equal(app.doc.getElementById('vrMute').hidden,false);
+});
+test('subscribed video stays inside its speaker chair and chat sits below the chairs',async()=>{
+ const app=fixture({chairs:[{seat:2,subject:listenerId,name:'Rina'}]});app.data.rooms[0].participants=[{identity:listenerId,speakerSeat:2,name:'Rina',connected:true}];await app.root.GDAP_VOICE_ROOMS.load();await app.find('Gabung ruang').events.click();
  const track={kind:'video',sid:'video1',attach:()=>new Element('video'),detach:()=>[]};app.rooms[0].events.track(track,{}, {identity:listenerId});
- assert.equal(app.doc.getElementById('vrVideos').children.length,1);const zoom=app.find('Perbesar');zoom.events.click();assert.equal(zoom.textContent,'Perkecil');
+ const slot=app.doc.getElementById('vrSeatSlot-'+id+'-2'),chair=slot.children[0];assert.equal(chair.children[0].className,'vr-video-tile');const zoom=app.find('Perbesar');zoom.events.click();assert.equal(zoom.textContent,'Perkecil');
+ const roomCard=app.doc.getElementById('vrRoomList').children[0],grid=roomCard.children.find(child=>child.className==='vr-chairs'),chat=app.doc.getElementById('vrChat');assert.equal(app.doc.getElementById('vrActivePanel').parentElement,roomCard);assert.equal(chat.parentElement,roomCard);assert(roomCard.children.indexOf(chat)>roomCard.children.indexOf(grid));
 });
 function fixture({native=false,handle,microphone,camera,requests=[],approvedSeat=null,chairs=[]}={}){
  let session='a'.repeat(64),counter=0;
- const ids=['komandoView','vrRoomList','vrActivePanel','vrCreate','vrRefresh','vrCreateForm','vrMembers','vrTitle','vrCapacity','vrCreateSubmit','vrStatus','vrAudio','vrActiveName','vrActiveState','vrMute','vrSound','vrLeave','vrCreateCancel'];
+ const ids=['komandoView','vrRoomList','vrActivePanel','voiceRoomWorkspace','voiceRoomCount','vrCreate','vrRefresh','vrCreateForm','vrMembers','vrTitle','vrCapacity','vrCreateSubmit','vrStatus','vrAudio','vrActiveName','vrActiveState','vrMute','vrSound','vrLeave','vrCreateCancel'];
  const elements=new Map(ids.map(value=>[value,new Element(value)])),events={},calls=[],timers=[],rooms=[];
+ elements.get('voiceRoomCount').hidden=true;
  elements.get('vrCreateForm').hidden=true;
  const data={me:requestId,ready:true,canCreate:true,contacts:[],rooms:[{id,title:'<b>Room literal</b>',capacity:50,speakerSeats:5,canClose:true,owner:true,participants:[],chairs,requests,mySeat:null,approvedSeat}]};
  class Room{
@@ -217,6 +224,7 @@ test('transfer removes old owner chat deletion controls immediately before the n
 test('Voice Room lists visible chairs and labels occupied seats',async()=>{
  const app=fixture({chairs:[{seat:2,subject:listenerId,name:'Rina'}]});
  await app.root.GDAP_VOICE_ROOMS.load();
+ assert.equal(app.doc.getElementById('voiceRoomCount').textContent,'1');assert.equal(app.doc.getElementById('voiceRoomCount').hidden,false);
  assert(app.find('Kursi 1'));
  assert(app.find('Kursi 5'));
  assert(app.find('Kosong · tekan untuk naik'));
