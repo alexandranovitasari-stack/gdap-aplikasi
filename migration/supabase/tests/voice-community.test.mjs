@@ -147,7 +147,11 @@ test('Communication Center loads only the feature selected from its menu',()=>{
  app.menuButtons.find(button=>button.dataset.panelTarget==='announcementWorkspace').events.click();
  assert.deepEqual(loaded,['announcements']);assert.equal(app.elements.get('announcementWorkspace').hidden,false);assert.equal(app.menuGrid.hidden,true);
 });
-function fixture({native=false,handle,microphone,camera,requests=[],approvedSeat=null,chairs=[]}={}){
+test('Communication Center choices use a single full-width column',()=>{
+ assert.match(styles,/\.communication-center-grid\{display:grid;grid-template-columns:1fr;gap:\.75rem\}/);
+ assert.doesNotMatch(styles,/\.communication-center-grid\{[^}]*grid-template-columns:repeat\(2/);
+});
+function fixture({native=false,handle,microphone,camera,requests=[],approvedSeat=null,chairs=[],otherRooms=[]}={}){
  let session='a'.repeat(64),counter=0;
  const ids=['komandoView','vrRoomList','vrActivePanel','voiceRoomWorkspace','voiceRoomCount','vrCreate','vrRefresh','vrCreateForm','vrMembers','vrTitle','vrCapacity','vrCreateSubmit','vrStatus','vrAudio','vrActiveName','vrActiveState','vrMute','vrSound','vrLeave','vrCreateCancel'];
  const elements=new Map(ids.map(value=>[value,new Element(value)])),events={},calls=[],timers=[],rooms=[];
@@ -156,7 +160,7 @@ function fixture({native=false,handle,microphone,camera,requests=[],approvedSeat
  const panels=['voiceWorkspace','voiceRoomWorkspace','announcementWorkspace','walkieWorkspace'].map(panelId=>{const panel=new Element('section');panel.id=panelId;panel.className='communication-panel';panel.hidden=true;panel.backButton=new Element('button');elements.set(panelId,panel);return panel;});
  elements.get('voiceRoomCount').hidden=true;
  elements.get('vrCreateForm').hidden=true;
- const data={me:requestId,ready:true,canCreate:true,contacts:[],rooms:[{id,title:'<b>Room literal</b>',capacity:50,speakerSeats:5,canClose:true,owner:true,participants:[],chairs,requests,mySeat:null,approvedSeat}]};
+ const data={me:requestId,ready:true,canCreate:true,contacts:[],rooms:[{id,title:'<b>Room literal</b>',capacity:50,speakerSeats:5,canClose:true,owner:true,participants:[],chairs,requests,mySeat:null,approvedSeat},...otherRooms]};
  class Room{
   constructor(){this.events={};this.mic=[];this.cameras=[];this.localParticipant={setMicrophoneEnabled:async enabled=>{this.mic.push(enabled);await microphone?.(enabled);},setCameraEnabled:async enabled=>{this.cameras.push(enabled);return await camera?.(enabled);},audioTrackPublications:new Map(),trackPublications:new Map()};rooms.push(this);}
   on(name,fn){this.events[name]=fn;return this;}
@@ -182,6 +186,7 @@ function fixture({native=false,handle,microphone,camera,requests=[],approvedSeat
     data.rooms[0].mySeat={mine:true,requestId:body.input.requestId};
     result={serverUrl:'wss://test.example',token:'MEMORY-ONLY',canPublish:!!data.rooms[0].approvedSeat,speakerSeat:data.rooms[0].approvedSeat||null};
    }else if(body.operation==='messages')result={messages:[],hasMore:false};
+   else if(body.operation==='leave'){const current=data.rooms.find(item=>item.mySeat?.requestId===body.input.requestId);if(current)current.mySeat=null;}
    else if(body.operation==='claimSeat'||body.operation==='dropSeat'){data.rooms[0].mySeat=null;data.rooms[0].approvedSeat=body.operation==='claimSeat'?body.input.seat:null;data.rooms[0].chairs=data.rooms[0].approvedSeat?[{seat:body.input.seat,subject:requestId,name:'Anggota'}]:[];}
    return Response.json({ok:true,data:result});
   }
@@ -246,6 +251,12 @@ test('Voice Room shows chairs only after joining and labels occupied seats',asyn
  assert(app.find('Rina'));
  assert(app.find('0 peserta · 5 kursi'));
  assert.equal(app.rooms.length,1);
+});
+test('other rooms are hidden while joined and return to the list after leaving',async()=>{
+ const app=fixture({otherRooms:[{id:'44444444-4444-4444-8444-444444444444',title:'Second room',capacity:50,speakerSeats:3,canClose:true,owner:true,participants:[],chairs:[],requests:[],mySeat:null}]});
+ await app.root.GDAP_VOICE_ROOMS.load();const list=app.doc.getElementById('vrRoomList');assert.equal(list.children.length,2);assert(app.find('Second room'));
+ await app.find('Gabung ruang').events.click();assert.equal(list.children.length,1);assert.equal(app.find('Second room'),undefined);
+ await app.doc.getElementById('vrLeave').events.click();assert.equal(list.children.length,2);assert(app.find('Second room'));assert(app.find('Gabung ruang'));
 });
 test('unchanged room polls do not rebuild the list or disturb page scrolling',async()=>{
  const app=fixture();await app.root.GDAP_VOICE_ROOMS.load();

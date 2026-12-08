@@ -28,7 +28,7 @@
 
 #voiceRoomWorkspace .vr-chairs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.6rem;margin-top:1rem}#voiceRoomWorkspace .vr-chair{display:flex;flex-direction:column;gap:.35rem;padding:.75rem;border:1px solid var(--border-color,#52677c55);border-radius:12px;min-width:0;overflow-wrap:anywhere}#voiceRoomWorkspace .vr-request{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin-top:.75rem;padding:.75rem;border:1px solid var(--border-color,#52677c55);border-radius:10px}#voiceRoomWorkspace .vr-request select{max-width:10rem}#voiceRoomWorkspace .vr-chair strong{font-size:.9rem}
 
-.communication-center-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem}
+.communication-center-grid{display:grid;grid-template-columns:1fr;gap:.75rem}
 .communication-center-card{position:relative;display:flex;align-items:center;gap:.85rem;min-height:86px;padding:.9rem 1rem;text-align:left;border:1px solid var(--border-color,#52677c55);border-radius:14px;background:var(--bg-surface,transparent);color:inherit;transition:transform .12s ease,border-color .12s ease}
 .communication-center-card:hover,.communication-center-card:focus-visible{border-color:#269f8b;transform:translateY(-1px)}
 .communication-center-card:active{transform:scale(.99)}
@@ -43,8 +43,8 @@
 #voiceRoomWorkspace #vrMute{min-height:52px;min-width:min(100%,200px);font-weight:700;border-radius:12px}
 #voiceRoomWorkspace #vrMute[aria-pressed="true"]{background:#b7791f;border-color:#b7791f;color:#fff}
 #voiceRoomWorkspace #vrMute:focus-visible{outline:3px solid #269f8b;outline-offset:3px}
-@media (max-width:768px){.communication-center-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.communication-center-card{min-height:78px}}
-@media (max-width:420px){.communication-center-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}.communication-center-card{min-height:72px;padding:.65rem .7rem;gap:.55rem}.communication-center-card i{font-size:1.45rem}.communication-center-card strong{font-size:.85rem}.communication-center-card small{font-size:.72rem}}
+@media (max-width:768px){.communication-center-card{min-height:78px}}
+@media (max-width:420px){.communication-center-grid{gap:.5rem}.communication-center-card{min-height:72px;padding:.65rem .7rem;gap:.55rem}.communication-center-card i{font-size:1.45rem}.communication-center-card strong{font-size:.85rem}.communication-center-card small{font-size:.72rem}}
 @media (prefers-reduced-motion:reduce){.communication-center-card{transition:none}}
 #voiceRoomWorkspace button.vr-chair{font:inherit;color:inherit;background:transparent;text-align:left;min-height:96px;cursor:pointer}
 #voiceRoomWorkspace button.vr-chair:hover:not(:disabled),#voiceRoomWorkspace button.vr-chair:focus-visible{border-color:var(--bs-primary,#37cbd5);box-shadow:0 0 0 2px #37cbd533}

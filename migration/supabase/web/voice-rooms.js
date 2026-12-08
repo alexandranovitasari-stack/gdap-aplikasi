@@ -152,14 +152,15 @@
   if(refreshBtn)refreshBtn.disabled=loading||busy;
   if(create){create.hidden=!context?.canCreate||!context.ready;create.disabled=!!active||busy;}
   const rooms=context?.rooms||[];
+  const visibleRooms=active?rooms.filter(item=>item.id===active.roomId):rooms;
   if(context)menuCount(rooms.length);
   const signature=JSON.stringify([rooms,context?.ready,context?.canCreate,context?.me,busy,active?.roomId,active?.connected,active?.canPublish,active?.speakerSeat,nativeRoom,nativeStateValue?.state,!!room,[...speakers].sort()]);
   if(signature!==roomListSignature){
    const scrollArea=doc.querySelector?.('.content-area'),scrollTop=scrollArea?.scrollTop,scrollStyle=scrollArea?.style,scrollBehavior=scrollStyle?.scrollBehavior;
    if(scrollStyle)scrollStyle.scrollBehavior='auto';
    list.replaceChildren();videoSlots.clear();
-   if(!rooms.length)list.append(el('div',context?('Belum ada ruang. Buat ruang komunitas untuk tim.'):'Memeriksa ruang suara…','vr-empty'));
-   for(const item of rooms){
+   if(!visibleRooms.length)list.append(el('div',active?'Menyambungkan ke ruang yang dipilih…':context?'Belum ada ruang. Buat ruang komunitas untuk tim.':'Memeriksa ruang suara…','vr-empty'));
+   for(const item of visibleRooms){
     const card=el('article',undefined,'vr-card');if(active?.roomId===item.id)card.classList.add('vr-card-active');
     const heading=el('div',undefined,'vr-card-heading'),title=el('h4',item.title,'h6 mb-0'),count=el('span',item.participants.length+' peserta · '+item.speakerSeats+' kursi','vr-count');
     heading.append(title,count);card.append(heading,el('p',item.ownerName?'Pemilik: '+item.ownerName:item.participants.length?'Ruang sedang digunakan':'Ruang tersedia','small text-muted mb-2'),participants(item));
