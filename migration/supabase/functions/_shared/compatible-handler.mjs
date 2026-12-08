@@ -169,10 +169,13 @@ export function createCompatibleHandler({supabaseUrl,serverKey,origins=[],fetchI
     if(args.length!==(saving?1:0)||saving&&(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).some(k=>!['serverUrl','apiKey','apiSecret','revision'].includes(k))))return fail(400,'VALIDATION','Konfigurasi telepon tidak valid.');
     return respond(200,{ok:true,data:await rpc('gdap_voice_configuration',{token_hash_input:tokenHash,input})});
    }
-   if(!android&&['getCommandContext','getCommandAnnouncements','publishCommandAnnouncement','getCommandAnnouncement','confirmCommandAnnouncement'].includes(method)){
-    const commands={getCommandContext:'context',getCommandAnnouncements:'list',publishCommandAnnouncement:'publish',getCommandAnnouncement:'detail',confirmCommandAnnouncement:'confirm'};
+   if(!android&&['getCommandContext','getCommandAnnouncements','publishCommandAnnouncement','getCommandAnnouncement','confirmCommandAnnouncement','editCommandAnnouncement','withdrawCommandAnnouncement','deleteCommandAnnouncement'].includes(method)){
+    const commands={getCommandContext:'context',getCommandAnnouncements:'list',publishCommandAnnouncement:'publish',getCommandAnnouncement:'detail',confirmCommandAnnouncement:'confirm',editCommandAnnouncement:'edit',withdrawCommandAnnouncement:'withdraw',deleteCommandAnnouncement:'delete'};
     const input=method==='getCommandContext'?{}:args[0];
     if(args.length!==(method==='getCommandContext'?0:1)||!input||typeof input!=='object'||Array.isArray(input))return fail(400,'VALIDATION','Permintaan pengumuman tidak valid.');
+    const op=commands[method];
+    const validAnnouncementId=typeof input.id==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(input.id);
+    if(['edit','withdraw','delete'].includes(op)&&(!validAnnouncementId||!Number.isSafeInteger(input.revision)||input.revision<1||op==='delete'&&input.confirmation!=='HAPUS'))return fail(400,'VALIDATION','Permintaan pengumuman tidak valid.');
     return respond(200,{ok:true,data:await rpc('gdap_command',{token_hash_input:tokenHash,operation_input:commands[method],input})});
    }
    if(method==='registerWorkPush'||android&&payload.action==='register_push'){
@@ -379,7 +382,7 @@ export function createCompatibleHandler({supabaseUrl,serverKey,origins=[],fetchI
    if(error.dbCode==='40001'||error.dbCode==='PT409')return fail(409,'CONFLICT',method==='getWorkOrderPage'?'Data WO berubah saat menyiapkan ekspor. Silakan ulangi.':'Data berubah. Muat ulang sebelum menyimpan.');
    if(error.dbCode==='22023'&&woCreateMethods.has(method))return fail(409,'REQUEST_CONFLICT','ID permintaan sudah dipakai untuk isi berbeda. Muat ulang data sebelum melanjutkan.');
    if(error.dbCode==='22023'&&['getWorkOrderPage','getWorkOrderDetail','getWorkOrderTimeline','startWorkOrder','resumeWorkOrder','getWorkInbox','markWorkInboxRead'].includes(method))return fail(400,'VALIDATION','WO atau halaman tidak valid. Muat ulang dan periksa data.');
-   if(error.dbCode==='22023'&&['getCommandContext','getCommandAnnouncements','publishCommandAnnouncement','getCommandAnnouncement','confirmCommandAnnouncement'].includes(method))return fail(400,'VALIDATION','Pengumuman atau penerima tidak valid. Periksa isian lalu muat ulang bila diperlukan.');
+   if(error.dbCode==='22023'&&['getCommandContext','getCommandAnnouncements','publishCommandAnnouncement','getCommandAnnouncement','confirmCommandAnnouncement','editCommandAnnouncement','withdrawCommandAnnouncement','deleteCommandAnnouncement'].includes(method))return fail(400,'VALIDATION','Pengumuman atau penerima tidak valid. Periksa isian lalu muat ulang bila diperlukan.');
    if(error.dbCode==='22023'&&['getVoiceSettings','saveVoiceSettings','verifyVoiceSettings'].includes(method))return fail(400,'VALIDATION','Periksa alamat project, API key, dan API secret LiveKit.');
    if(error.dbCode==='23505')return fail(409,'DUPLICATE','Data sudah digunakan.');
    if(['23514','22P02','22003','P0001'].includes(error.dbCode))return fail(400,'VALIDATION','Isian tidak valid atau data tidak tersedia.');

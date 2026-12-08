@@ -4,6 +4,7 @@
     "android-shell.test.mjs",
     "attendance-maintenance.test.mjs",
     "backups.test.mjs",
+    "command-announcement-management-ui.test.mjs",
     "command-center-ui.test.mjs",
     "compatible-handler.test.mjs",
     "credentials.test.mjs",

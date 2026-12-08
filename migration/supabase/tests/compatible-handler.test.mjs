@@ -152,3 +152,18 @@ test('APK web ticket requires authentication and returns only a short-lived tick
  const r=await run(request({action:'web_ticket',token:'a'.repeat(64)}));const body=await r.json();
  assert.equal(r.status,200);assert.match(body.ticket,/^[a-f0-9]{64}$/);assert.equal(body.token,undefined);assert.equal(calls[0].input.kind_input,'web_ticket');
 });
+
+test('announcement management validates destructive input and binds authenticated caller',async()=>{
+ const h=setup(async()=>Response.json({changed:true})),auth={Authorization:'Bearer '+'a'.repeat(64)},id='11111111-1111-4111-8111-111111111111';
+ for(const [method,op] of [['editCommandAnnouncement','edit'],['withdrawCommandAnnouncement','withdraw'],['deleteCommandAnnouncement','delete']]){
+  const payload={id,revision:1,...op==='delete'?{confirmation:'HAPUS'}:{}};
+  assert.equal((await h.run(request({method,args:[payload]}))).status,401);
+  assert.equal((await h.run(request({method,args:[{...payload,id:'invalid'}]},auth))).status,400);
+  assert.equal((await h.run(request({method,args:[{...payload,revision:'1'}]},auth))).status,400);
+  if(op==='delete')assert.equal((await h.run(request({method,args:[{id,revision:1}]},auth))).status,400);
+  assert.equal((await h.run(request({method,args:[payload]},auth))).status,200);
+  assert.equal(h.calls.at(-1).input.operation_input,op);
+  assert.notEqual(h.calls.at(-1).input.token_hash_input,'a'.repeat(64));
+ }
+ assert.equal(h.calls.length,3);
+});
