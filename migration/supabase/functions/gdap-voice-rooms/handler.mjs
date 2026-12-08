@@ -1,7 +1,7 @@
 import {walkiePublisherToken,cleanupWalkieFloor} from '../_shared/walkie-provider.mjs';
 const HOST='gdap-team-dev-enwiygsx.livekit.cloud', enc=new TextEncoder();
 const uuid=v=>typeof v==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(v);
-const validRoomPassword=value=>typeof value==='string'&&Array.from(value).length>=12&&enc.encode(value).length<=72&&!/[\u0000-\u001f\u007f]/.test(value);
+const validRoomPassword=value=>typeof value==='string'&&value.length>0&&enc.encode(value).length<=72&&!/[\u0000-\u001f\u007f]/.test(value);
 const base64=bytes=>btoa(String.fromCharCode(...bytes)).replace(/=/g,'').replace(/\+/g,'-').replace(/\//g,'_');
 const json64=obj=>base64(enc.encode(JSON.stringify(obj)));
 async function hash(token,cryptoImpl){return Array.from(new Uint8Array(await cryptoImpl.subtle.digest('SHA-256',enc.encode(token))),v=>v.toString(16).padStart(2,'0')).join('');}
@@ -90,9 +90,9 @@ export function createRoomHandler({supabaseUrl,serverKey,origins,fetchImpl=fetch
    const input=payload.input??{};
    if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).some(k=>!allowed[op].includes(k))||allowed[op].some(k=>!optional[op]?.includes(k)&&!Object.hasOwn(input,k)))return fail(400,'Isian tidak lengkap.');
    if(['create','walkieCreate'].includes(op)&&(!uuid(input.requestId)||typeof input.title!=='string'||input.title.trim().length<1||input.title.length>80))return fail(400,'Periksa nama ruang.');
-   if(op==='create'&&input.password!==undefined&&input.password!==''&&!validRoomPassword(input.password))return fail(400,'Sandi ruang harus 12 sampai 72 byte dan tidak memuat karakter kontrol.');
-   if(op==='join'&&input.password!==undefined&&input.password!==''&&!validRoomPassword(input.password))return fail(400,'Sandi ruang harus 12 sampai 72 byte dan tidak memuat karakter kontrol.');
-   if(op==='authorizeJoin'&&!validRoomPassword(input.password))return fail(400,'Sandi ruang harus 12 sampai 72 byte dan tidak memuat karakter kontrol.');
+   if(op==='create'&&input.password!==undefined&&!validRoomPassword(input.password))return fail(400,'Sandi ruang harus diisi dan maksimal 72 byte tanpa karakter kontrol.');
+   if(op==='join'&&input.password!==undefined&&!validRoomPassword(input.password))return fail(400,'Sandi ruang harus diisi dan maksimal 72 byte tanpa karakter kontrol.');
+   if(op==='authorizeJoin'&&!validRoomPassword(input.password))return fail(400,'Sandi ruang harus diisi dan maksimal 72 byte tanpa karakter kontrol.');
    if(['create','setSeats'].includes(op)&&(!Number.isInteger(input.speakerSeats)||input.speakerSeats<1||input.speakerSeats>20))return fail(400,'Jumlah kursi harus 1 sampai 20.');
    if(op==='create'&&input.layout!==undefined&&!['grid','spotlight'].includes(input.layout))return fail(400,'Tata letak ruang tidak valid.');
    if(['join','authorizeJoin'].includes(op)&&!uuid(input.requestId))return fail(400,'Sesi ruang tidak valid.');

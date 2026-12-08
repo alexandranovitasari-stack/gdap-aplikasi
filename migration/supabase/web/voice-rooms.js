@@ -145,10 +145,12 @@
  }
  function schedule(delay=15000){root.clearTimeout(timer);if(owner===token()&&owner&&visible())timer=root.setTimeout(()=>refresh(),delay);}
  function participantRows(item){
+  const joined=active?.roomId===item.id&&active.connected;
   const wrap=el('div',undefined,'vr-participants');
   for(const p of item.participants||[]){
    const line=el('div',undefined,'vr-person');const avatar=el('span',(p.name||'?').trim().slice(0,2).toUpperCase(),'vr-avatar');
-   const info=el('div',undefined,'vr-person-info');info.append(el('strong',p.name),el('small',p.speakerSeat?'Kursi '+p.speakerSeat:p.connected?'Pendengar':'Sedang masuk'));
+   const state=p.speakerSeat&&!joined?'Hadir':joined&&p.speakerSeat?'Kursi '+p.speakerSeat:p.connected?'Pendengar':'Sedang masuk';
+   const info=el('div',undefined,'vr-person-info');info.append(el('strong',p.name),el('small',state));
    const flag=el('span',speakers.has(p.identity)?'Berbicara':p.connected?'Hadir':'Menghubungkan','vr-person-state');
    if(speakers.has(p.identity))flag.classList.add('vr-speaking');
    line.append(avatar,info,flag);wrap.append(line);
@@ -169,7 +171,7 @@
  }
  function roomPasswordForm(item){
   const form=el('form',undefined,'vr-password-form'),field=el('div'),label=el('label','Sandi untuk bergabung','form-label'),input=el('input');
-  input.id='vrRoomPassword-'+item.id;input.className='form-control';input.type='password';input.minLength=12;input.maxLength=72;input.autocomplete='current-password';input.required=true;label.htmlFor=input.id;field.append(label,input);
+  input.id='vrRoomPassword-'+item.id;input.className='form-control';input.type='password';input.maxLength=72;input.autocomplete='current-password';input.required=true;label.htmlFor=input.id;field.append(label,input);
   const submit=el('button','Gabung dengan sandi','btn btn-primary');submit.type='submit';const cancel=button('Batal',()=>{passwordRoomId='';render();});
   form.append(field,submit,cancel);form.addEventListener('submit',event=>{event.preventDefault();const password=input.value;input.value='';joinRoom(item,password);});return form;
  }
@@ -180,15 +182,16 @@
   if(roomChatElement)panel.append(roomChatElement);
   if(refreshBtn)refreshBtn.disabled=loading||busy;
   if(create){create.hidden=!context?.canCreate||!context.ready;create.disabled=!!active||busy;}
-  const rooms=context?.rooms||[],count=menuRoomCount!==null||menuRoomCountFailed?menuRoomCount:context?rooms.length:null;
-  if(passwordRoomId&&!rooms.some(item=>item.id===passwordRoomId))passwordRoomId='';
+  const allRooms=context?.rooms||[],rooms=active?allRooms.filter(item=>item.id===active.roomId):allRooms,count=menuRoomCount!==null||menuRoomCountFailed?menuRoomCount:context?allRooms.length:null;
+  if(passwordRoomId&&!allRooms.some(item=>item.id===passwordRoomId))passwordRoomId='';
   updateMenuRoomCount(count,menuRoomCountFailed||(!context&&roomListFailed));
   list.replaceChildren();
-  if(!rooms.length)list.append(el('div',context?('Belum ada ruang. Buat ruang komunitas untuk tim.'):'Memeriksa ruang suara…','vr-empty'));
+  if(!rooms.length)list.append(el('div',active?'Ruang yang sedang Anda masuki tidak tersedia.':context?'Belum ada ruang. Buat ruang komunitas untuk tim.':'Memeriksa ruang suara…','vr-empty'));
   for(const item of rooms){
    const card=el('article',undefined,'vr-card');if(active?.roomId===item.id)card.classList.add('vr-card-active');
    const privatePreview=item.privatePreview===true;
-   const heading=el('div',undefined,'vr-card-heading'),title=el('h4',item.title,'h6 mb-0'),count=el('span',privatePreview?'Ruang privat':item.participants.length+' peserta · '+item.speakerSeats+' kursi','vr-count'),layout=el('span',item.layout==='grid'?'Grid':'Sorotan','vr-layout-badge');
+   const joined=active?.roomId===item.id&&active.connected;
+   const heading=el('div',undefined,'vr-card-heading'),title=el('h4',item.title,'h6 mb-0'),count=el('span',privatePreview?'Ruang privat':item.participants.length+' peserta'+(joined?' · '+item.speakerSeats+' kursi':''),'vr-count'),layout=el('span',item.layout==='grid'?'Grid':'Sorotan','vr-layout-badge');
    heading.append(title,count,layout);
    card.append(heading,el('p',privatePreview?'Ruang dilindungi sandi. Daftar peserta hanya terlihat setelah berhasil bergabung.':item.ownerName?'Pemilik: '+item.ownerName:item.participants.length?'Ruang sedang digunakan':'Ruang tersedia','small text-muted mb-2'));
    if(!privatePreview)card.append(participants(item));
@@ -252,7 +255,7 @@
  async function joinRoom(item,password){
   const t=sync();if(!visible()||!context?.ready||active||busy||!t||item.blocked)return;
   const protectedRoom=item.passwordProtected===true;
-  if(protectedRoom&&(!password||Array.from(password).length<12||!root.TextEncoder||new root.TextEncoder().encode(password).length>72)){status('Sandi ruang minimal 12 karakter dan maksimal 72 byte.');return;}
+  if(protectedRoom&&(!password||!root.TextEncoder||new root.TextEncoder().encode(password).length>72)){status('Sandi ruang harus diisi dan maksimal 72 byte.');return;}
   const seat={roomId:item.id,requestId:root.crypto.randomUUID(),owner:t,title:item.title,connected:false};active=seat;busy=true;loading=false;
   if(root.GDAP_ANDROID_APP?.applicationId==='id.gdap.woabsensi.dev'&&root.GDAP_ANDROID_APP?.capabilities?.voiceRoomSessionOwner===1){
    nativeRoom=true;nativePending=seat;nativeStateValue={state:'connecting'};busy=false;render();status('Meminta izin mikrofon untuk menyambungkan Voice Room…');
@@ -318,21 +321,27 @@
  async function leaveRoom(){if(!active)return;const seat=active; if(nativeRoom){root.location.href='gdapmigration://voice-room/leave?roomId='+encodeURIComponent(seat.roomId);status('Menutup sesi Voice Room…');return;}detach('Keluar dari ruang. Audio dihentikan.',false);status('Menyelesaikan sesi ruang…');const run=epoch;let confirmed=false;try{await rpc('leave',{roomId:seat.roomId,requestId:seat.requestId},seat.owner,true);confirmed=true;}catch{}if(run===epoch){status(confirmed?'Anda telah keluar.':'Audio lokal berhenti. Server akan membersihkan sesi.');await refresh();}}
  function openCreate(){
   if(!context?.canCreate||creating||active||busy)return;const form=get('vrCreateForm'),members=get('vrMembers');form.hidden=!form.hidden;if(form.hidden)return;
-  members.replaceChildren(el('p','Sandi bersifat opsional. Jika diisi, bagikan hanya kepada orang yang Anda izinkan.','text-muted small'));
+  updatePasswordFields();
   get('vrTitle')?.focus();
+ }
+ function updatePasswordFields(){
+  const protectedRoom=get('vrAccessMode')?.value==='password',field=get('vrPasswordField'),password=get('vrPassword');
+  if(field)field.hidden=!protectedRoom;
+  if(password){password.required=protectedRoom;if(!protectedRoom)password.value='';}
+  get('vrMembers')?.replaceChildren(el('p',protectedRoom?'Sandi boleh singkat (minimal 1 karakter, maksimal 72 byte). Bagikan hanya kepada peserta yang Anda izinkan.':'Ruang default dapat dimasuki semua akun yang memiliki akses Voice Room.','text-muted small'));
  }
  async function createRoom(event){
   event.preventDefault();const t=sync();if(!context?.canCreate||creating||busy||active||!visible())return;
   const fields={title:get('vrTitle').value.trim(),speakerSeats:Number(get('vrCapacity').value),layout:get('vrLayout').value};
-  const password=get('vrPassword')?.value||'';
+  const passwordProtected=get('vrAccessMode')?.value==='password',password=passwordProtected?get('vrPassword')?.value||'':'';
   if(!fields.title){status('Masukkan nama ruang.');return;}
   if(!Number.isInteger(fields.speakerSeats)||fields.speakerSeats<1||fields.speakerSeats>20){status('Jumlah kursi harus 1 sampai 20.');return;}
-  if(password&&(Array.from(password).length<12||!root.TextEncoder||new root.TextEncoder().encode(password).length>72)){status('Sandi ruang minimal 12 karakter dan maksimal 72 byte.');return;}
+  if(passwordProtected&&(!password||!root.TextEncoder||new root.TextEncoder().encode(password).length>72)){status('Sandi ruang harus diisi dan maksimal 72 byte.');get('vrPassword')?.focus();return;}
   let fingerprint;
-  try{fingerprint=JSON.stringify(fields)+':'+await passwordFingerprint(password);}catch(error){status(error.message);return;}
+  try{fingerprint=JSON.stringify({...fields,passwordProtected})+':'+await passwordFingerprint(password);}catch(error){status(error.message);return;}
   if(createRequest?.fingerprint!==fingerprint)createRequest={fingerprint,id:root.crypto.randomUUID()};
   creating=true;const run=epoch;get('vrCreateSubmit').disabled=true;status('Membuat Voice Room…');
-  try{const data=await rpc('create',{...fields,requestId:createRequest.id,...(password?{password}:{})},t);if(run!==epoch||t!==token())return;context=data;createRequest=null;get('vrCreateForm').reset();get('vrCreateForm').hidden=true;status('Ruang berhasil dibuat. Anggota dapat memilih kursi kosong untuk berbicara.');render();}
+  try{const data=await rpc('create',{...fields,requestId:createRequest.id,...(passwordProtected?{password}:{})},t);if(run!==epoch||t!==token())return;context=data;createRequest=null;get('vrCreateForm').reset();get('vrAccessMode').value='open';updatePasswordFields();get('vrCreateForm').hidden=true;status('Ruang berhasil dibuat. Anggota dapat memilih kursi kosong untuk berbicara.');render();}
   catch(e){if(run===epoch)status(e.message+' Isian dipertahankan.');}
   finally{if(run===epoch){creating=false;get('vrCreateSubmit').disabled=false;schedule();}}
  }
@@ -343,32 +352,36 @@
   finally{if(run===epoch){busy=false;await refresh();}}
  }
  function communityControls(card,item){
-  const grid=el('div',undefined,'vr-chairs');grid.setAttribute('data-layout',item.layout==='grid'?'grid':'spotlight');
   const here=active?.roomId===item.id&&active.connected;
   const compatible=!nativeRoom||root.GDAP_ANDROID_APP?.capabilities?.directRoomChairs===1;
-  for(let number=1;number<=item.speakerSeats;number++){
-   const occupied=(item.chairs||[]).find(chair=>chair.seat===number),speaker=item.participants?.find(person=>person.speakerSeat===number);
-   const locked=(item.lockedSeats||[]).includes(number);let chair;
-   if(!occupied){
-    chair=button('',()=>changeChair(item,number),'vr-chair vr-chair-empty');
-    chair.setAttribute('aria-label','Naik ke kursi '+number);
-    chair.disabled=locked||!here||busy||active?.canPublish||!compatible;
-    chair.append(el('strong','Kursi '+number),el('span',locked?'Terkunci':'Kosong · tekan untuk naik','small'));
-   }else{
-    chair=el('div',undefined,'vr-chair');chair.append(el('strong','Kursi '+number),el('span',occupied.name,'small'));
-    if(speaker&&speakers.has(speaker.identity)){chair.classList.add('vr-chair-speaking');const speaking=el('span','Sedang berbicara','vr-speaking-indicator');speaking.setAttribute('aria-label',occupied.name+' sedang berbicara');chair.append(speaking);}
-    if(occupied.subject===context?.me&&here){const down=button('Turun',()=>changeChair(item,0),'btn btn-sm btn-outline-primary');down.disabled=busy||!compatible;chair.append(down);}
-    else if(item.canClose){const demote=button('Turunkan',()=>roomAction('demote',{roomId:item.id,subject:occupied.subject}),'btn btn-sm btn-outline-danger');demote.disabled=busy;chair.append(demote);}
+  if(here){
+   const grid=el('div',undefined,'vr-chairs');grid.setAttribute('data-layout',item.layout==='grid'?'grid':'spotlight');
+   for(let number=1;number<=item.speakerSeats;number++){
+    const occupied=(item.chairs||[]).find(chair=>chair.seat===number),speaker=item.participants?.find(person=>person.speakerSeat===number);
+    const locked=(item.lockedSeats||[]).includes(number);let chair;
+    if(!occupied){
+     chair=button('',()=>changeChair(item,number),'vr-chair vr-chair-empty');
+     chair.setAttribute('aria-label','Naik ke kursi '+number);
+     chair.disabled=locked||busy||active?.canPublish||!compatible;
+     chair.append(el('strong','Kursi '+number),el('span',locked?'Terkunci':'Kosong · tekan untuk naik','small'));
+    }else{
+     chair=el('div',undefined,'vr-chair');chair.append(el('strong','Kursi '+number),el('span',occupied.name,'small'));
+     if(speaker&&speakers.has(speaker.identity)){chair.classList.add('vr-chair-speaking');const speaking=el('span','Sedang berbicara','vr-speaking-indicator');speaking.setAttribute('aria-label',occupied.name+' sedang berbicara');chair.append(speaking);}
+     if(occupied.subject===context?.me){const down=button('Turun',()=>changeChair(item,0),'btn btn-sm btn-outline-primary');down.disabled=busy||!compatible;chair.append(down);}
+     else if(item.canClose){const demote=button('Turunkan',()=>roomAction('demote',{roomId:item.id,subject:occupied.subject}),'btn btn-sm btn-outline-danger');demote.disabled=busy;chair.append(demote);}
+    }
+    const slot=el('div',undefined,'vr-chair-slot');slot.id='vr-chair-'+item.id+'-'+number;if(speaker&&speakers.has(speaker.identity))slot.classList.add('vr-chair-speaking');slot.append(chair);
+    if(item.canClose&&!occupied){const lock=button(locked?'Buka kunci':'Kunci kursi',()=>ownerAction('lockSeat',{roomId:item.id,seat:number,locked:!locked}),'btn btn-sm btn-outline-secondary');lock.disabled=busy;lock.setAttribute('aria-label',(locked?'Buka kunci kursi ':'Kunci kursi ')+number);slot.append(lock);}grid.append(slot);
    }
-   const slot=el('div',undefined,'vr-chair-slot');slot.id='vr-chair-'+item.id+'-'+number;if(speaker&&speakers.has(speaker.identity))slot.classList.add('vr-chair-speaking');slot.append(chair);
-   if(item.canClose&&!occupied){const lock=button(locked?'Buka kunci':'Kunci kursi',()=>ownerAction('lockSeat',{roomId:item.id,seat:number,locked:!locked}),'btn btn-sm btn-outline-secondary');lock.disabled=busy;lock.setAttribute('aria-label',(locked?'Buka kunci kursi ':'Kunci kursi ')+number);slot.append(lock);}grid.append(slot);
+   const roomLayout=el('div',undefined,'vr-community-live');roomLayout.append(grid);if(roomChatElement)roomLayout.append(roomChatElement);card.append(roomLayout);
+   if(!compatible)card.append(el('p','Perbarui APK untuk naik dan turun kursi langsung.','small text-muted'));
   }
-  const roomLayout=el('div',undefined,'vr-community-live');roomLayout.append(grid);if(here&&roomChatElement)roomLayout.append(roomChatElement);card.append(roomLayout);
-  if(here&&!compatible)card.append(el('p','Perbarui APK untuk naik dan turun kursi langsung.','small text-muted'));
   if(item.canClose){
+   if(here){
    const label=el('label','Jumlah kursi bicara','form-label mt-3'),count=el('select',undefined,'form-select');count.setAttribute('aria-label','Jumlah kursi '+item.title);
    for(let number=1;number<=20;number++){const option=el('option',String(number));option.value=String(number);option.selected=number===item.speakerSeats;count.append(option);}
    const save=button('Atur kursi',()=>roomAction('setSeats',{roomId:item.id,speakerSeats:Number(count.value)}));save.disabled=busy;card.append(label,count,save);
+   }
    if(item.blocks?.length){const blocked=el('details',undefined,'vr-owner-controls');blocked.append(el('summary','Peserta yang dikeluarkan'));for(const person of item.blocks){const row=el('div',undefined,'vr-actions');const allow=button('Izinkan masuk kembali',()=>ownerAction('unblock',{roomId:item.id,subject:person.subject}));allow.disabled=busy;row.append(el('span',person.name),allow);blocked.append(row);}card.append(blocked);}
   }
   if(item.owner){
@@ -451,7 +464,8 @@
  doc.addEventListener('DOMContentLoaded',()=>{
   socialUI();
   get('vrRefresh')?.addEventListener('click',refresh);get('vrCreate')?.addEventListener('click',openCreate);
-  get('vrCreateForm')?.addEventListener('submit',createRoom);get('vrCreateCancel')?.addEventListener('click',()=>{get('vrPassword').value='';get('vrCreateForm').hidden=true;});
+  get('vrAccessMode')?.addEventListener('change',updatePasswordFields);
+  get('vrCreateForm')?.addEventListener('submit',createRoom);get('vrCreateCancel')?.addEventListener('click',()=>{get('vrPassword').value='';get('vrAccessMode').value='open';updatePasswordFields();get('vrCreateForm').hidden=true;});
   get('vrMute')?.addEventListener('click',toggleMic);get('vrSound')?.addEventListener('click',activateSound);get('vrLeave')?.addEventListener('click',leaveRoom);
  });
  doc.addEventListener('visibilitychange',()=>{if(doc.hidden)suspend();else if(visible())refresh();});

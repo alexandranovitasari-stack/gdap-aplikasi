@@ -8,6 +8,7 @@ import {createRoomHandler,roomToken} from '../functions/gdap-voice-rooms/handler
 const id='11111111-1111-4111-8111-111111111111';
 const requestId='22222222-2222-4222-8222-222222222222';
 const listenerId='33333333-3333-4333-8333-333333333333';
+const secondRoomId='44444444-4444-4444-8444-444444444444';
 const credentials={serverUrl:'wss://gdap-team-dev-enwiygsx.livekit.cloud',apiKey:'APISYNTHETIC123',apiSecret:'SYNTHETIC-PRIVATE-SECRET-123456'};
 const edgeRequest=(operation,input,origin='https://app.example')=>new Request('https://edge.example',{
  method:'POST',
@@ -64,6 +65,24 @@ test('room creation validates layout and defaults older clients to spotlight',as
  assert.equal((await handler(edgeRequest('create',{title:'Legacy Room',speakerSeats:5,requestId}))).status,200);
  assert.equal(calls[0].args.input.layout,'grid');
  assert.equal(calls[1].args.input.layout,'spotlight');
+});
+test('password access is validated and the gateway blocks joins until authorization succeeds',async()=>{
+ const calls=[];
+ const handler=createRoomHandler({cryptoImpl:webcrypto,origins:['https://app.example'],rpcImpl:async(method,args)=>{
+  calls.push(args);
+  if(args.operation_input==='join')return {passwordRequired:true};
+  return args.input.password==='incorrect password'?{passwordRejected:true}:{authorized:true};
+ }});
+ assert.equal((await handler(edgeRequest('create',{title:'Protected',speakerSeats:5,requestId,password:'x'}))).status,200);
+ assert.equal((await handler(edgeRequest('create',{title:'Protected',speakerSeats:5,requestId,password:''}))).status,400);
+ assert.equal((await handler(edgeRequest('create',{title:'Protected',speakerSeats:5,requestId,password:'x'.repeat(73)}))).status,400);
+ assert.equal((await handler(edgeRequest('authorizeJoin',{roomId:id,requestId}))).status,400);
+ const authorized=await handler(edgeRequest('authorizeJoin',{roomId:id,requestId,password:'x'}));
+ assert.equal(authorized.status,200);assert.equal(calls.at(-1).input.password,'x');
+ const rejected=await handler(edgeRequest('authorizeJoin',{roomId:id,requestId,password:'incorrect password'}));
+ assert.equal(rejected.status,403);assert.equal((await rejected.json()).error.message,'Sandi ruang salah atau percobaan sementara dibatasi.');
+ const denied=await handler(edgeRequest('join',{roomId:id,requestId}));
+ assert.equal(denied.status,403);assert.equal((await denied.json()).error.message,'Sandi diperlukan untuk bergabung ke ruang ini.');
 });
 
 test('listener join receives a subscribe-only token and speaker join receives a microphone grant',async()=>{
@@ -140,7 +159,7 @@ test('native chat uses its published reservation ID without taking over heartbea
 test('camera video is embedded in its chair and highlights the active speaker',async()=>{
  const app=fixture({approvedSeat:2,chairs:[{seat:2,subject:listenerId,name:'Rina'}]});
  app.data.rooms[0].participants=[{identity:listenerId,name:'Rina',connected:true,speakerSeat:2}];
- await app.root.GDAP_VOICE_ROOMS.load();await app.find('Gabung ruang').events.click();
+ await app.root.GDAP_VOICE_ROOMS.load();await app.find('Gabung ruang').events.click();await new Promise(setImmediate);
  const track={kind:'video',sid:'video1',attach:()=>new Element('video'),detach:()=>[]};app.rooms[0].events.track(track,{}, {identity:listenerId});
  app.rooms[0].events.speakers([{identity:listenerId}]);
  const chair=app.doc.getElementById('vr-chair-'+id+'-2');
@@ -149,7 +168,7 @@ test('camera video is embedded in its chair and highlights the active speaker',a
  const zoom=app.find('Perbesar');zoom.events.click();assert.equal(zoom.textContent,'Perkecil');
 });
 test('active room chat is grouped with its speaking chairs in one room card',async()=>{
- const app=fixture();await app.root.GDAP_VOICE_ROOMS.load();await app.find('Gabung ruang').events.click();
+ const app=fixture();await app.root.GDAP_VOICE_ROOMS.load();await app.find('Gabung ruang').events.click();await new Promise(setImmediate);
  const roomCard=app.elements.get('vrRoomList').children.find(element=>element.className==='vr-card');
  const roomLayout=roomCard.children.find(element=>element.className==='vr-community-live');
  assert(roomLayout.children.some(element=>element.className==='vr-chairs'));
@@ -162,6 +181,30 @@ test('room creator submits the selected camera layout',async()=>{
  await app.root.GDAP_VOICE_ROOMS.load();
  await app.elements.get('vrCreateForm').events.submit({preventDefault(){}});
  assert.equal(app.calls.find(call=>call.operation==='create').input.layout,'grid');
+});
+test('room creator defaults to open access and does not submit a hidden password',async()=>{
+ const app=fixture();app.elements.get('vrTitle').value='Default Room';app.elements.get('vrPassword').value='stale password that must not be sent';
+ await app.root.GDAP_VOICE_ROOMS.load();
+ await app.elements.get('vrCreateForm').events.submit({preventDefault(){}});
+ const input=app.calls.find(call=>call.operation==='create').input;
+ assert.equal(input.password,undefined);assert.equal(app.elements.get('vrPasswordField').hidden,true);
+});
+test('room creator selects password access and submits the required password',async()=>{
+ const app=fixture();await app.root.GDAP_VOICE_ROOMS.load();
+ await app.elements.get('vrCreate').events.click();
+ app.elements.get('vrTitle').value='Protected Room';app.elements.get('vrAccessMode').value='password';
+ app.elements.get('vrAccessMode').events.change();app.elements.get('vrPassword').value='x';
+ assert.equal(app.elements.get('vrPasswordField').hidden,false);assert.equal(app.elements.get('vrPassword').required,true);
+ await app.elements.get('vrCreateForm').events.submit({preventDefault(){}});
+ assert.equal(app.calls.find(call=>call.operation==='create').input.password,'x');
+});
+test('password-protected room asks for a password before sending a join request',async()=>{
+ const app=fixture({passwordProtected:true});await app.root.GDAP_VOICE_ROOMS.load();
+ await app.find('Masukkan sandi').events.click();
+ const input=app.doc.getElementById('vrRoomPassword-'+id);input.value='x';
+ await app.doc.getElementById('vrRoomList').children[0].children.find(element=>element.className==='vr-password-form').events.submit({preventDefault(){}});
+ assert.equal(app.calls.find(call=>call.operation==='join').input.password,'x');
+ assert.equal(input.value,'');
 });
 test('active room count and stacked initials preview appear before joining with full participant controls available',async()=>{
  const app=fixture();
@@ -181,13 +224,13 @@ test('room count preloads while Communication Center is not visible',async()=>{
  assert.equal(app.elements.get('communicationRoomCount').textContent,'1');
  assert.equal(app.elements.get('communicationRoomSummary').textContent,'1 grup aktif');
 });
-function fixture({native=false,handle,microphone,camera,requests=[],approvedSeat=null,chairs=[]}={}){
+function fixture({native=false,handle,microphone,camera,requests=[],approvedSeat=null,chairs=[],passwordProtected=false}={}){
  let session='a'.repeat(64),counter=0;
- const ids=['komandoView','communicationRoomCount','communicationRoomSummary','vrRoomList','vrActivePanel','vrCreate','vrRefresh','vrCreateForm','vrMembers','vrTitle','vrCapacity','vrLayout','vrCreateSubmit','vrStatus','vrAudio','vrActiveName','vrActiveState','vrMute','vrSound','vrLeave','vrCreateCancel'];
+ const ids=['komandoView','communicationRoomCount','communicationRoomSummary','vrRoomList','vrActivePanel','vrCreate','vrRefresh','vrCreateForm','vrMembers','vrTitle','vrCapacity','vrLayout','vrAccessMode','vrPasswordField','vrPassword','vrCreateSubmit','vrStatus','vrAudio','vrActiveName','vrActiveState','vrMute','vrSound','vrLeave','vrCreateCancel'];
  const elements=new Map(ids.map(value=>[value,new Element(value)])),events={},calls=[],timers=[],rooms=[];
  elements.get('vrCreateForm').hidden=true;
- elements.get('vrCapacity').value='5';elements.get('vrLayout').value='spotlight';
- const data={me:requestId,ready:true,canCreate:true,contacts:[],rooms:[{id,title:'<b>Room literal</b>',capacity:50,speakerSeats:5,layout:'spotlight',canClose:true,owner:true,participants:[],chairs,requests,mySeat:null,approvedSeat}]};
+ elements.get('vrCapacity').value='5';elements.get('vrLayout').value='spotlight';elements.get('vrAccessMode').value='open';elements.get('vrPasswordField').hidden=true;
+ const data={me:requestId,ready:true,canCreate:true,contacts:[],rooms:[{id,title:'<b>Room literal</b>',capacity:50,speakerSeats:5,layout:'spotlight',passwordProtected,canClose:true,owner:true,participants:[],chairs,requests,mySeat:null,approvedSeat}]};
  class Room{
   constructor(){this.events={};this.mic=[];this.cameras=[];this.localParticipant={setMicrophoneEnabled:async enabled=>{this.mic.push(enabled);await microphone?.(enabled);},setCameraEnabled:async enabled=>{this.cameras.push(enabled);return await camera?.(enabled);},audioTrackPublications:new Map(),trackPublications:new Map()};rooms.push(this);}
   on(name,fn){this.events[name]=fn;return this;}
@@ -199,7 +242,7 @@ function fixture({native=false,handle,microphone,camera,requests=[],approvedSeat
  const doc={hidden:false,getElementById:value=>elements.get(value)||[...elements.values()].flatMap(scan).find(e=>e.id===value),createElement:value=>new Element(value),addEventListener:(name,fn)=>events[name]=fn,head:new Element()};
  const root={
   document:doc,location:{href:''},GDAP_CONFIG:{rpcUrl:'https://api.example/gdap-compatible'},
-  localStorage:{getItem:()=>session},crypto:{randomUUID:()=>[requestId,listenerId,id][counter++%3]},
+  localStorage:{getItem:()=>session},crypto:{randomUUID:()=>[requestId,listenerId,id][counter++%3],subtle:webcrypto.subtle},TextEncoder,
   setTimeout:(fn,delay)=>{timers.push({fn,delay});return timers.length;},clearTimeout(){},confirm:()=>true,
   addEventListener:(name,fn)=>events[name]=fn,
   LivekitClient:{Room,RoomEvent:{TrackSubscribed:'track',TrackUnsubscribed:'untrack',TrackMuted:'muted',TrackUnmuted:'unmuted',ActiveSpeakersChanged:'speakers',AudioPlaybackStatusChanged:'playback',Disconnected:'disconnected',Reconnecting:'reconnecting'},Track:{Kind:{Audio:'audio',Video:'video'}}},
@@ -226,7 +269,7 @@ function fixture({native=false,handle,microphone,camera,requests=[],approvedSeat
 
 test('locked chairs remain visible but disabled, and moderators can unlock them',async()=>{
  const app=fixture({handle:(body,data)=>{if(body.operation==='list')data.rooms[0].lockedSeats=[2];if(body.operation==='lockSeat')data.rooms[0].lockedSeats=body.input.locked?[2]:[];}});
- await app.root.GDAP_VOICE_ROOMS.load();await app.find('Gabung ruang').events.click();assert.equal(app.findLabel('Naik ke kursi 2').disabled,true);assert(app.find('Terkunci'));
+ await app.root.GDAP_VOICE_ROOMS.load();await app.find('Gabung ruang').events.click();await new Promise(setImmediate);assert.equal(app.findLabel('Naik ke kursi 2').disabled,true);assert(app.find('Terkunci'));
  await app.findLabel('Naik ke kursi 2').events.click();assert(!app.calls.some(c=>c.operation==='claimSeat'));
  await app.findLabel('Buka kunci kursi 2').events.click();assert.equal(app.calls.find(c=>c.operation==='lockSeat').input.locked,false);assert.equal(app.findLabel('Naik ke kursi 2').disabled,false);
 });
@@ -265,19 +308,43 @@ test('transfer removes old owner chat deletion controls immediately before the n
  await app.root.GDAP_VOICE_ROOMS.load();await app.find('Gabung ruang').events.click();await new Promise(setImmediate);assert(app.findLabel('Hapus pesan 1'));app.findLabel('Pemilik baru <b>Room literal</b>').value=listenerId;await app.find('Serahkan ruang').events.click();assert.equal(app.findLabel('Hapus pesan 1'),undefined);
 });
 
-test('Voice Room lists visible chairs and labels occupied seats',async()=>{
+test('Voice Room hides chairs before joining and reveals them after joining',async()=>{
  const app=fixture({chairs:[{seat:2,subject:listenerId,name:'Rina'}]});
+ app.data.rooms[0].participants=[{subject:listenerId,identity:listenerId,name:'Rina',connected:true,speakerSeat:2}];
  await app.root.GDAP_VOICE_ROOMS.load();
+ assert.equal(app.find('Kursi 1'),undefined);
+ assert.equal(app.find('Kursi 2'),undefined);
+ assert.equal(app.find('1 peserta · 5 kursi'),undefined);
+ assert(app.find('Hadir'));
+ assert.equal(app.find('Atur kursi'),undefined);
+ await app.find('Gabung ruang').events.click();await new Promise(setImmediate);
  assert(app.find('Kursi 1'));
  assert(app.find('Kursi 5'));
  assert(app.find('Kosong · tekan untuk naik'));
  assert(app.find('Rina'));
- assert(app.find('0 peserta · 5 kursi'));
- assert.equal(app.rooms.length,0);
+ assert(app.find('Kursi 2'));
+ assert(app.find('1 peserta · 5 kursi'));
+ assert.equal(app.rooms.length,1);
+});
+
+test('joining one community hides other rooms and leaving restores the room list',async()=>{
+ const app=fixture({handle:(body,data)=>{if(body.operation==='leave')data.rooms[0].mySeat=null;}});
+ app.data.rooms.push({...app.data.rooms[0],id:secondRoomId,title:'Second community',participants:[],chairs:[],requests:[],mySeat:null});
+ await app.root.GDAP_VOICE_ROOMS.load();
+ const list=app.elements.get('vrRoomList');
+ assert.equal(list.children.length,2);
+ assert.equal(app.find('Kursi 1'),undefined);
+ await app.find('Gabung ruang').events.click();await new Promise(setImmediate);
+ assert.equal(list.children.length,1);
+ assert.equal(list.children[0].children[0].children[0].textContent,'<b>Room literal</b>');
+ assert(app.find('Kursi 1'));
+ await app.elements.get('vrLeave').events.click();
+ assert.equal(list.children.length,2);
+ assert.equal(app.find('Kursi 1'),undefined);
 });
 
 test('listeners join muted and click an empty chair without requesting approval',async()=>{
- const app=fixture();await app.root.GDAP_VOICE_ROOMS.load();await app.find('Gabung ruang').events.click();
+ const app=fixture();await app.root.GDAP_VOICE_ROOMS.load();await app.find('Gabung ruang').events.click();await new Promise(setImmediate);
  assert.equal(app.elements.get('vrMute').disabled,true);assert.deepEqual(app.rooms[0].mic,[]);assert.equal(app.find('Minta kursi bicara'),undefined);
  await app.findLabel('Naik ke kursi 2').events.click();
  const claim=app.calls.find(call=>call.operation==='claimSeat');assert.equal(claim.input.seat,2);
@@ -288,7 +355,7 @@ test('listeners join muted and click an empty chair without requesting approval'
 test('approved speaker can activate and mute the microphone with the Voice Room control',async()=>{
  const app=fixture({approvedSeat:2,chairs:[{seat:2,subject:requestId,name:'Anggota'}]});
  await app.root.GDAP_VOICE_ROOMS.load();
- await app.find('Gabung ruang').events.click();
+ await app.find('Gabung ruang').events.click();await new Promise(setImmediate);
  assert.equal(app.elements.get('vrMute').disabled,false);
  await app.elements.get('vrMute').events.click();
  assert.deepEqual(app.rooms[0].mic,[true]);
@@ -297,12 +364,12 @@ test('approved speaker can activate and mute the microphone with the Voice Room 
 });
 
 test('self drop reconnects as a listener without retaining publisher privileges',async()=>{
- const app=fixture({approvedSeat:2,chairs:[{seat:2,subject:requestId,name:'Anggota'}]});await app.root.GDAP_VOICE_ROOMS.load();await app.find('Gabung ruang').events.click();
+ const app=fixture({approvedSeat:2,chairs:[{seat:2,subject:requestId,name:'Anggota'}]});await app.root.GDAP_VOICE_ROOMS.load();await app.find('Gabung ruang').events.click();await new Promise(setImmediate);
  await app.find('Turun').events.click();assert(app.calls.some(call=>call.operation==='dropSeat'));assert.equal(app.rooms.length,2);assert(app.rooms[0].stopped);assert.equal(app.elements.get('vrMute').disabled,true);
 });
 
 test('occupied chairs are not claimable and moderation remains separate from self drop',async()=>{
- const app=fixture({chairs:[{seat:2,subject:listenerId,name:'Rina'}]});await app.root.GDAP_VOICE_ROOMS.load();await app.find('Gabung ruang').events.click();
+ const app=fixture({chairs:[{seat:2,subject:listenerId,name:'Rina'}]});await app.root.GDAP_VOICE_ROOMS.load();await app.find('Gabung ruang').events.click();await new Promise(setImmediate);
  assert.equal(app.findLabel('Naik ke kursi 2'),undefined);assert.equal(app.find('Izinkan naik'),undefined);
  await app.find('Turunkan').events.click();assert.equal(app.calls.find(call=>call.operation==='demote').input.subject,listenerId);
 });
