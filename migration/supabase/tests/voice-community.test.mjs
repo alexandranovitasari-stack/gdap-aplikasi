@@ -282,7 +282,7 @@ function fixture({native=false,handle,microphone,camera,requests=[],approvedSeat
   localStorage:{getItem:()=>session},crypto:{randomUUID:()=>[requestId,listenerId,id][counter++%3],subtle:webcrypto.subtle},TextEncoder,
   setTimeout:(fn,delay)=>{timers.push({fn,delay});return timers.length;},clearTimeout(){},confirm:()=>true,
   addEventListener:(name,fn)=>events[name]=fn,
-  LivekitClient:{Room,RoomEvent:{TrackSubscribed:'track',TrackUnsubscribed:'untrack',TrackMuted:'muted',TrackUnmuted:'unmuted',ActiveSpeakersChanged:'speakers',AudioPlaybackStatusChanged:'playback',Disconnected:'disconnected',Reconnecting:'reconnecting'},Track:{Kind:{Audio:'audio',Video:'video'}}},
+  LivekitClient:{Room,RoomEvent:{TrackSubscribed:'track',TrackUnsubscribed:'untrack',TrackMuted:'muted',TrackUnmuted:'unmuted',ActiveSpeakersChanged:'speakers',AudioPlaybackStatusChanged:'playback',Disconnected:'disconnected',Reconnecting:'reconnecting',Reconnected:'reconnected'},Track:{Kind:{Audio:'audio',Video:'video'}}},
   fetch:async(url,options)=>{
    const body=JSON.parse(options.body);calls.push(body);
    const override=await handle?.(body,data);
@@ -398,6 +398,25 @@ test('approved speaker can activate and mute the microphone with the Voice Room 
  assert.deepEqual(app.rooms[0].mic,[true]);
  await app.elements.get('vrMute').events.click();
  assert.deepEqual(app.rooms[0].mic,[true,false]);
+});
+
+test('temporary LiveKit reconnect keeps listeners in the room until the connection recovers',async()=>{
+ const app=fixture();await app.root.GDAP_VOICE_ROOMS.load();await app.find('Gabung ruang').events.click();await new Promise(setImmediate);
+ await app.rooms[0].events.reconnecting();
+ assert.equal(app.elements.get('vrStatus').textContent,'Jaringan tidak stabil. Menghubungkan kembali…');
+ assert.equal(app.data.rooms[0].mySeat.mine,true);assert(!app.calls.some(call=>call.operation==='leave'));
+ app.rooms[0].events.reconnected();
+ assert.equal(app.elements.get('vrStatus').textContent,'Koneksi pulih. Mikrofon tetap senyap.');
+ assert(!app.calls.some(call=>call.operation==='leave'));
+});
+
+test('temporary LiveKit reconnect mutes an active speaker without releasing the room session',async()=>{
+ const app=fixture({approvedSeat:2,chairs:[{seat:2,subject:requestId,name:'Anggota'}]});
+ await app.root.GDAP_VOICE_ROOMS.load();await app.find('Gabung ruang').events.click();await new Promise(setImmediate);
+ await app.elements.get('vrMute').events.click();assert.deepEqual(app.rooms[0].mic,[true]);
+ await app.rooms[0].events.reconnecting();assert.deepEqual(app.rooms[0].mic,[true,false]);
+ assert.equal(app.data.rooms[0].mySeat.mine,true);assert(!app.calls.some(call=>call.operation==='leave'));
+ app.rooms[0].events.reconnected();assert.equal(app.elements.get('vrStatus').textContent,'Koneksi pulih. Mikrofon tetap senyap.');
 });
 
 test('self drop reconnects as a listener without retaining publisher privileges',async()=>{

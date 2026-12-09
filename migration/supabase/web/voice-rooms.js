@@ -290,8 +290,15 @@
    candidate.on(lk.RoomEvent.ActiveSpeakersChanged,people=>{if(current()){speakers=new Set(people.map(p=>p.identity));render();}});
    candidate.on(lk.RoomEvent.AudioPlaybackStatusChanged,()=>{if(current()){soundBlocked=candidate.canPlaybackAudio===false;render();}});
    candidate.on(lk.RoomEvent.Disconnected,()=>{if(current()&&room===candidate){detach('Audio terputus. Silakan gabung kembali.');schedule();}});
-   // If the connection drops, stop rather than silently keep/reconnect a microphone.
-   candidate.on(lk.RoomEvent.Reconnecting,()=>{if(current()&&room===candidate){detach('Jaringan tidak stabil. Audio dihentikan.');schedule();}});
+   candidate.on(lk.RoomEvent.Reconnecting,async()=>{
+    if(!current()||room!==candidate)return;
+    status('Jaringan tidak stabil. Menghubungkan kembali…');render();
+    if(!seat.canPublish)return;
+    try{await candidate.localParticipant.setMicrophoneEnabled(false);}
+    catch{if(current()&&room===candidate){detach('Koneksi tidak stabil. Audio dihentikan.');schedule();}return;}
+    if(current()&&room===candidate){muted=true;render();}
+   });
+   candidate.on(lk.RoomEvent.Reconnected,()=>{if(current()&&room===candidate){status(muted?'Koneksi pulih. Mikrofon tetap senyap.':'Koneksi pulih.');render();}});
    await candidate.connect(keys.serverUrl,keys.token);
    if(!current()||room!==candidate){candidate.disconnect();return;}
    // Joining never activates the microphone.
