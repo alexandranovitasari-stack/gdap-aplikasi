@@ -15,14 +15,13 @@ declare definition text;old_fragment text;new_fragment text;
 begin
  definition:=pg_get_functiondef('public.gdap_voice_room_rpc(text,text,jsonb)'::regprocedure);
 
- old_fragment:=$old$if input ? 'password' and (password_value is null or octet_length(password_value)>72 or password_value~'[[:cntrl:]]') then
-   raise exception 'Sandi ruang harus diisi dan maksimal 72 byte tanpa karakter kontrol.' using errcode='22023';
-  end if;$old$;
- new_fragment:=$new$if input ? 'password' and (password_value is null or password_value~'[[:cntrl:]]') then
-   raise exception 'Sandi ruang harus diisi tanpa karakter kontrol.' using errcode='22023';
-  end if;$new$;
+ old_fragment:=' or octet_length(password_value)>72';
+ if length(definition)-length(replace(definition,old_fragment,''))<>2*length(old_fragment) then raise exception 'Inspect Voice Room password length validation before patching.';end if;
+ definition:=replace(definition,old_fragment,'');
+
+ old_fragment:='Sandi ruang harus diisi dan maksimal 72 byte tanpa karakter kontrol.';
  if length(definition)-length(replace(definition,old_fragment,''))<>2*length(old_fragment) then raise exception 'Inspect Voice Room password validation before patching.';end if;
- definition:=replace(definition,old_fragment,new_fragment);
+ definition:=replace(definition,old_fragment,'Sandi ruang harus diisi tanpa karakter kontrol.');
 
  old_fragment:='extensions.crypt(password_value,r.password_hash)';
  if length(definition)-length(replace(definition,old_fragment,''))<>2*length(old_fragment) then raise exception 'Inspect Voice Room password verification before patching.';end if;
