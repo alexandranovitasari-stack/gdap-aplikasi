@@ -75,10 +75,12 @@ test('password access is validated and the gateway blocks joins until authorizat
  }});
  assert.equal((await handler(edgeRequest('create',{title:'Protected',speakerSeats:5,requestId,password:'x'}))).status,200);
  assert.equal((await handler(edgeRequest('create',{title:'Protected',speakerSeats:5,requestId,password:''}))).status,400);
- assert.equal((await handler(edgeRequest('create',{title:'Protected',speakerSeats:5,requestId,password:'x'.repeat(73)}))).status,400);
+ assert.equal((await handler(edgeRequest('create',{title:'Protected',speakerSeats:5,requestId,password:'bad\u0001password'}))).status,400);
+ assert.equal((await handler(edgeRequest('create',{title:'Protected',speakerSeats:5,requestId,password:'x'.repeat(1000)}))).status,200);
  assert.equal((await handler(edgeRequest('authorizeJoin',{roomId:id,requestId}))).status,400);
- const authorized=await handler(edgeRequest('authorizeJoin',{roomId:id,requestId,password:'x'}));
- assert.equal(authorized.status,200);assert.equal(calls.at(-1).input.password,'x');
+ const longPassword='x'.repeat(1000);
+ const authorized=await handler(edgeRequest('authorizeJoin',{roomId:id,requestId,password:longPassword}));
+ assert.equal(authorized.status,200);assert.equal(calls.at(-1).input.password,longPassword);
  const rejected=await handler(edgeRequest('authorizeJoin',{roomId:id,requestId,password:'incorrect password'}));
  assert.equal(rejected.status,403);assert.equal((await rejected.json()).error.message,'Sandi ruang salah atau percobaan sementara dibatasi.');
  const denied=await handler(edgeRequest('join',{roomId:id,requestId}));
@@ -201,17 +203,22 @@ test('room creator selects password access and submits the required password',as
  const app=fixture();await app.root.GDAP_VOICE_ROOMS.load();
  await app.elements.get('vrCreate').events.click();
  app.elements.get('vrTitle').value='Protected Room';app.elements.get('vrAccessMode').value='password';
- app.elements.get('vrAccessMode').events.change();app.elements.get('vrPassword').value='x';
+ app.elements.get('vrAccessMode').events.change();app.elements.get('vrPassword').value='x'.repeat(1000);
  assert.equal(app.elements.get('vrPasswordField').hidden,false);assert.equal(app.elements.get('vrPassword').required,true);
  await app.elements.get('vrCreateForm').events.submit({preventDefault(){}});
- assert.equal(app.calls.find(call=>call.operation==='create').input.password,'x');
+ assert.equal(app.calls.find(call=>call.operation==='create').input.password,'x'.repeat(1000));
+});
+test('a late-loaded voice room script still wires the create button',async()=>{
+ const app=fixture({readyState:'complete'});await app.root.GDAP_VOICE_ROOMS.load();
+ await app.elements.get('vrCreate').events.click();
+ assert.equal(app.elements.get('vrCreateForm').hidden,false);
 });
 test('password-protected room asks for a password before sending a join request',async()=>{
  const app=fixture({passwordProtected:true});await app.root.GDAP_VOICE_ROOMS.load();
  await app.find('Masukkan sandi').events.click();
- const input=app.doc.getElementById('vrRoomPassword-'+id);input.value='x';
+ const input=app.doc.getElementById('vrRoomPassword-'+id);input.value='x'.repeat(1000);
  await app.doc.getElementById('vrRoomList').children[0].children.find(element=>element.className==='vr-password-form').events.submit({preventDefault(){}});
- assert.equal(app.calls.find(call=>call.operation==='join').input.password,'x');
+ assert.equal(app.calls.find(call=>call.operation==='join').input.password,'x'.repeat(1000));
  assert.equal(input.value,'');
 });
 test('active room count and stacked initials preview appear before joining with full participant controls available',async()=>{
@@ -232,7 +239,7 @@ test('room count preloads while Communication Center is not visible',async()=>{
  assert.equal(app.elements.get('communicationRoomCount').textContent,'1');
  assert.equal(app.elements.get('communicationRoomSummary').textContent,'1 grup aktif');
 });
-function fixture({native=false,handle,microphone,camera,requests=[],approvedSeat=null,chairs=[],passwordProtected=false}={}){
+function fixture({native=false,handle,microphone,camera,requests=[],approvedSeat=null,chairs=[],passwordProtected=false,readyState='loading'}={}){
  let session='a'.repeat(64),counter=0;
  const ids=['komandoView','communicationRoomCount','communicationRoomSummary','vrRoomList','vrActivePanel','vrCreate','vrRefresh','vrCreateForm','vrMembers','vrTitle','vrCapacity','vrLayout','vrAccessMode','vrPasswordField','vrPassword','vrCreateSubmit','vrStatus','vrAudio','vrActiveName','vrActiveState','vrMute','vrSound','vrLeave','vrCreateCancel'];
  const elements=new Map(ids.map(value=>[value,new Element(value)])),events={},calls=[],timers=[],rooms=[];
@@ -247,7 +254,7 @@ function fixture({native=false,handle,microphone,camera,requests=[],approvedSeat
   async disconnect(){this.stopped=true;}
  }
  const scan=e=>[e,...e.children.flatMap(scan)];
- const doc={hidden:false,getElementById:value=>elements.get(value)||[...elements.values()].flatMap(scan).find(e=>e.id===value),createElement:value=>new Element(value),addEventListener:(name,fn)=>events[name]=fn,head:new Element()};
+ const doc={hidden:false,readyState,getElementById:value=>elements.get(value)||[...elements.values()].flatMap(scan).find(e=>e.id===value),createElement:value=>new Element(value),addEventListener:(name,fn)=>events[name]=fn,head:new Element()};
  const root={
   document:doc,location:{href:''},GDAP_CONFIG:{rpcUrl:'https://api.example/gdap-compatible'},
   localStorage:{getItem:()=>session},crypto:{randomUUID:()=>[requestId,listenerId,id][counter++%3],subtle:webcrypto.subtle},TextEncoder,
@@ -270,7 +277,7 @@ function fixture({native=false,handle,microphone,camera,requests=[],approvedSeat
  };
  if(native)root.GDAP_ANDROID_APP={applicationId:'id.gdap.woabsensi.dev',capabilities:{voiceRoomSessionOwner:1,directRoomChairs:1}};
  vm.runInNewContext(source,{window:root,AbortSignal,console,Set,Number,JSON});
- events.DOMContentLoaded();
+ if(readyState==='loading')events.DOMContentLoaded();
  const all=element=>[element,...element.children.flatMap(all)];
  return {root,doc,events,elements,calls,rooms,data,timers,setSession:value=>session=value,find:text=>[...elements.values()].flatMap(all).find(element=>element.textContent===text),findLabel:label=>[...elements.values()].flatMap(all).find(element=>element.attributes?.['aria-label']===label)};
 }

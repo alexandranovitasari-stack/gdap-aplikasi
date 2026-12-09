@@ -8,7 +8,7 @@ create function pg_temp.c_check(v boolean,label text) returns void language plpg
 create function pg_temp.c_reject(stmt text,expected text) returns void language plpgsql as $$declare code text;begin begin execute stmt;exception when others then get stacked diagnostics code=returned_sqlstate;end;if code is distinct from expected then raise exception 'Expected %, got %: %',expected,code,stmt;end if;end $$;
 create temp table community_checks(checks int) on commit drop;
 do $test$
-declare a text:=repeat('a3',32);b text:=repeat('b3',32);c text:=repeat('c3',32);b2 text:=repeat('d3',32);r jsonb;ctx jsonb;rid uuid;protected_id uuid;protected_request uuid:=gen_random_uuid();j1 uuid:=gen_random_uuid();j2 uuid:=gen_random_uuid();j3 uuid:=gen_random_uuid();jc uuid:=gen_random_uuid();old_id uuid;new_id uuid;checks int:=0;
+declare a text:=repeat('a3',32);b text:=repeat('b3',32);c text:=repeat('c3',32);b2 text:=repeat('d3',32);long_password text:=repeat('x',1000);r jsonb;ctx jsonb;rid uuid;protected_id uuid;protected_request uuid:=gen_random_uuid();j1 uuid:=gen_random_uuid();j2 uuid:=gen_random_uuid();j3 uuid:=gen_random_uuid();jc uuid:=gen_random_uuid();old_id uuid;new_id uuid;checks int:=0;
 begin
  r:=public.gdap_login_begin('community-a','android');perform public.gdap_login_finish((r->>'attempt')::uuid,true,a);
  r:=public.gdap_login_begin('community-b','android');perform public.gdap_login_finish((r->>'attempt')::uuid,true,b);
@@ -18,6 +18,9 @@ begin
  r:=public.gdap_voice_room_rpc(a,'create',jsonb_build_object('title','Direct chairs test','speakerSeats',5,'requestId',gen_random_uuid()));
  select (x->>'id')::uuid into rid from jsonb_array_elements(r->'rooms') x where x->>'title'='Direct chairs test';
  perform pg_temp.c_check(rid is not null,'nonadmin creates');checks:=checks+1;
+ r:=public.gdap_voice_room_rpc(b,'create',jsonb_build_object('title','Listener-created room','speakerSeats',5,'requestId',gen_random_uuid()));
+ perform pg_temp.c_check(exists(select 1 from jsonb_array_elements(r->'rooms') x where x->>'title'='Listener-created room'),'active Voice Room user can create without announcement permission');checks:=checks+1;
+ perform pg_temp.c_reject(format('select public.gdap_voice_room_rpc(%L,''create'',%L)',a,jsonb_build_object('title','Empty password room','speakerSeats',5,'requestId',gen_random_uuid(),'password','')),'22023');checks:=checks+1;
  perform pg_temp.c_reject(format('select public.gdap_voice_room_rpc(%L,null,''{}''::jsonb)',b),'22023');checks:=checks+1;
  r:=public.gdap_voice_room_rpc(c,'list');perform pg_temp.c_check(exists(select 1 from jsonb_array_elements(r->'rooms') x where x->>'id'=rid::text),'all active members see room');checks:=checks+1;
  perform pg_temp.c_reject(format('select public.gdap_voice_room_rpc(%L,''claimSeat'',%L)',b,jsonb_build_object('roomId',rid,'requestId',j1,'seat',1)),'42501');checks:=checks+1;
@@ -54,10 +57,11 @@ begin
  perform pg_temp.c_reject(format('select public.gdap_voice_room_rpc(%L,''setSeats'',%L)',a,jsonb_build_object('roomId',rid,'speakerSeats',1)),'PT409');checks:=checks+1;
  perform pg_temp.c_check(not has_function_privilege('anon','public.gdap_voice_room_rpc(text,text,jsonb)','EXECUTE') and not has_function_privilege('authenticated','public.gdap_voice_room_rpc(text,text,jsonb)','EXECUTE') and not has_function_privilege('service_role','public.gdap_voice_room_rpc_before_password_protection(text,text,jsonb)','EXECUTE') and not has_function_privilege('service_role','public.gdap_voice_room_rpc_before_direct_chairs(text,text,jsonb)','EXECUTE'),'no direct client or legacy bypass');checks:=checks+1;
  r:=public.gdap_voice_room_rpc(a,'close',jsonb_build_object('roomId',rid));perform pg_temp.c_check(r->>'closed'='true','owner still closes');checks:=checks+1;
- r:=public.gdap_voice_room_rpc(a,'create',jsonb_build_object('title','Protected room test','speakerSeats',5,'layout','grid','requestId',protected_request,'password','x'));
+ r:=public.gdap_voice_room_rpc(a,'create',jsonb_build_object('title','Protected room test','speakerSeats',5,'layout','grid','requestId',protected_request,'password',long_password));
  select (x->>'id')::uuid into protected_id from jsonb_array_elements(r->'rooms') x where x->>'title'='Protected room test';
- perform pg_temp.c_check(protected_id is not null and (select password_hash is not null and password_hash<>'x' and extensions.crypt('x',password_hash)=password_hash from gdap_private.voice_rooms where id=protected_id),'short room password is stored as a one-way hash');
- r:=public.gdap_voice_room_rpc(a,'create',jsonb_build_object('title','Protected room test','speakerSeats',5,'layout','grid','requestId',protected_request,'password','x'));
+ perform pg_temp.c_check(protected_id is not null and (select password_hash is not null and password_hash<>'x' and gdap_private.voice_room_password_matches(long_password,password_hash) from gdap_private.voice_rooms where id=protected_id),'long room password is stored as a one-way hash');
+ perform pg_temp.c_check(gdap_private.voice_room_password_matches('legacy',extensions.crypt('legacy',extensions.gen_salt('bf',12))),'legacy room password hashes remain valid');
+ r:=public.gdap_voice_room_rpc(a,'create',jsonb_build_object('title','Protected room test','speakerSeats',5,'layout','grid','requestId',protected_request,'password',long_password));
  perform pg_temp.c_check((select count(*)=1 from gdap_private.voice_rooms where id=protected_id),'same create request is safely replayed');
  r:=public.gdap_voice_room_rpc(c,'list');
  perform pg_temp.c_check(exists(select 1 from jsonb_array_elements(r->'rooms') x where x->>'id'=protected_id::text and x->>'passwordProtected'='true' and x->>'privatePreview'='true' and x->'participants'='[]'::jsonb and not (x ? 'ownerName')) and position((select password_hash from gdap_private.voice_rooms where id=protected_id) in r::text)=0,'protected room preview hides membership and password hash');
@@ -65,14 +69,14 @@ begin
  perform pg_temp.c_check(r->>'passwordRequired'='true','join without password is rejected before session creation');
  r:=public.gdap_voice_room_rpc(c,'join',jsonb_build_object('roomId',protected_id,'requestId',j1,'password','incorrect room password'));
  perform pg_temp.c_check(r->>'passwordRejected'='true','incorrect room password is rejected');
- r:=public.gdap_voice_room_rpc(c,'authorizeJoin',jsonb_build_object('roomId',protected_id,'requestId',j1,'password','x'));
+ r:=public.gdap_voice_room_rpc(c,'authorizeJoin',jsonb_build_object('roomId',protected_id,'requestId',j1,'password',long_password));
  perform pg_temp.c_check(r->>'authorized'='true','native authorization stores a short-lived session grant');
  ctx:=public.gdap_voice_room_rpc(c,'join',jsonb_build_object('roomId',protected_id,'requestId',j1));
  perform pg_temp.c_check(ctx ? 'identity' and ctx->>'canPublish'='false','authorized join is allowed as a listener');
  r:=public.gdap_voice_room_rpc(c,'list');
  perform pg_temp.c_check(exists(select 1 from jsonb_array_elements(r->'rooms') x where x->>'id'=protected_id::text and x->>'privatePreview'='false'),'joined participant can see room details');
  perform pg_temp.c_reject(format('select public.gdap_voice_room_rpc(%L,''create'',%L)',a,jsonb_build_object('title','Protected room test','speakerSeats',5,'layout','grid','requestId',protected_request,'password','different secret 123')),'40001');
- perform pg_temp.c_check((select extensions.crypt('x',password_hash)=password_hash from gdap_private.voice_rooms where id=protected_id),'replayed create cannot replace the original password');
+ perform pg_temp.c_check((select gdap_private.voice_room_password_matches(long_password,password_hash) from gdap_private.voice_rooms where id=protected_id),'replayed create cannot replace the original password');
  insert into community_checks values(checks);
 end $test$;
 select 'PASS' as result,checks from community_checks;

@@ -171,7 +171,7 @@
  }
  function roomPasswordForm(item){
   const form=el('form',undefined,'vr-password-form'),field=el('div'),label=el('label','Sandi untuk bergabung','form-label'),input=el('input');
-  input.id='vrRoomPassword-'+item.id;input.className='form-control';input.type='password';input.maxLength=72;input.autocomplete='current-password';input.required=true;label.htmlFor=input.id;field.append(label,input);
+  input.id='vrRoomPassword-'+item.id;input.className='form-control';input.type='password';input.autocomplete='current-password';input.required=true;label.htmlFor=input.id;field.append(label,input);
   const submit=el('button','Gabung dengan sandi','btn btn-primary');submit.type='submit';const cancel=button('Batal',()=>{passwordRoomId='';render();});
   form.append(field,submit,cancel);form.addEventListener('submit',event=>{event.preventDefault();const password=input.value;input.value='';return joinRoom(item,password);});return form;
  }
@@ -201,11 +201,7 @@
    else{
     const join=button(item.blocked?'Akses ruang dibatasi':item.passwordProtected?(passwordRoomId===item.id?'Tutup':'Masukkan sandi'):'Gabung ruang',()=>{
      if(item.passwordProtected){passwordRoomId=passwordRoomId===item.id?'':item.id;render();return;}
-<<<<<<< HEAD
      return joinRoom(item);
-=======
-     return joinRoom(item);
->>>>>>> 07d1838d8b2492459f06bcd4305bcc08a5915d2c
     },'btn btn-primary');
     join.disabled=item.blocked||!!active||busy||!context.ready||item.participants.length>=item.capacity;actions.append(join);
    }
@@ -259,7 +255,7 @@
  async function joinRoom(item,password){
   const t=sync();if(!visible()||!context?.ready||active||busy||!t||item.blocked)return;
   const protectedRoom=item.passwordProtected===true;
-  if(protectedRoom&&(!password||!root.TextEncoder||new root.TextEncoder().encode(password).length>72)){status('Sandi ruang harus diisi dan maksimal 72 byte.');return;}
+  if(protectedRoom&&!password){status('Isi sandi ruang untuk bergabung.');return;}
   const seat={roomId:item.id,requestId:root.crypto.randomUUID(),owner:t,title:item.title,connected:false};active=seat;busy=true;loading=false;
   if(root.GDAP_ANDROID_APP?.applicationId==='id.gdap.woabsensi.dev'&&root.GDAP_ANDROID_APP?.capabilities?.voiceRoomSessionOwner===1){
    nativeRoom=true;nativePending=seat;nativeStateValue={state:'connecting'};busy=false;render();status('Meminta izin mikrofon untuk menyambungkan Voice Room…');
@@ -332,7 +328,7 @@
   const protectedRoom=get('vrAccessMode')?.value==='password',field=get('vrPasswordField'),password=get('vrPassword');
   if(field)field.hidden=!protectedRoom;
   if(password){password.required=protectedRoom;if(!protectedRoom)password.value='';}
-  get('vrMembers')?.replaceChildren(el('p',protectedRoom?'Sandi boleh singkat (minimal 1 karakter, maksimal 72 byte). Bagikan hanya kepada peserta yang Anda izinkan.':'Ruang default dapat dimasuki semua akun yang memiliki akses Voice Room.','text-muted small'));
+  get('vrMembers')?.replaceChildren(el('p',protectedRoom?'Sandi wajib diisi dan panjangnya bebas. Bagikan hanya kepada peserta yang Anda izinkan.':'Ruang default dapat dimasuki semua akun yang memiliki akses Voice Room.','text-muted small'));
  }
  async function createRoom(event){
   event.preventDefault();const t=sync();if(!context?.canCreate||creating||busy||active||!visible())return;
@@ -340,7 +336,7 @@
   const passwordProtected=get('vrAccessMode')?.value==='password',password=passwordProtected?get('vrPassword')?.value||'':'';
   if(!fields.title){status('Masukkan nama ruang.');return;}
   if(!Number.isInteger(fields.speakerSeats)||fields.speakerSeats<1||fields.speakerSeats>20){status('Jumlah kursi harus 1 sampai 20.');return;}
-  if(passwordProtected&&(!password||!root.TextEncoder||new root.TextEncoder().encode(password).length>72)){status('Sandi ruang harus diisi dan maksimal 72 byte.');get('vrPassword')?.focus();return;}
+  if(passwordProtected&&!password){status('Isi sandi ruang, atau pilih akses default tanpa sandi.');get('vrPassword')?.focus();return;}
   let fingerprint;
   try{fingerprint=JSON.stringify({...fields,passwordProtected})+':'+await passwordFingerprint(password);}catch(error){status(error.message);return;}
   if(createRequest?.fingerprint!==fingerprint)createRequest={fingerprint,id:root.crypto.randomUUID()};
@@ -465,13 +461,15 @@
   if(active)detach('Sesi Voice Room dihentikan. Gabung kembali untuk melanjutkan.');
   root.clearTimeout(timer);
  }
- doc.addEventListener('DOMContentLoaded',()=>{
+ function initialize(){
   socialUI();
   get('vrRefresh')?.addEventListener('click',refresh);get('vrCreate')?.addEventListener('click',openCreate);
   get('vrAccessMode')?.addEventListener('change',updatePasswordFields);
   get('vrCreateForm')?.addEventListener('submit',createRoom);get('vrCreateCancel')?.addEventListener('click',()=>{get('vrPassword').value='';get('vrAccessMode').value='open';updatePasswordFields();get('vrCreateForm').hidden=true;});
   get('vrMute')?.addEventListener('click',toggleMic);get('vrSound')?.addEventListener('click',activateSound);get('vrLeave')?.addEventListener('click',leaveRoom);
- });
+ }
+ if(doc.readyState==='loading')doc.addEventListener('DOMContentLoaded',initialize,{once:true});
+ else initialize();
  doc.addEventListener('visibilitychange',()=>{if(doc.hidden)suspend();else if(visible())refresh();});
  root.addEventListener('pagehide',suspend);
  root.addEventListener('storage',event=>{if(event.key==='gdap_web_token')sync();});
