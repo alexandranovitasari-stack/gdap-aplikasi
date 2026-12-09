@@ -133,7 +133,11 @@ class Element{
 }
 
 test('camera remains off on join and listeners cannot enable it',async()=>{
- const app=fixture();await app.root.GDAP_VOICE_ROOMS.load();await app.find('Gabung ruang').events.click();
+ const app=fixture();
+ await app.root.GDAP_VOICE_ROOMS.load();
+ console.log('SESUDAH LOAD:',app.calls,app.data.rooms,app.find('Gabung ruang')?.textContent);
+ await app.find('Gabung ruang').events.click();
+ console.log('SESUDAH KLIK:',app.calls,app.rooms.length);
  assert.deepEqual(app.rooms[0].cameras,[]);assert.equal(app.doc.getElementById('vrCamera').disabled,true);
  await app.doc.getElementById('vrCamera').events.click();assert.deepEqual(app.rooms[0].cameras,[]);
 });
@@ -148,7 +152,11 @@ test('late camera permission after hiding the page immediately disables capture'
 });
 test('chat send retries reuse a request ID and preserve literal text on failure',async()=>{
  let sends=0;const app=fixture({handle:body=>{if(body.operation==='sendMessage'){if(++sends===1)return Response.json({ok:false,error:{message:'Gangguan koneksi'}},{status:503});return {id:'1',name:'<b>Dea</b>',body:body.input.body,mine:true,createdAt:'2026-12-02T15:00:00Z'};}}});
- await app.root.GDAP_VOICE_ROOMS.load();await app.find('Gabung ruang').events.click();const input=app.doc.getElementById('vrChatInput');input.value='<img src=x onerror=alert(1)>';
+ await app.root.GDAP_VOICE_ROOMS.load();
+ console.log('SESUDAH LOAD:',app.calls,app.data.rooms,app.find('Gabung ruang')?.textContent);
+ await app.find('Gabung ruang').events.click();
+ console.log('SESUDAH KLIK:',app.calls,app.rooms.length);
+ const input=app.doc.getElementById('vrChatInput');input.value='<img src=x onerror=alert(1)>';
  await app.doc.getElementById('vrChatForm').events.submit({preventDefault(){}});assert.equal(input.value,'<img src=x onerror=alert(1)>');
  await app.doc.getElementById('vrChatForm').events.submit({preventDefault(){}});const sent=app.calls.filter(c=>c.operation==='sendMessage');assert.equal(sent[0].input.clientId,sent[1].input.clientId);assert.equal(input.value,'');assert(app.find('<img src=x onerror=alert(1)>'));assert(app.find('<b>Dea</b>'));
 });

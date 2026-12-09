@@ -173,7 +173,7 @@
   const form=el('form',undefined,'vr-password-form'),field=el('div'),label=el('label','Sandi untuk bergabung','form-label'),input=el('input');
   input.id='vrRoomPassword-'+item.id;input.className='form-control';input.type='password';input.maxLength=72;input.autocomplete='current-password';input.required=true;label.htmlFor=input.id;field.append(label,input);
   const submit=el('button','Gabung dengan sandi','btn btn-primary');submit.type='submit';const cancel=button('Batal',()=>{passwordRoomId='';render();});
-  form.append(field,submit,cancel);form.addEventListener('submit',event=>{event.preventDefault();const password=input.value;input.value='';joinRoom(item,password);});return form;
+  form.append(field,submit,cancel);form.addEventListener('submit',event=>{event.preventDefault();const password=input.value;input.value='';return joinRoom(item,password);});return form;
  }
  function render(){
   const list=get('vrRoomList'),panel=get('vrActivePanel'),create=get('vrCreate'),refreshBtn=get('vrRefresh');if(!list||!panel)return;
@@ -201,7 +201,7 @@
    else{
     const join=button(item.blocked?'Akses ruang dibatasi':item.passwordProtected?(passwordRoomId===item.id?'Tutup':'Masukkan sandi'):'Gabung ruang',()=>{
      if(item.passwordProtected){passwordRoomId=passwordRoomId===item.id?'':item.id;render();return;}
-     joinRoom(item);
+     return joinRoom(item);
     },'btn btn-primary');
     join.disabled=item.blocked||!!active||busy||!context.ready||item.participants.length>=item.capacity;actions.append(join);
    }
