@@ -201,7 +201,7 @@
    else{
     const join=button(item.blocked?'Akses ruang dibatasi':item.passwordProtected?(passwordRoomId===item.id?'Tutup':'Masukkan sandi'):'Gabung ruang',()=>{
      if(item.passwordProtected){passwordRoomId=passwordRoomId===item.id?'':item.id;render();return;}
-     joinRoom(item);
+     return joinRoom(item);
     },'btn btn-primary');
     join.disabled=item.blocked||!!active||busy||!context.ready||item.participants.length>=item.capacity;actions.append(join);
    }
