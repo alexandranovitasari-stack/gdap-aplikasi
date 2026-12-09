@@ -142,7 +142,7 @@ export function createRoomHandler({supabaseUrl,serverKey,origins,fetchImpl=fetch
    if(e instanceof SyntaxError)return fail(400,'Permintaan tidak valid.');
    const mapped=errorMessage[e.dbCode];
    // Only known, non-sensitive conflict messages are forwarded.
-   if(mapped)return fail(mapped[0],mapped[1]||(/^(Kursi dikunci pengelola|Turunkan peserta sebelum mengunci|Peserta tujuan belum terhubung|Muat ulang halaman|Turun dari kursi|Anda sudah menjadi pendengar|Layanan audio sedang sibuk|Sesi ruang sudah berakhir|Anda masih terhubung|Akhiri panggilan pribadi|Ruang penuh|Batas ruang aktif|Kursi sudah digunakan|Kursi tinggi masih digunakan|Permintaan sudah berakhir)/.test(e.dbMessage||'')?e.dbMessage:'Audio sedang digunakan. Coba lagi.'));
+   if(mapped)return fail(mapped[0],mapped[1]||(/^(Kursi dikunci pengelola|Turunkan peserta sebelum mengunci|Peserta tujuan belum terhubung|Muat ulang halaman|Turun dari kursi|Anda sudah menjadi pendengar|Layanan audio sedang sibuk|Sesi ruang sudah berakhir|Anda masih terhubung(?: atau sedang keluar dari ruang lain\. Coba lagi setelah beberapa saat\.)?|Akhiri panggilan pribadi|Ruang penuh|Batas ruang aktif|Kursi sudah digunakan|Kursi tinggi masih digunakan|Permintaan sudah berakhir)/.test(e.dbMessage||'')?e.dbMessage:'Audio sedang digunakan. Coba lagi.'));
    return fail(503,'Voice Room belum dapat diproses. Coba kembali.');
   }
  };

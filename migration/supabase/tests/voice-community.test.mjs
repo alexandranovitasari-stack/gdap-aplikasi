@@ -116,6 +116,13 @@ test('permission denials return safe messages instead of internal database detai
   assert.doesNotMatch(await response.text(),/PRIVATE-SECRET/);
  }
 });
+test('active voice-session conflicts return an actionable safe message',async()=>{
+ const message='Anda masih terhubung atau sedang keluar dari ruang lain. Coba lagi setelah beberapa saat.';
+ const handler=createRoomHandler({cryptoImpl:webcrypto,origins:['https://app.example'],rpcImpl:async()=>{throw {dbCode:'PT409',dbMessage:message};}});
+ const response=await handler(edgeRequest('join',{roomId:id,requestId}));
+ assert.equal(response.status,409);
+ assert.equal((await response.json()).error.message,message);
+});
 
 const source=await fs.readFile(new URL('../web/voice-rooms.js',import.meta.url),'utf8');
 class Element{
