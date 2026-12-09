@@ -23,3 +23,16 @@ test('Walkie foreground service persists with background PTT and an explicit lea
  assert.match(service,/Tunggu giliran bicara/);assert.match(service,/notifyWalkieWait\(liveMessage\)/);
  assert.match(service,/speaker\.isNotEmpty\(\) -> "\$speaker sedang berbicara\. Tunggu sampai kanal kosong\."/);
 });
+test('native Voice Room preserves its session during LiveKit reconnect and mutes on recovery',async()=>{
+ const service=await fs.readFile(new URL('app/src/main/java/id/gdap/woabsensi/VoiceRoomService.kt',android),'utf8');
+ const start=service.indexOf('is RoomEvent.Reconnecting');
+ const end=service.indexOf('is RoomEvent.TrackPublished',start);
+ const reconnect=service.slice(start,end);
+ assert(start>=0&&end>start);
+ assert.match(reconnect,/if\(walkieMode\)finishRoom/);
+ assert.match(reconnect,/liveState="reconnecting"/);
+ assert.match(reconnect,/desiredTalk=false/);
+ assert.match(reconnect,/connected\.localParticipant\.setMicrophoneEnabled\(false\)/);
+ assert.match(reconnect,/is RoomEvent\.Reconnected/);
+ assert.match(reconnect,/liveMessage="Terhubung kembali\. Mikrofon senyap\."/);
+});

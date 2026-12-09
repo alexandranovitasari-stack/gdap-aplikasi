@@ -273,9 +273,32 @@ class VoiceRoomService : Service() {
                     connected.events.collect { event ->
                         when(event) {
                             is RoomEvent.Disconnected -> if(!closing&&!transitioning&&room===connected)finishRoom("Sambungan audio terputus. Gabung kembali untuk melanjutkan.")
-                            is RoomEvent.Reconnecting -> if(!closing&&!transitioning&&room===connected)finishRoom("Jaringan tidak stabil. Audio dihentikan; gabung kembali untuk melanjutkan.")
+                            is RoomEvent.Reconnecting -> if(!closing&&!transitioning&&room===connected) {
+                                if(walkieMode)finishRoom("Jaringan tidak stabil. Audio dihentikan; gabung kembali untuk melanjutkan.")
+                                else {
+                                    desiredTalk=false;liveState="reconnecting";liveMuted=true;liveMessage="Jaringan tidak stabil. Menghubungkan kembali audio ruang…";publish()
+                                    scope.launch {
+                                        micMutex.withLock {
+                                            if(!closing&&!transitioning&&room===connected)try {
+                                                withTimeout(4000){connected.localParticipant.setMicrophoneEnabled(false)}
+                                            }catch(_: Exception){if(!closing&&room===connected)finishRoom("Audio dihentikan karena mikrofon tidak dapat disenyapkan saat koneksi terganggu.")}
+                                        }
+                                    }
+                                }
+                            }
                             is RoomEvent.Reconnected -> if(!closing&&!transitioning&&room===connected) {
-                                desiredTalk=false;liveState="active";liveMuted=true;liveMessage="Terhubung kembali. Mikrofon senyap.";publish()
+                                if(walkieMode) {
+                                    desiredTalk=false;liveState="active";liveMuted=true;liveMessage="Terhubung kembali. Mikrofon senyap.";publish()
+                                } else scope.launch {
+                                    micMutex.withLock {
+                                        if(closing||transitioning||room!==connected)return@withLock
+                                        try{withTimeout(4000){connected.localParticipant.setMicrophoneEnabled(false)}}
+                                        catch(_: Exception){if(!closing&&room===connected)finishRoom("Audio dihentikan karena mikrofon tidak dapat disenyapkan setelah koneksi pulih.");return@withLock}
+                                        if(!closing&&!transitioning&&room===connected) {
+                                            desiredTalk=false;liveState="active";liveMuted=true;liveMessage="Terhubung kembali. Mikrofon senyap.";publish()
+                                        }
+                                    }
+                                }
                             }
                             is RoomEvent.TrackPublished -> if(room===connected&&event.publication.kind==Track.Kind.VIDEO)(event.publication as? RemoteTrackPublication)?.setSubscribed(videoVisible)
                             is RoomEvent.TrackSubscribed -> if(room===connected&&(event.track.kind==Track.Kind.VIDEO&&!videoVisible||walkieMode&&interruptions.paused()&&event.track.kind==Track.Kind.AUDIO))(event.publication as? RemoteTrackPublication)?.setSubscribed(false)
