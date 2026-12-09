@@ -57,7 +57,7 @@ const allowed={
 };
 const optional={create:['layout','password'],join:['password']};
 allowed.walkiePulse=['roomId','requestId','talking','burstId'];
-export function createRoomHandler({supabaseUrl,serverKey,origins,fetchImpl=fetch,cryptoImpl=crypto,now=Date.now,rpcImpl,walkieEnabled=false}){
+export function createRoomHandler({supabaseUrl,serverKey,origins,fetchImpl=fetch,cryptoImpl=crypto,now=Date.now,rpcImpl,walkieEnabled=false,logger=console}){
  async function rpc(method,args){
   if(rpcImpl)return rpcImpl(method,args);
   const response=await fetchImpl(supabaseUrl+'/rest/v1/rpc/'+method,{method:'POST',headers:{apikey:serverKey,Authorization:'Bearer '+serverKey,'Content-Type':'application/json'},body:JSON.stringify(args),signal:AbortSignal.timeout(10000),redirect:'error'});
@@ -140,9 +140,14 @@ export function createRoomHandler({supabaseUrl,serverKey,origins,fetchImpl=fetch
    return reply(200,{ok:true,data:result});
   }catch(e){
    if(e instanceof SyntaxError)return fail(400,'Permintaan tidak valid.');
-   const mapped=errorMessage[e.dbCode];
+   const mapped=errorMessage[e?.dbCode];
    // Only known, non-sensitive conflict messages are forwarded.
-   if(mapped)return fail(mapped[0],mapped[1]||(/^(Kursi dikunci pengelola|Turunkan peserta sebelum mengunci|Peserta tujuan belum terhubung|Muat ulang halaman|Turun dari kursi|Anda sudah menjadi pendengar|Layanan audio sedang sibuk|Sesi ruang sudah berakhir|Anda masih terhubung(?: atau sedang keluar dari ruang lain\. Coba lagi setelah beberapa saat\.)?|Akhiri panggilan pribadi|Ruang penuh|Batas ruang aktif|Kursi sudah digunakan|Kursi tinggi masih digunakan|Permintaan sudah berakhir)/.test(e.dbMessage||'')?e.dbMessage:'Audio sedang digunakan. Coba lagi.'));
+   if(mapped)return fail(mapped[0],mapped[1]||(/^(Kursi dikunci pengelola|Turunkan peserta sebelum mengunci|Peserta tujuan belum terhubung|Muat ulang halaman|Turun dari kursi|Anda sudah menjadi pendengar|Layanan audio sedang sibuk|Sesi ruang sudah berakhir|Anda masih terhubung(?: atau sedang keluar dari ruang lain\. Coba lagi setelah beberapa saat\.)?|Akhiri panggilan pribadi|Ruang penuh|Batas ruang aktif|Kursi sudah digunakan|Kursi tinggi masih digunakan|Permintaan sudah berakhir)/.test(e?.dbMessage||'')?e.dbMessage:'Audio sedang digunakan. Coba lagi.'));
+   const safeCode=value=>typeof value==='string'&&/^[A-Z0-9_]{2,32}$/.test(value)?value:null;
+   logger.error('Voice Room request failed',{
+    errorName:['Error','TypeError','RangeError','ReferenceError','DOMException'].includes(e?.name)?e.name:'Error',
+    code:safeCode(e?.dbCode)||safeCode(e?.code)||safeCode(e?.message)
+   });
    return fail(503,'Voice Room belum dapat diproses. Coba kembali.');
   }
  };

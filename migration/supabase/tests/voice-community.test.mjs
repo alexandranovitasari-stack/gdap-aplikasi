@@ -123,6 +123,14 @@ test('active voice-session conflicts return an actionable safe message',async()=
  assert.equal(response.status,409);
  assert.equal((await response.json()).error.message,message);
 });
+test('unmapped Voice Room errors log only safe error metadata',async()=>{
+ const entries=[];
+ const handler=createRoomHandler({cryptoImpl:webcrypto,origins:['https://app.example'],logger:{error:(message,details)=>entries.push({message,details})},rpcImpl:async()=>{throw Object.assign(new Error('PRIVATE-SECRET password'),{dbCode:'PGRST123',dbMessage:'PRIVATE-SECRET'});}});
+ const response=await handler(edgeRequest('join',{roomId:id,requestId,password:'PRIVATE-SECRET'}));
+ assert.equal(response.status,503);
+ assert.deepEqual(entries,[{message:'Voice Room request failed',details:{errorName:'Error',code:'PGRST123'}}]);
+ assert.doesNotMatch(JSON.stringify(entries),/PRIVATE-SECRET|password/i);
+});
 
 const source=await fs.readFile(new URL('../web/voice-rooms.js',import.meta.url),'utf8');
 class Element{
