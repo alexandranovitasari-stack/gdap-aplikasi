@@ -180,6 +180,7 @@
   const list=get('vrRoomList'),panel=get('vrActivePanel'),create=get('vrCreate'),refreshBtn=get('vrRefresh');if(!list||!panel)return;
   socialUI();
   const chatInput=get('vrChatInput'),restoreChatFocus=chatInput&&doc.activeElement===chatInput,selectionStart=restoreChatFocus?chatInput.selectionStart:null,selectionEnd=restoreChatFocus?chatInput.selectionEnd:null;
+  const passwordInput=passwordRoomId?get('vrRoomPassword-'+passwordRoomId):null,passwordValue=passwordInput?.value,restorePasswordFocus=passwordInput&&doc.activeElement===passwordInput;
   if(roomChatElement)panel.append(roomChatElement);
   if(refreshBtn)refreshBtn.disabled=loading||busy;
   if(create){create.hidden=!context?.canCreate||!context.ready;create.disabled=!!active||busy;}
@@ -224,6 +225,7 @@
   renderSocial();
   if(active){const item=rooms.find(roomItem=>roomItem.id===active.roomId);if(item)mountVideoTiles(item);}
   if(restoreChatFocus){chatInput.focus();if(selectionStart!==null&&selectionEnd!==null)chatInput.setSelectionRange(selectionStart,selectionEnd);}
+  if(passwordValue!==undefined){const input=get('vrRoomPassword-'+passwordRoomId);if(input){input.value=passwordValue;if(restorePasswordFocus)input.focus();}}
  }
  async function refresh(){
   const t=sync();if(!t||!visible()||loading||(busy&&!active?.connected)||creating)return;

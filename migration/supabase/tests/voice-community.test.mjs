@@ -243,6 +243,13 @@ test('password-protected room asks for a password before sending a join request'
  assert.equal(app.calls.find(call=>call.operation==='join').input.password,'x'.repeat(1000));
  assert.equal(input.value,'');
 });
+test('password entry survives room-list refreshes without being submitted early',async()=>{
+ const app=fixture({passwordProtected:true});await app.root.GDAP_VOICE_ROOMS.load();await app.find('Masukkan sandi').events.click();
+ app.doc.getElementById('vrRoomPassword-'+id).value='sample-room-password';
+ await app.root.GDAP_VOICE_ROOMS.load();
+ assert.equal(app.doc.getElementById('vrRoomPassword-'+id).value,'sample-room-password');
+ assert(!app.calls.some(call=>call.operation==='join'));
+});
 test('active room count and stacked initials preview appear before joining with full participant controls available',async()=>{
  const app=fixture();
  app.data.rooms[0].participants=Array.from({length:7},(_,index)=>({subject:listenerId,name:'Anggota '+(index+1),connected:true}));
