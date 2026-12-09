@@ -173,6 +173,21 @@ test('native chat uses its published reservation ID without taking over heartbea
  const app=fixture({native:true});await app.root.GDAP_VOICE_ROOMS.load();await app.find('Gabung ruang').events.click();app.root.GDAP_VOICE_ROOMS.nativeState({id,requestId,title:'Room',state:'active',canPublish:false,muted:true});
  await new Promise(setImmediate);assert(app.calls.some(c=>c.operation==='messages'&&c.input.requestId===requestId));assert(!app.calls.some(c=>c.operation==='pulse'));assert.equal(app.doc.getElementById('vrNativeVideo').disabled,true);
 });
+test('web room chat waits until the first pulse confirms the reservation',async()=>{
+ let confirmPulse;
+ const app=fixture({handle:(body,data)=>{
+  if(body.operation==='join')return {serverUrl:'wss://test.example',token:'MEMORY-ONLY',canPublish:false,speakerSeat:null};
+  if(body.operation==='pulse')return new Promise(resolve=>{confirmPulse=()=>{data.rooms[0].mySeat={mine:true,requestId:body.input.requestId};resolve();};});
+ }});
+ await app.root.GDAP_VOICE_ROOMS.load();
+ const joining=app.find('Gabung ruang').events.click();
+ await new Promise(setImmediate);
+ assert.equal(app.calls.some(call=>call.operation==='messages'),false);
+ assert.equal(typeof confirmPulse,'function');
+ confirmPulse();
+ await joining;await new Promise(setImmediate);
+ assert(app.calls.some(call=>call.operation==='messages'));
+});
 test('camera video is embedded in its chair and highlights the active speaker',async()=>{
  const app=fixture({approvedSeat:2,chairs:[{seat:2,subject:listenerId,name:'Rina'}]});
  app.data.rooms[0].participants=[{identity:listenerId,name:'Rina',connected:true,speakerSeat:2}];

@@ -38,11 +38,12 @@
  function renderSocial(){
   socialUI();const ready=!!active?.connected&&!busy;
   const currentRoom=context?.rooms?.find(item=>item.id===active?.roomId);
+  const chatSessionReady=nativeRoom||(currentRoom?.mySeat?.mine===true&&currentRoom.mySeat.requestId===active?.requestId);
   if(currentRoom&&chatCanModerate&&!currentRoom.canClose){chatCanModerate=false;chatSignature='';showMessages();}
   if(get('vrCamera')){get('vrCamera').hidden=nativeRoom;get('vrCamera').disabled=!ready||!active?.canPublish||cameraBusy;get('vrCamera').textContent=cameraOn?'Matikan kamera':'Aktifkan kamera';get('vrCamera').setAttribute('aria-pressed',String(cameraOn));}
   if(get('vrNativeVideo')){get('vrNativeVideo').hidden=!nativeRoom;get('vrNativeVideo').disabled=!ready||root.GDAP_ANDROID_APP?.capabilities?.roomVideo!==1;get('vrNativeVideo').textContent=root.GDAP_ANDROID_APP?.capabilities?.roomVideo===1?'Buka video ruang':'Perbarui APK untuk video ruang';}
   if(get('vrChatSend'))get('vrChatSend').disabled=!ready||chatSending;
-  if(active?.connected&&(chatRoom!==active.roomId||chatOwner!==active.owner)){
+  if(active?.connected&&chatSessionReady&&(chatRoom!==active.roomId||chatOwner!==active.owner)){
    if(chatRoom)clearSocial();chatRoom=active.roomId;chatOwner=active.owner;loadChat();
   }
  }
