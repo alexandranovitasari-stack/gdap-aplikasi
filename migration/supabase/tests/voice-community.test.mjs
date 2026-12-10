@@ -16,6 +16,13 @@ const edgeRequest=(operation,input,origin='https://app.example')=>new Request('h
  body:JSON.stringify({operation,input})
 });
 
+test('Communication Center markup exposes both room creation choices without a hidden attribute',async()=>{
+ const markup=await fs.readFile(new URL('../app-source/Komando.html',import.meta.url),'utf8');
+ assert.match(markup,/<button id="vrCreate" type="button" class="btn btn-primary">Buat ruang tanpa sandi<\/button>/);
+ assert.match(markup,/<button id="vrCreatePassword" type="button" class="btn btn-outline-primary">Buat ruang dengan sandi<\/button>/);
+ assert.match(markup,/Buat ruang tanpa sandi atau dengan sandi\./);
+});
+
 test('room tokens publish only when the server grants a speaking chair',async()=>{
  for(const [canPublish,speakerSeat] of [[false,null],[true,2],['true',null],[undefined,null]]){
   const value=await roomToken({room:id,identity:requestId,issuedAt:Math.floor(Date.now()/1000),credentials,canPublish,speakerSeat},{cryptoImpl:webcrypto});
@@ -271,16 +278,15 @@ test('password-protected room asks for a password before sending a join request'
  assert.equal(app.calls.find(call=>call.operation==='join').input.password,'x'.repeat(1000));
  assert.equal(input.value,'');
 });
-test('Android joins password-protected Voice Rooms in the WebView without handing off a short-lived grant',async()=>{
+test('Android verifies room password before handing the session to the native audio service',async()=>{
  const app=fixture({native:true,passwordProtected:true});await app.root.GDAP_VOICE_ROOMS.load();
  await app.find('Masukkan sandi').events.click();
  const form=app.doc.getElementById('vrRoomList').children[0].children.find(element=>element.className==='vr-password-form');
  form.children[0].children[1].value='correct room password';
  await form.events.submit({preventDefault(){}});await new Promise(setImmediate);
- assert.equal(app.calls.find(call=>call.operation==='join').input.password,'correct room password');
- assert(!app.calls.some(call=>call.operation==='authorizeJoin'));
- assert.equal(app.root.location.href,'');assert.equal(app.rooms.length,1);
- assert.equal(app.elements.get('vrActiveState').textContent,'Terhubung sebagai pendengar. Tekan kursi kosong untuk mulai berbicara.');
+ assert.equal(app.calls.find(call=>call.operation==='authorizeJoin').input.password,'correct room password');
+ assert(!app.calls.some(call=>call.operation==='join'));
+ assert.match(app.root.location.href,/^gdapmigration:\/\/voice-room\/join\?/);assert.doesNotMatch(app.root.location.href,/correct room password/);assert.equal(app.rooms.length,0);
 });
 test('password entry survives room-list refreshes without being submitted early',async()=>{
  const app=fixture({passwordProtected:true});await app.root.GDAP_VOICE_ROOMS.load();await app.find('Masukkan sandi').events.click();

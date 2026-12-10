@@ -266,11 +266,13 @@
   const protectedRoom=item.passwordProtected===true;
   if(protectedRoom&&!password){status('Isi sandi ruang untuk bergabung.');return;}
   const seat={roomId:item.id,requestId:root.crypto.randomUUID(),owner:t,title:item.title,connected:false};active=seat;busy=true;loading=false;
-  // The password grant is session-bound and a short-lived WebView authorization.
-  // Join protected rooms in the same WebView request so Android does not hand
-  // that grant across the native-service boundary.
-  if(!protectedRoom&&root.GDAP_ANDROID_APP?.applicationId==='id.gdap.woabsensi.dev'&&root.GDAP_ANDROID_APP?.capabilities?.voiceRoomSessionOwner===1){
+  if(root.GDAP_ANDROID_APP?.applicationId==='id.gdap.woabsensi.dev'&&root.GDAP_ANDROID_APP?.capabilities?.voiceRoomSessionOwner===1){
    nativeRoom=true;nativePending=seat;nativeStateValue={state:'connecting'};busy=false;render();status('Meminta izin mikrofon untuk menyambungkan Voice Room…');
+   if(protectedRoom){
+    try{requirePasswordAccess(await rpc('authorizeJoin',{roomId:seat.roomId,requestId:seat.requestId,password},t));}
+    catch(error){if(active===seat){passwordRoomId=item.id;detach(error.message,false);schedule();}return;}
+    if(t!==token()||active!==seat||!visible())return;
+   }
    passwordRoomId='';
    root.location.href='gdapmigration://voice-room/join?roomId='+encodeURIComponent(seat.roomId)+'&requestId='+encodeURIComponent(seat.requestId)+'&title='+encodeURIComponent(seat.title);
    return;
