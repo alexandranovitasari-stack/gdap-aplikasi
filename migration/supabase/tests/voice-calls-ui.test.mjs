@@ -37,13 +37,13 @@ test('dial authorizes only that browser call; audio waits for acceptance and con
  await [...h.timers.values()][0]();await new Promise(setImmediate);assert.equal(h.requests.filter(r=>r.method==='getVoiceCallToken').length,1);
 });
 test('directory searches safe contact text and starts a call only for a listed active contact',async()=>{
- const contacts=[{id:'33333333-3333-4333-8333-333333333333',name:'Ayu <Teknisi>',role:'NOC',availability:'available'},{id:call.peer.id,name:'Rekan',role:'Teknisi',availability:'busy'}];
+ const contacts=[{id:'33333333-3333-4333-8333-333333333333',name:'Ayu <Teknisi>',role:'NOC',availability:'available',online:true},{id:call.peer.id,name:'Rekan',role:'Teknisi',availability:'busy',online:false},{id:'44444444-4444-4444-8444-444444444444',name:'Bima',role:'Teknisi',availability:'available',online:false}];
  const outgoing={...call,peer:{id:contacts[0].id,name:contacts[0].name},direction:'outgoing',state:'ringing'};
  const h=setup({state:null,contacts,handle:body=>body.method==='startVoiceCall'?outgoing:body.method==='pollVoiceCalls'?{mediaEnabled:true,calls:[]}:undefined});
  await h.root.GDAP_VOICE.load();const list=h.elements.get('voiceDirectoryList');
- assert.equal(list.children.length,2);assert.equal(list.children[0].children[1].textContent,'Dapat dihubungi');assert.equal(list.children[1].children[1].textContent,'Sedang ada panggilan');assert.equal(list.children[1].children[2].disabled,true);
+ assert.equal(list.children.length,3);assert.equal(list.children[0].children[1].textContent,'Online');assert.equal(list.children[1].children[1].textContent,'Sedang ada panggilan');assert.equal(list.children[1].children[2].disabled,true);assert.equal(list.children[2].children[1].textContent,'Offline');
  h.elements.get('voiceDirectorySearch').value='noc';h.elements.get('voiceDirectorySearch').events.input();
- assert.equal(list.children.length,1);assert.equal(list.children[0].children[0].children[0].textContent,'Ayu <Teknisi>');assert.equal(list.children[0].children[1].textContent,'Dapat dihubungi');
+ assert.equal(list.children.length,1);assert.equal(list.children[0].children[0].children[0].textContent,'Ayu <Teknisi>');assert.equal(list.children[0].children[1].textContent,'Online');
  await list.children[0].children[2].events.click();
  assert.equal(h.requests.find(request=>request.method==='startVoiceCall').args[0].target,contacts[0].id);
  h.elements.get('voiceDirectorySearch').value='<Teknisi>';h.elements.get('voiceDirectorySearch').events.input();assert.equal(list.children.length,1);assert.equal(list.children[0].children[0].children[0].textContent,'Ayu <Teknisi>');

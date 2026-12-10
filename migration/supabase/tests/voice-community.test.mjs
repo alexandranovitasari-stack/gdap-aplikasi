@@ -21,6 +21,7 @@ test('Communication Center markup exposes both room creation choices without a h
  assert.match(markup,/<button id="vrCreate" type="button" class="btn btn-primary">Buat ruang<\/button>/);
  assert.doesNotMatch(markup,/id="vrCreatePassword"/);
  assert.match(markup,/<label class="form-label" for="vrAccessMode">Keamanan ruang<\/label><select class="form-select" id="vrAccessMode">/);
+ assert.match(markup,/Untuk mengatur akses, tekan <strong>Buat ruang<\/strong>, lalu pilih <strong>Keamanan ruang<\/strong>\./);
  assert.match(markup,/Pakai sandi — peserta harus memasukkan sandi/);
  assert.doesNotMatch(markup,/type="radio" name="vrAccessChoice"/);
 });
