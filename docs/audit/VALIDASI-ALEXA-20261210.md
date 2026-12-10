@@ -10,6 +10,7 @@ Tayangan DEV aktif: https://gdap-dev-web.hendrik-nurdiansah5.workers.dev. Sumber
 - Tampilan privat ruangan kini mengenali sesi WebView anak yang sah dari Android pemilik sesi ruangan. Pembacaan tidak dibuka ke semua sesi/perangkat atau akun lain. Koreksi 20261210090604.
 - Tes pengumuman diperbaiki untuk melayani permintaan penghitung menu yang baru, bukan menganggap urutan permintaan lama. Fixture masa kedaluwarsa, request ID penghapusan, dan cleanup sintetis dipisahkan dari pengujian lain. Tidak menghapus tes atau melewati validasi.
 - Test runner mendapat batas 30 detik per tes agar respons fixture yang hilang menghasilkan kegagalan jelas, bukan CI menggantung.
+- Publikasi/checkout berikutnya menemukan gitlink gdap-workspace yang tidak mempunyai .gitmodules. Pencatatan salinan repository bersarang ini dikeluarkan dari index Git dan diabaikan; folder lokal serta commit historis tidak dihapus. Ini memperbaiki kegagalan checkout Android dan kemungkinan jalur checkout hosting, tanpa menonaktifkan pemeriksaan.
 - Build web menghasilkan gdap-build.json berisi commit sumber dan target DEV, tanpa data pengguna/token. File hasil build ini tidak masuk Git. Cocokkan sourceCommit dengan commit branch dev setelah Cloudflare selesai membangun.
 - APK DEV dibangun ulang menjadi 0.9.23-supabase-dev (37) agar perubahan sumber native Alexa tidak dipasarkan sebagai APK lama 0.9.22. Konfigurasi Firebase gdap-team-dev; paket utama tidak diganti. CI Android sekarang juga berjalan pada push relevan ke dev.
 
