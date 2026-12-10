@@ -182,13 +182,14 @@
   form.append(field,submit,cancel);form.addEventListener('submit',event=>{event.preventDefault();const password=input.value;input.value='';return joinRoom(item,password);});return form;
  }
  function render(){
-  const list=get('vrRoomList'),panel=get('vrActivePanel'),create=get('vrCreate'),refreshBtn=get('vrRefresh');if(!list||!panel)return;
+  const list=get('vrRoomList'),panel=get('vrActivePanel'),create=get('vrCreate'),createPassword=get('vrCreatePassword'),refreshBtn=get('vrRefresh');if(!list||!panel)return;
   socialUI();
   const chatInput=get('vrChatInput'),restoreChatFocus=chatInput&&doc.activeElement===chatInput,selectionStart=restoreChatFocus?chatInput.selectionStart:null,selectionEnd=restoreChatFocus?chatInput.selectionEnd:null;
   const passwordInput=passwordRoomId?get('vrRoomPassword-'+passwordRoomId):null,passwordValue=passwordInput?.value,restorePasswordFocus=passwordInput&&doc.activeElement===passwordInput;
   if(roomChatElement)panel.append(roomChatElement);
   if(refreshBtn)refreshBtn.disabled=loading||busy;
   if(create){create.hidden=false;create.disabled=!!active||busy;}
+  if(createPassword){createPassword.hidden=false;createPassword.disabled=!!active||busy;}
   const allRooms=context?.rooms||[],rooms=active?allRooms.filter(item=>item.id===active.roomId):allRooms,count=menuRoomCount!==null||menuRoomCountFailed?menuRoomCount:context?allRooms.length:null;
   if(passwordRoomId&&!allRooms.some(item=>item.id===passwordRoomId))passwordRoomId='';
   updateMenuRoomCount(count,menuRoomCountFailed||(!context&&roomListFailed));
@@ -332,8 +333,8 @@
   finally{if(run===epoch){busy=false;render();schedule(8000);}}
  }
  async function leaveRoom(){if(!active)return;const seat=active; if(nativeRoom){root.location.href='gdapmigration://voice-room/leave?roomId='+encodeURIComponent(seat.roomId);status('Menutup sesi Voice Room…');return;}detach('Keluar dari ruang. Audio dihentikan.',false);status('Menyelesaikan sesi ruang…');const run=epoch;let confirmed=false;try{await rpc('leave',{roomId:seat.roomId,requestId:seat.requestId},seat.owner,true);confirmed=true;}catch{}if(run===epoch){status(confirmed?'Anda telah keluar.':'Audio lokal berhenti. Server akan membersihkan sesi.');await refresh();}}
- function openCreate(){
-  if(creating||active||busy)return;const form=get('vrCreateForm'),members=get('vrMembers');form.hidden=!form.hidden;if(form.hidden)return;
+ function openCreate(mode='open'){
+  if(creating||active||busy)return;const form=get('vrCreateForm'),members=get('vrMembers');form.hidden=false;const access=get('vrAccessMode');if(access)access.value=mode;
   updatePasswordFields();
   form.scrollIntoView?.({behavior:'smooth',block:'start'});get('vrTitle')?.focus({preventScroll:true});
  }
@@ -477,7 +478,7 @@
  }
  function initialize(){
   socialUI();
-  get('vrRefresh')?.addEventListener('click',refresh);get('vrCreate')?.addEventListener('click',openCreate);
+  get('vrRefresh')?.addEventListener('click',refresh);get('vrCreate')?.addEventListener('click',()=>openCreate('open'));get('vrCreatePassword')?.addEventListener('click',()=>openCreate('password'));
   get('vrAccessMode')?.addEventListener('change',updatePasswordFields);
   doc.querySelectorAll?.('input[name="vrAccessChoice"]').forEach(choice=>choice.addEventListener('change',()=>{if(!choice.checked)return;const mode=get('vrAccessMode');if(mode)mode.value=choice.value;updatePasswordFields();}));
   get('vrCreateForm')?.addEventListener('submit',createRoom);get('vrCreateCancel')?.addEventListener('click',()=>{get('vrPassword').value='';get('vrAccessMode').value='open';updatePasswordFields();get('vrCreateForm').hidden=true;});
