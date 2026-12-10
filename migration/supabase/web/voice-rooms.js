@@ -188,7 +188,7 @@
   const passwordInput=passwordRoomId?get('vrRoomPassword-'+passwordRoomId):null,passwordValue=passwordInput?.value,restorePasswordFocus=passwordInput&&doc.activeElement===passwordInput;
   if(roomChatElement)panel.append(roomChatElement);
   if(refreshBtn)refreshBtn.disabled=loading||busy;
-  if(create){create.hidden=!context?.canCreate||!context.ready;create.disabled=!!active||busy;}
+  if(create){create.hidden=!context?.ready;create.disabled=!!active||busy;}
   const allRooms=context?.rooms||[],rooms=active?allRooms.filter(item=>item.id===active.roomId):allRooms,count=menuRoomCount!==null||menuRoomCountFailed?menuRoomCount:context?allRooms.length:null;
   if(passwordRoomId&&!allRooms.some(item=>item.id===passwordRoomId))passwordRoomId='';
   updateMenuRoomCount(count,menuRoomCountFailed||(!context&&roomListFailed));
@@ -333,7 +333,7 @@
  }
  async function leaveRoom(){if(!active)return;const seat=active; if(nativeRoom){root.location.href='gdapmigration://voice-room/leave?roomId='+encodeURIComponent(seat.roomId);status('Menutup sesi Voice Room…');return;}detach('Keluar dari ruang. Audio dihentikan.',false);status('Menyelesaikan sesi ruang…');const run=epoch;let confirmed=false;try{await rpc('leave',{roomId:seat.roomId,requestId:seat.requestId},seat.owner,true);confirmed=true;}catch{}if(run===epoch){status(confirmed?'Anda telah keluar.':'Audio lokal berhenti. Server akan membersihkan sesi.');await refresh();}}
  function openCreate(){
-  if(!context?.canCreate||creating||active||busy)return;const form=get('vrCreateForm'),members=get('vrMembers');form.hidden=!form.hidden;if(form.hidden)return;
+  if(!context?.ready||creating||active||busy)return;const form=get('vrCreateForm'),members=get('vrMembers');form.hidden=!form.hidden;if(form.hidden)return;
   updatePasswordFields();
   get('vrTitle')?.focus();
  }
@@ -345,7 +345,7 @@
   get('vrMembers')?.replaceChildren(el('p',protectedRoom?'Ruang dengan sandi: peserta harus mengisi sandi yang benar sebelum bergabung.':'Ruang tanpa sandi: semua akun yang memiliki akses Voice Room dapat langsung bergabung.','text-muted small'));
  }
  async function createRoom(event){
-  event.preventDefault();const t=sync();if(!context?.canCreate||creating||busy||active||!visible())return;
+  event.preventDefault();const t=sync();if(!context?.ready||creating||busy||active||!visible())return;
   const fields={title:get('vrTitle').value.trim(),speakerSeats:Number(get('vrCapacity').value),layout:get('vrLayout').value};
   const passwordProtected=get('vrAccessMode')?.value==='password',password=passwordProtected?get('vrPassword')?.value||'':'';
   if(!fields.title){status('Masukkan nama ruang.');return;}
