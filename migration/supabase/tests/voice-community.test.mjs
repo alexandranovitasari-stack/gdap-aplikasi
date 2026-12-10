@@ -251,6 +251,17 @@ test('password-protected room asks for a password before sending a join request'
  assert.equal(app.calls.find(call=>call.operation==='join').input.password,'x'.repeat(1000));
  assert.equal(input.value,'');
 });
+test('Android joins password-protected Voice Rooms in the WebView without handing off a short-lived grant',async()=>{
+ const app=fixture({native:true,passwordProtected:true});await app.root.GDAP_VOICE_ROOMS.load();
+ await app.find('Masukkan sandi').events.click();
+ const form=app.doc.getElementById('vrRoomList').children[0].children.find(element=>element.className==='vr-password-form');
+ form.children[0].children[1].value='correct room password';
+ await form.events.submit({preventDefault(){}});await new Promise(setImmediate);
+ assert.equal(app.calls.find(call=>call.operation==='join').input.password,'correct room password');
+ assert(!app.calls.some(call=>call.operation==='authorizeJoin'));
+ assert.equal(app.root.location.href,'');assert.equal(app.rooms.length,1);
+ assert.equal(app.elements.get('vrActiveState').textContent,'Terhubung sebagai pendengar. Tekan kursi kosong untuk mulai berbicara.');
+});
 test('password entry survives room-list refreshes without being submitted early',async()=>{
  const app=fixture({passwordProtected:true});await app.root.GDAP_VOICE_ROOMS.load();await app.find('Masukkan sandi').events.click();
  app.doc.getElementById('vrRoomPassword-'+id).value='sample-room-password';

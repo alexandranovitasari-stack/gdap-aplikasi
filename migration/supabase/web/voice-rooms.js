@@ -115,6 +115,11 @@
   if(!response.ok||!data.ok)throw Error(data.error?.message||'Voice Room belum dapat diproses.');
   return data.data;
  }
+ function requirePasswordAccess(result){
+  if(result?.passwordRejected===true)throw Error('Sandi ruang salah atau percobaan sementara dibatasi.');
+  if(result?.passwordRequired===true)throw Error('Masukkan sandi ruang untuk bergabung.');
+  return result;
+ }
  function stopLocal(){
   clearSocial();
   const previous=room;room=null;muted=true;soundBlocked=false;speakers.clear();
@@ -260,13 +265,11 @@
   const protectedRoom=item.passwordProtected===true;
   if(protectedRoom&&!password){status('Isi sandi ruang untuk bergabung.');return;}
   const seat={roomId:item.id,requestId:root.crypto.randomUUID(),owner:t,title:item.title,connected:false};active=seat;busy=true;loading=false;
-  if(root.GDAP_ANDROID_APP?.applicationId==='id.gdap.woabsensi.dev'&&root.GDAP_ANDROID_APP?.capabilities?.voiceRoomSessionOwner===1){
+  // The password grant is session-bound and a short-lived WebView authorization.
+  // Join protected rooms in the same WebView request so Android does not hand
+  // that grant across the native-service boundary.
+  if(!protectedRoom&&root.GDAP_ANDROID_APP?.applicationId==='id.gdap.woabsensi.dev'&&root.GDAP_ANDROID_APP?.capabilities?.voiceRoomSessionOwner===1){
    nativeRoom=true;nativePending=seat;nativeStateValue={state:'connecting'};busy=false;render();status('Meminta izin mikrofon untuk menyambungkan Voice Room…');
-   if(protectedRoom){
-    try{await rpc('authorizeJoin',{roomId:seat.roomId,requestId:seat.requestId,password},t);}
-    catch(error){if(active===seat){passwordRoomId=item.id;detach(error.message,false);schedule();}return;}
-    if(t!==token()||active!==seat||!visible())return;
-   }
    passwordRoomId='';
    root.location.href='gdapmigration://voice-room/join?roomId='+encodeURIComponent(seat.roomId)+'&requestId='+encodeURIComponent(seat.requestId)+'&title='+encodeURIComponent(seat.title);
    return;
@@ -275,7 +278,7 @@
   prime();render();status('Meminta izin bergabung…');let candidate;
   try{
    const lk=await sdk();if(!current())return;
-   const keys=await rpc('join',{roomId:seat.roomId,requestId:seat.requestId,...(protectedRoom?{password}:{})},t);
+   const keys=requirePasswordAccess(await rpc('join',{roomId:seat.roomId,requestId:seat.requestId,...(protectedRoom?{password}:{})},t));
    if(!current()){rpc('leave',{roomId:seat.roomId,requestId:seat.requestId},t,true).catch(()=>{});return;}
    passwordRoomId='';
    candidate=new lk.Room({adaptiveStream:true,dynacast:true,...(audioContext?{webAudioMix:{audioContext}}:{})});room=candidate;
