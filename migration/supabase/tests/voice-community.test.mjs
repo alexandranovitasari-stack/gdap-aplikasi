@@ -335,7 +335,7 @@ function fixture({native=false,handle,microphone,camera,requests=[],approvedSeat
  elements.get('vrCapacity').value='5';elements.get('vrLayout').value='spotlight';elements.get('vrAccessMode').value='open';elements.get('vrPasswordField').hidden=true;
  const data={me:requestId,ready,canCreate,contacts:[],rooms:[{id,title:'<b>Room literal</b>',capacity:50,speakerSeats:5,layout:'spotlight',passwordProtected,canClose:true,owner:true,participants:[],chairs,requests,mySeat:null,approvedSeat}]};
  class Room{
-  constructor(){this.events={};this.mic=[];this.cameras=[];this.localParticipant={setMicrophoneEnabled:async enabled=>{this.mic.push(enabled);await microphone?.(enabled);},setCameraEnabled:async enabled=>{this.cameras.push(enabled);return await camera?.(enabled);},audioTrackPublications:new Map(),trackPublications:new Map()};rooms.push(this);}
+  constructor(){this.events={};this.mic=[];this.cameras=[];this.localParticipant={setMicrophoneEnabled:async enabled=>{this.mic.push(enabled);const result=await microphone?.(enabled);return enabled&&result!==false?{kind:'audio'}:undefined;},setCameraEnabled:async enabled=>{this.cameras.push(enabled);return await camera?.(enabled);},audioTrackPublications:new Map(),trackPublications:new Map()};rooms.push(this);}
   on(name,fn){this.events[name]=fn;return this;}
   async connect(){}
   async startAudio(){}
@@ -464,6 +464,15 @@ test('approved speaker can activate and mute the microphone with the Voice Room 
  assert.deepEqual(app.rooms[0].mic,[true]);
  await app.elements.get('vrMute').events.click();
  assert.deepEqual(app.rooms[0].mic,[true,false]);
+});
+
+test('Voice Room stays muted when LiveKit fails to publish the microphone track',async()=>{
+ const app=fixture({approvedSeat:2,chairs:[{seat:2,subject:requestId,name:'Anggota'}],microphone:async enabled=>enabled?false:undefined});
+ await app.root.GDAP_VOICE_ROOMS.load();await app.find('Gabung ruang').events.click();await new Promise(setImmediate);
+ await app.elements.get('vrMute').events.click();
+ assert.deepEqual(app.rooms[0].mic,[true,false]);
+ assert.equal(app.elements.get('vrMute').textContent,'Aktifkan mikrofon');
+ assert.equal(app.elements.get('vrStatus').textContent,'Mikrofon gagal dipublikasikan. Periksa izin mikrofon dan coba lagi.');
 });
 
 test('temporary LiveKit reconnect keeps listeners in the room until the connection recovers',async()=>{

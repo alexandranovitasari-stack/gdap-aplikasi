@@ -481,11 +481,30 @@ class VoiceRoomService : Service() {
                     val target=desiredTalk&&liveState=="active"
                     if(liveMuted==!target)break
                     try {
-                        connected.localParticipant.setMicrophoneEnabled(target)
+                        val changed=connected.localParticipant.setMicrophoneEnabled(target)
+                        if(!changed) {
+                            if(target) {
+                                desiredTalk=false
+                                val silenced=try{connected.localParticipant.setMicrophoneEnabled(false)}catch(_: Exception){false}
+                                if(silenced){liveMuted=true;liveMessage="Mikrofon gagal diaktifkan. Periksa izin mikrofon dan coba lagi.";publish()}
+                                else finishRoom("Mikrofon gagal diaktifkan atau disenyapkan. Ruang ditutup demi menghentikan audio.")
+                            } else {
+                                finishRoom("Mikrofon gagal disenyapkan. Ruang ditutup demi menghentikan audio.")
+                            }
+                            return@withLock
+                        }
                         liveMuted=!target
                         liveMessage=if(target)"Mikrofon aktif. Lepaskan tombol untuk senyap." else "Mikrofon senyap."
                         publish()
-                    }catch(_: Exception){desiredTalk=false;liveMuted=true;liveMessage="Mikrofon belum dapat diaktifkan. Periksa izin mikrofon.";publish();return@withLock}
+                    }catch(_: Exception){
+                        if(target){
+                            desiredTalk=false
+                            val silenced=try{connected.localParticipant.setMicrophoneEnabled(false)}catch(_: Exception){false}
+                            if(silenced){liveMuted=true;liveMessage="Mikrofon belum dapat diaktifkan. Periksa izin mikrofon.";publish()}
+                            else finishRoom("Mikrofon gagal diaktifkan atau disenyapkan. Ruang ditutup demi menghentikan audio.")
+                        }else finishRoom("Mikrofon gagal disenyapkan. Ruang ditutup demi menghentikan audio.")
+                        return@withLock
+                    }
                     if(desiredTalk==target)break
                 }
             }

@@ -326,7 +326,12 @@
   if(!candidate)return;
   busy=true;render();
   try{
-   await candidate.localParticipant.setMicrophoneEnabled(enabled);
+   const publication=await candidate.localParticipant.setMicrophoneEnabled(enabled);
+   if(enabled&&!publication){
+    try{await candidate.localParticipant.setMicrophoneEnabled(false);muted=true;status('Mikrofon gagal dipublikasikan. Periksa izin mikrofon dan coba lagi.');}
+    catch{detach('Mikrofon gagal diaktifkan atau disenyapkan. Ruang ditutup demi menghentikan audio.');schedule();}
+    return;
+   }
    if(run!==epoch||room!==candidate||!visible()){candidate.disconnect();return;}
    muted=!enabled;status(muted?'Mikrofon disenyapkan.':'Mikrofon aktif. Peserta dapat mendengar Anda.');
   }catch{if(run===epoch)status('Mikrofon belum diizinkan. Periksa izin mikrofon pada browser dan perangkat.');}

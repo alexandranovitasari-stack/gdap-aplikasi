@@ -36,3 +36,10 @@ test('native Voice Room preserves its session during LiveKit reconnect and mutes
  assert.match(reconnect,/is RoomEvent\.Reconnected/);
  assert.match(reconnect,/liveMessage="Terhubung kembali\. Mikrofon senyap\."/);
 });
+test('native Voice Room checks microphone publish results and closes if it cannot confirm mute',async()=>{
+ const service=await fs.readFile(new URL('app/src/main/java/id/gdap/woabsensi/VoiceRoomService.kt',android),'utf8');
+ const start=service.indexOf('private fun changeTalk('),end=service.indexOf('private fun stopWalkiePublisher()',start),talk=service.slice(start,end);
+ assert(start>=0&&end>start);assert.match(talk,/val changed=connected\.localParticipant\.setMicrophoneEnabled\(target\)/);
+ assert.match(talk,/if\(!changed\)/);assert.match(talk,/val silenced=try\{connected\.localParticipant\.setMicrophoneEnabled\(false\)\}/);
+ assert.match(talk,/if\(silenced\)\{liveMuted=true/);assert.match(talk,/else finishRoom\("Mikrofon gagal .* Ruang ditutup demi menghentikan audio\."\)/);
+});
