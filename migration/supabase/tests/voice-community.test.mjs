@@ -238,6 +238,13 @@ test('room creator selects password access and submits the required password',as
  await app.elements.get('vrCreateForm').events.submit({preventDefault(){}});
  assert.equal(app.calls.find(call=>call.operation==='create').input.password,'x'.repeat(1000));
 });
+test('visible access choices switch between direct join and required room password',async()=>{
+ const app=fixture();await app.root.GDAP_VOICE_ROOMS.load();await app.elements.get('vrCreate').events.click();
+ app.accessChoices[0].checked=false;app.accessChoices[1].checked=true;app.accessChoices[1].events.change();
+ assert.equal(app.elements.get('vrAccessMode').value,'password');assert.equal(app.elements.get('vrPasswordField').hidden,false);assert.equal(app.elements.get('vrPassword').required,true);
+ app.accessChoices[1].checked=false;app.accessChoices[0].checked=true;app.accessChoices[0].events.change();
+ assert.equal(app.elements.get('vrAccessMode').value,'open');assert.equal(app.elements.get('vrPasswordField').hidden,true);assert.equal(app.elements.get('vrPassword').required,false);
+});
 test('a late-loaded voice room script still wires the create button',async()=>{
  const app=fixture({readyState:'complete'});await app.root.GDAP_VOICE_ROOMS.load();
  await app.elements.get('vrCreate').events.click();
@@ -290,7 +297,7 @@ test('room count preloads while Communication Center is not visible',async()=>{
 function fixture({native=false,handle,microphone,camera,requests=[],approvedSeat=null,chairs=[],passwordProtected=false,readyState='loading'}={}){
  let session='a'.repeat(64),counter=0;
  const ids=['komandoView','communicationRoomCount','communicationRoomSummary','vrRoomList','vrActivePanel','vrCreate','vrRefresh','vrCreateForm','vrMembers','vrTitle','vrCapacity','vrLayout','vrAccessMode','vrPasswordField','vrPassword','vrCreateSubmit','vrStatus','vrAudio','vrActiveName','vrActiveState','vrMute','vrSound','vrLeave','vrCreateCancel'];
- const elements=new Map(ids.map(value=>[value,new Element(value)])),events={},calls=[],timers=[],rooms=[];
+ const elements=new Map(ids.map(value=>[value,new Element(value)])),events={},calls=[],timers=[],rooms=[],accessChoices=['open','password'].map((value,index)=>({value,checked:index===0,events:{},addEventListener(name,fn){this.events[name]=fn;}}));
  elements.get('vrCreateForm').hidden=true;
  elements.get('vrCapacity').value='5';elements.get('vrLayout').value='spotlight';elements.get('vrAccessMode').value='open';elements.get('vrPasswordField').hidden=true;
  const data={me:requestId,ready:true,canCreate:true,contacts:[],rooms:[{id,title:'<b>Room literal</b>',capacity:50,speakerSeats:5,layout:'spotlight',passwordProtected,canClose:true,owner:true,participants:[],chairs,requests,mySeat:null,approvedSeat}]};
@@ -302,7 +309,7 @@ function fixture({native=false,handle,microphone,camera,requests=[],approvedSeat
   async disconnect(){this.stopped=true;}
  }
  const scan=e=>[e,...e.children.flatMap(scan)];
- const doc={hidden:false,readyState,getElementById:value=>elements.get(value)||[...elements.values()].flatMap(scan).find(e=>e.id===value),createElement:value=>new Element(value),addEventListener:(name,fn)=>events[name]=fn,head:new Element()};
+ const doc={hidden:false,readyState,getElementById:value=>elements.get(value)||[...elements.values()].flatMap(scan).find(e=>e.id===value),querySelectorAll:selector=>selector==='input[name="vrAccessChoice"]'?accessChoices:[],createElement:value=>new Element(value),addEventListener:(name,fn)=>events[name]=fn,head:new Element()};
  const root={
   document:doc,location:{href:''},GDAP_CONFIG:{rpcUrl:'https://api.example/gdap-compatible'},
   localStorage:{getItem:()=>session},crypto:{randomUUID:()=>[requestId,listenerId,id][counter++%3],subtle:webcrypto.subtle},TextEncoder,
@@ -327,7 +334,7 @@ function fixture({native=false,handle,microphone,camera,requests=[],approvedSeat
  vm.runInNewContext(source,{window:root,AbortSignal,console,Set,Number,JSON});
  if(readyState==='loading')events.DOMContentLoaded();
  const all=element=>[element,...element.children.flatMap(all)];
- return {root,doc,events,elements,calls,rooms,data,timers,setSession:value=>session=value,find:text=>[...elements.values()].flatMap(all).find(element=>element.textContent===text),findLabel:label=>[...elements.values()].flatMap(all).find(element=>element.attributes?.['aria-label']===label)};
+ return {root,doc,events,elements,calls,rooms,data,timers,accessChoices,setSession:value=>session=value,find:text=>[...elements.values()].flatMap(all).find(element=>element.textContent===text),findLabel:label=>[...elements.values()].flatMap(all).find(element=>element.attributes?.['aria-label']===label)};
 }
 
 test('locked chairs remain visible but disabled, and moderators can unlock them',async()=>{

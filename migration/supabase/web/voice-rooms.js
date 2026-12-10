@@ -339,6 +339,7 @@
  }
  function updatePasswordFields(){
   const protectedRoom=get('vrAccessMode')?.value==='password',field=get('vrPasswordField'),password=get('vrPassword');
+  doc.querySelectorAll?.('input[name="vrAccessChoice"]').forEach(choice=>{choice.checked=choice.value===(protectedRoom?'password':'open');});
   if(field)field.hidden=!protectedRoom;
   if(password){password.required=protectedRoom;if(!protectedRoom)password.value='';}
   get('vrMembers')?.replaceChildren(el('p',protectedRoom?'Ruang dengan sandi: peserta harus mengisi sandi yang benar sebelum bergabung.':'Ruang tanpa sandi: semua akun yang memiliki akses Voice Room dapat langsung bergabung.','text-muted small'));
@@ -478,6 +479,7 @@
   socialUI();
   get('vrRefresh')?.addEventListener('click',refresh);get('vrCreate')?.addEventListener('click',openCreate);
   get('vrAccessMode')?.addEventListener('change',updatePasswordFields);
+  doc.querySelectorAll?.('input[name="vrAccessChoice"]').forEach(choice=>choice.addEventListener('change',()=>{if(!choice.checked)return;const mode=get('vrAccessMode');if(mode)mode.value=choice.value;updatePasswordFields();}));
   get('vrCreateForm')?.addEventListener('submit',createRoom);get('vrCreateCancel')?.addEventListener('click',()=>{get('vrPassword').value='';get('vrAccessMode').value='open';updatePasswordFields();get('vrCreateForm').hidden=true;});
   get('vrMute')?.addEventListener('click',toggleMic);get('vrSound')?.addEventListener('click',activateSound);get('vrLeave')?.addEventListener('click',leaveRoom);
  }
