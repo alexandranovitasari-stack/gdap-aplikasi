@@ -245,8 +245,8 @@ test('visible access choices switch between direct join and required room passwo
  app.accessChoices[1].checked=false;app.accessChoices[0].checked=true;app.accessChoices[0].events.change();
  assert.equal(app.elements.get('vrAccessMode').value,'open');assert.equal(app.elements.get('vrPasswordField').hidden,true);assert.equal(app.elements.get('vrPassword').required,false);
 });
-test('room creation choices remain available when legacy context omits create capability but Voice Room is ready',async()=>{
- const app=fixture({canCreate:false});await app.root.GDAP_VOICE_ROOMS.load();
+test('room creation choices remain visible while context capability and media readiness are unavailable',async()=>{
+ const app=fixture({canCreate:false,ready:false});await app.root.GDAP_VOICE_ROOMS.load();
  assert.equal(app.elements.get('vrCreate').hidden,false);await app.elements.get('vrCreate').events.click();assert.equal(app.elements.get('vrCreateForm').hidden,false);
  app.elements.get('vrTitle').value='Protected Room';app.accessChoices[0].checked=false;app.accessChoices[1].checked=true;app.accessChoices[1].events.change();app.elements.get('vrPassword').value='room secret';
  await app.elements.get('vrCreateForm').events.submit({preventDefault(){}});
@@ -301,13 +301,13 @@ test('room count preloads while Communication Center is not visible',async()=>{
  assert.equal(app.elements.get('communicationRoomCount').textContent,'1');
  assert.equal(app.elements.get('communicationRoomSummary').textContent,'1 grup aktif');
 });
-function fixture({native=false,handle,microphone,camera,requests=[],approvedSeat=null,chairs=[],passwordProtected=false,canCreate=true,readyState='loading'}={}){
+function fixture({native=false,handle,microphone,camera,requests=[],approvedSeat=null,chairs=[],passwordProtected=false,canCreate=true,ready=true,readyState='loading'}={}){
  let session='a'.repeat(64),counter=0;
  const ids=['komandoView','communicationRoomCount','communicationRoomSummary','vrRoomList','vrActivePanel','vrCreate','vrRefresh','vrCreateForm','vrMembers','vrTitle','vrCapacity','vrLayout','vrAccessMode','vrPasswordField','vrPassword','vrCreateSubmit','vrStatus','vrAudio','vrActiveName','vrActiveState','vrMute','vrSound','vrLeave','vrCreateCancel'];
  const elements=new Map(ids.map(value=>[value,new Element(value)])),events={},calls=[],timers=[],rooms=[],accessChoices=['open','password'].map((value,index)=>({value,checked:index===0,events:{},addEventListener(name,fn){this.events[name]=fn;}}));
  elements.get('vrCreateForm').hidden=true;
  elements.get('vrCapacity').value='5';elements.get('vrLayout').value='spotlight';elements.get('vrAccessMode').value='open';elements.get('vrPasswordField').hidden=true;
- const data={me:requestId,ready:true,canCreate,contacts:[],rooms:[{id,title:'<b>Room literal</b>',capacity:50,speakerSeats:5,layout:'spotlight',passwordProtected,canClose:true,owner:true,participants:[],chairs,requests,mySeat:null,approvedSeat}]};
+ const data={me:requestId,ready,canCreate,contacts:[],rooms:[{id,title:'<b>Room literal</b>',capacity:50,speakerSeats:5,layout:'spotlight',passwordProtected,canClose:true,owner:true,participants:[],chairs,requests,mySeat:null,approvedSeat}]};
  class Room{
   constructor(){this.events={};this.mic=[];this.cameras=[];this.localParticipant={setMicrophoneEnabled:async enabled=>{this.mic.push(enabled);await microphone?.(enabled);},setCameraEnabled:async enabled=>{this.cameras.push(enabled);return await camera?.(enabled);},audioTrackPublications:new Map(),trackPublications:new Map()};rooms.push(this);}
   on(name,fn){this.events[name]=fn;return this;}
