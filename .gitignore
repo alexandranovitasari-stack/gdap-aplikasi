@@ -20,6 +20,7 @@ node_modules/
 **/local.properties
 **/google-services.json
 **/web/index.html
+**/web/gdap-build.json
 **/web/modules/
 **/site/dist/
 **/active-source-manifest.json

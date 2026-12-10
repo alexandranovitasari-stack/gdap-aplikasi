@@ -17,6 +17,7 @@ begin
  r:=public.gdap_login_begin('community-c','android');perform public.gdap_login_finish((r->>'attempt')::uuid,true,c);
  r:=public.gdap_login_begin('community-c','android');perform public.gdap_login_finish((r->>'attempt')::uuid,true,c2);
  update gdap_private.sessions set revoked_at=null where token_hash in(c,c2);
+ update gdap_private.sessions set channel='web',parent_hash=c2 where token_hash=c;
  r:=public.gdap_voice_room_rpc(a,'create',jsonb_build_object('title','Direct chairs test','speakerSeats',5,'requestId',gen_random_uuid()));
  select (x->>'id')::uuid into rid from jsonb_array_elements(r->'rooms') x where x->>'title'='Direct chairs test';
  perform pg_temp.c_check(rid is not null,'nonadmin creates');checks:=checks+1;
@@ -59,6 +60,9 @@ begin
  perform pg_temp.c_reject(format('select public.gdap_voice_room_rpc(%L,''setSeats'',%L)',a,jsonb_build_object('roomId',rid,'speakerSeats',1)),'PT409');checks:=checks+1;
  perform pg_temp.c_check(not has_function_privilege('anon','public.gdap_voice_room_rpc(text,text,jsonb)','EXECUTE') and not has_function_privilege('authenticated','public.gdap_voice_room_rpc(text,text,jsonb)','EXECUTE') and not has_function_privilege('service_role','public.gdap_voice_room_rpc_before_password_protection(text,text,jsonb)','EXECUTE') and not has_function_privilege('service_role','public.gdap_voice_room_rpc_before_direct_chairs(text,text,jsonb)','EXECUTE'),'no direct client or legacy bypass');checks:=checks+1;
  r:=public.gdap_voice_room_rpc(a,'close',jsonb_build_object('roomId',rid));perform pg_temp.c_check(r->>'closed'='true','owner still closes');checks:=checks+1;
+ -- Simulate provider acknowledgement for these transaction-only fixture seats.
+ -- No provider media connection exists in this SQL test; all changes roll back.
+ update gdap_private.voice_room_seats set cleanup_done=true where room_id=rid and left_at is not null;
  r:=public.gdap_voice_room_rpc(a,'create',jsonb_build_object('title','Protected room test','speakerSeats',5,'layout','grid','requestId',protected_request,'password',long_password));
  select (x->>'id')::uuid into protected_id from jsonb_array_elements(r->'rooms') x where x->>'title'='Protected room test';
  perform pg_temp.c_check(protected_id is not null and (select password_hash is not null and password_hash<>'x' and gdap_private.voice_room_password_matches(long_password,password_hash) from gdap_private.voice_rooms where id=protected_id),'long room password is stored as a one-way hash');

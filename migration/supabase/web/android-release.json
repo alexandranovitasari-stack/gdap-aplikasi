@@ -1,36 +1,36 @@
 {
   "applicationId": "id.gdap.woabsensi.dev",
   "available": true,
-  "versionName": "0.9.22-supabase-dev",
-  "versionCode": 36,
+  "versionName": "0.9.23-supabase-dev",
+  "versionCode": 37,
   "signingCertificateSha256": "4fa3e8b4e466c29b8139e5ba985386743058064a27598b0e405a5e87f768fc24",
   "notes": [
-    "Rilis uji GDAP DEV. Termasuk kontrol notifikasi Walkie Talkie dan konfigurasi dering Telepon Tim untuk DEV."
+    "Rilis uji DEV dari sumber Alexa yang diperiksa 10 Desember 2026. Termasuk perbaikan sandi ruangan, reconnect dan pemeriksaan mikrofon. Uji suara/video HP belum dilakukan."
   ],
   "artifacts": [
     {
       "abi": "arm64-v8a",
-      "bytes": 13092277,
-      "sha256": "8f4c3bec6b4991ccb83f01b53d1220001c33bb3a46349078b485ade50eae874b",
-      "url": "releases/gdap-0.9.22-supabase-dev-arm64-v8a.apk"
+      "bytes": 15237847,
+      "sha256": "f84f5db1f0ea13dd225290eeed6a01585f7f59e2b43cc9871d709858fe1dfe6b",
+      "url": "releases/gdap-0.9.23-supabase-dev-arm64-v8a.apk"
     },
     {
       "abi": "armeabi-v7a",
-      "bytes": 11243145,
-      "sha256": "f63d47ea888bab2ba48c70fe58415b548fa6ae5da21cb562c6a7506f7d1799ea",
-      "url": "releases/gdap-0.9.22-supabase-dev-armeabi-v7a.apk"
+      "bytes": 13183227,
+      "sha256": "4ed4a92aa67aca61e6314cea1e41abb247ce7acd00a1014cc844df6ee7b3b855",
+      "url": "releases/gdap-0.9.23-supabase-dev-armeabi-v7a.apk"
     },
     {
       "abi": "x86_64",
-      "bytes": 14155405,
-      "sha256": "51f9e59d7cc8f793ec5cac59be556a4ef56be361357eafc9fcd16b577d1167fb",
-      "url": "releases/gdap-0.9.22-supabase-dev-x86_64.apk"
+      "bytes": 16609615,
+      "sha256": "aaa1112e587fa0a5f157dc593827fcf4d3fc34060f0e269611a7f920661cbda0",
+      "url": "releases/gdap-0.9.23-supabase-dev-x86_64.apk"
     },
     {
       "abi": "x86",
-      "bytes": 12020770,
-      "sha256": "d9da67abe90bd7038e2d3e261e76044f4021193f7ec6aa4b020665a1be307f0e",
-      "url": "releases/gdap-0.9.22-supabase-dev-x86.apk"
+      "bytes": 14303072,
+      "sha256": "5b446d91b5682f9f5d24c22b359613b911234178b3c8e05f661a4bdab6127bad",
+      "url": "releases/gdap-0.9.23-supabase-dev-x86.apk"
     }
   ]
 }

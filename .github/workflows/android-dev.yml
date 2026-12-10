@@ -8,7 +8,7 @@ on:
       - 'dev/android-source.test.mjs'
       - '.github/workflows/android-dev.yml'
   push:
-    branches: [main]
+    branches: [main, dev]
     paths:
       - 'migration/supabase/android/**'
       - 'dev/android-source.test.mjs'

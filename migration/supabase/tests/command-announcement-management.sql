@@ -13,7 +13,7 @@ do $test$
 declare
  admin text:=repeat('41',32); manager text:=repeat('42',32); reader text:=repeat('43',32); super text:=repeat('44',32);
  sub_reader uuid:='afadadad-adad-4dad-8dad-adadadadad03'; sub_admin uuid:='afadadad-adad-4dad-8dad-adadadadad01';
- attempt jsonb; item jsonb; payload jsonb; a uuid; request uuid:=gen_random_uuid(); actor record; op text; rejected boolean;
+ attempt jsonb; item jsonb; payload jsonb; a uuid; original_request uuid:=gen_random_uuid(); request uuid:=original_request; actor record; op text; rejected boolean;
 begin
  for actor in select * from (values ('cmd-manage-administrator',admin),('cmd-manage-admin',manager),('cmd-manage-reader',reader),('cmd-manage-super',super)) as t(username,token) loop
   attempt:=public.gdap_login_begin(actor.username,'android');
@@ -40,7 +40,7 @@ begin
  if not exists(select 1 from gdap_private.unified_inbox(sub_reader) where id=request and read_at is null) then raise exception 'Important announcement must return unread on a new day';end if;
  update gdap_private.command_recipients set read_at=now() where announcement_id=request and subject=sub_reader;
  if not exists(select 1 from gdap_private.unified_inbox(sub_reader) where id=request and read_at is not null) then raise exception 'Important announcement read today must stay read for today';end if;
- update gdap_private.command_announcements set expires_at=now()-interval '1 second' where id=request;
+ update gdap_private.command_announcements set published_at=now()-interval '2 days',expires_at=now()-interval '1 second' where id=request;
  if exists(select 1 from gdap_private.unified_inbox(sub_reader) where id=request) then raise exception 'Expired announcement must leave the bell';end if;
  foreach op in array array['edit','withdraw','delete'] loop
   rejected:=false; begin perform public.gdap_command(reader,op,payload);exception when insufficient_privilege then rejected:=true;end;
@@ -75,7 +75,7 @@ begin
  perform public.gdap_command(admin,'delete',jsonb_build_object('id',a,'revision',3,'confirmation','HAPUS'));
  if exists(select 1 from gdap_private.command_announcements where id=a) or exists(select 1 from gdap_private.command_recipients where announcement_id=a)
  or (select count(*) from gdap_private.command_announcement_audit where announcement_id=a)<>3 then raise exception 'Deletion or audit failed';end if;
- rejected:=false;begin perform public.gdap_command(admin,'publish',jsonb_build_object('requestId',request,'title','Retry','body','Retry','priority','normal','scope','all'));exception when invalid_parameter_value then rejected:=true;end;
+ rejected:=false;begin perform public.gdap_command(admin,'publish',jsonb_build_object('requestId',original_request,'title','Retry','body','Retry','priority','normal','scope','all'));exception when invalid_parameter_value then rejected:=true;end;
  if not rejected then raise exception 'Deleted announcement could be recreated by replay';end if;
  if has_function_privilege('anon','public.gdap_command(text,text,jsonb)','EXECUTE')
  or has_table_privilege('authenticated','gdap_private.command_announcement_audit','SELECT') then raise exception 'Private API exposed';end if;

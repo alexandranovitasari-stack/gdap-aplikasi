@@ -2,6 +2,8 @@
 
 # GDAP DEV
 
+Status terbaru: [validasi pekerjaan Alexa dan penyamaan versi DEV, 10 Desember 2026](docs/audit/VALIDASI-ALEXA-20261210.md). Gunakan branch `dev`, URL Cloudflare di bawah, dan APK DEV 0.9.23 untuk sumber native terbaru.
+
 Rencana pengerjaan Walkie terbaru: [mode siaga, prioritas telepon, dan paket siap uji DEV](docs/RENCANA-WALKIE-SIAP-UJI.md).
 
 **Kebijakan terbaru:** [Hendrik dan Alexa bebas mengembangkan seluruh DEV](KEBIJAKAN-DEV.md). Branch/PR opsional; push langsung dan self-merge DEV diperbolehkan. Hanya Hendrik memberi persetujuan penerapan ke GDAP utama.

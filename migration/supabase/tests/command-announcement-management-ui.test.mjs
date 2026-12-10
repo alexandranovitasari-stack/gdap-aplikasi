@@ -35,12 +35,12 @@ test('manager sees edit and withdraw with explicit actions, but not permanent de
  await h.find(e=>e.tag==='form').events.submit({preventDefault(){}});
  assert.equal(h.calls.at(-1).method,'editCommandAnnouncement');
  h.get('Tarik').events.click();assert.ok(h.get('Ya, tarik pengumuman'));
- assert.equal(h.calls.length,2);
+ assert.equal(h.calls.filter(c=>['editCommandAnnouncement','withdrawCommandAnnouncement','deleteCommandAnnouncement'].includes(c.method)).length,1);
 });
 test('Administrator must type HAPUS; withdrawn items cannot be edited or confirmed',async()=>{
  const h=setup({...fixture,revision:3,canManage:true,canDelete:true,withdrawnAt:'2026-12-08T00:00:00Z'});await h.root.GDAP_COMMAND.open(fixture.id);
  assert.equal(h.get('Edit'),undefined);assert.equal(h.get('Tarik'),undefined);assert.equal(h.get('Saya sudah membaca'),undefined);
  h.get('Hapus Permanen').events.click();const form=h.find(e=>e.tag==='form'),typed=h.find(e=>e.id==='commandDeleteConfirmation'),submit=()=>form.events.submit({preventDefault(){}});
- await submit();assert.equal(h.calls.length,1);typed.value='HAPUS';await submit();
- assert.deepEqual(h.calls[1],{method:'deleteCommandAnnouncement',args:[{id:fixture.id,revision:3,confirmation:'HAPUS'}]});
+ await submit();assert.equal(h.calls.filter(c=>c.method==='deleteCommandAnnouncement').length,0);typed.value='HAPUS';await submit();
+ assert.deepEqual(h.calls.find(c=>c.method==='deleteCommandAnnouncement'),{method:'deleteCommandAnnouncement',args:[{id:fixture.id,revision:3,confirmation:'HAPUS'}]});
 });
