@@ -341,7 +341,7 @@
   const protectedRoom=get('vrAccessMode')?.value==='password',field=get('vrPasswordField'),password=get('vrPassword');
   if(field)field.hidden=!protectedRoom;
   if(password){password.required=protectedRoom;if(!protectedRoom)password.value='';}
-  get('vrMembers')?.replaceChildren(el('p',protectedRoom?'Sandi wajib diisi dan panjangnya bebas. Bagikan hanya kepada peserta yang Anda izinkan.':'Ruang default dapat dimasuki semua akun yang memiliki akses Voice Room.','text-muted small'));
+  get('vrMembers')?.replaceChildren(el('p',protectedRoom?'Ruang dengan sandi: peserta harus mengisi sandi yang benar sebelum bergabung.':'Ruang tanpa sandi: semua akun yang memiliki akses Voice Room dapat langsung bergabung.','text-muted small'));
  }
  async function createRoom(event){
   event.preventDefault();const t=sync();if(!context?.canCreate||creating||busy||active||!visible())return;
