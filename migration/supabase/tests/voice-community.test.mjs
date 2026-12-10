@@ -18,9 +18,11 @@ const edgeRequest=(operation,input,origin='https://app.example')=>new Request('h
 
 test('Communication Center markup exposes both room creation choices without a hidden attribute',async()=>{
  const markup=await fs.readFile(new URL('../app-source/Komando.html',import.meta.url),'utf8');
- assert.match(markup,/<button id="vrCreate" type="button" class="btn btn-primary">Buat ruang tanpa sandi<\/button>/);
- assert.match(markup,/<button id="vrCreatePassword" type="button" class="btn btn-outline-primary">Buat ruang dengan sandi<\/button>/);
- assert.match(markup,/Buat ruang tanpa sandi atau dengan sandi\./);
+ assert.match(markup,/<button id="vrCreate" type="button" class="btn btn-primary">Buat ruang<\/button>/);
+ assert.doesNotMatch(markup,/id="vrCreatePassword"/);
+ assert.match(markup,/<label class="form-label" for="vrAccessMode">Keamanan ruang<\/label><select class="form-select" id="vrAccessMode">/);
+ assert.match(markup,/Pakai sandi — peserta harus memasukkan sandi/);
+ assert.doesNotMatch(markup,/type="radio" name="vrAccessChoice"/);
 });
 
 test('room tokens publish only when the server grants a speaking chair',async()=>{
@@ -245,23 +247,24 @@ test('room creator selects password access and submits the required password',as
  await app.elements.get('vrCreateForm').events.submit({preventDefault(){}});
  assert.equal(app.calls.find(call=>call.operation==='create').input.password,'x'.repeat(1000));
 });
-test('Voice Room screen offers separate create buttons and opens the password form directly',async()=>{
+test('Voice Room uses one create button and offers password choice inside the form',async()=>{
  const app=fixture({ready:false});await app.root.GDAP_VOICE_ROOMS.load();
- assert.equal(app.elements.get('vrCreate').hidden,false);assert.equal(app.elements.get('vrCreatePassword').hidden,false);
- await app.elements.get('vrCreatePassword').events.click();
- assert.equal(app.elements.get('vrCreateForm').hidden,false);assert.equal(app.elements.get('vrAccessMode').value,'password');assert.equal(app.elements.get('vrPasswordField').hidden,false);
+ assert.equal(app.elements.get('vrCreate').hidden,false);await app.elements.get('vrCreate').events.click();
+ assert.equal(app.elements.get('vrCreateForm').hidden,false);assert.equal(app.elements.get('vrAccessMode').value,'open');assert.equal(app.elements.get('vrPasswordField').hidden,true);
+ app.elements.get('vrAccessMode').value='password';app.elements.get('vrAccessMode').events.change();
+ assert.equal(app.elements.get('vrAccessMode').value,'password');assert.equal(app.elements.get('vrPasswordField').hidden,false);
 });
 test('visible access choices switch between direct join and required room password',async()=>{
  const app=fixture();await app.root.GDAP_VOICE_ROOMS.load();await app.elements.get('vrCreate').events.click();
- app.accessChoices[0].checked=false;app.accessChoices[1].checked=true;app.accessChoices[1].events.change();
+ app.elements.get('vrAccessMode').value='password';app.elements.get('vrAccessMode').events.change();
  assert.equal(app.elements.get('vrAccessMode').value,'password');assert.equal(app.elements.get('vrPasswordField').hidden,false);assert.equal(app.elements.get('vrPassword').required,true);
- app.accessChoices[1].checked=false;app.accessChoices[0].checked=true;app.accessChoices[0].events.change();
+ app.elements.get('vrAccessMode').value='open';app.elements.get('vrAccessMode').events.change();
  assert.equal(app.elements.get('vrAccessMode').value,'open');assert.equal(app.elements.get('vrPasswordField').hidden,true);assert.equal(app.elements.get('vrPassword').required,false);
 });
 test('room creation choices remain visible while context capability and media readiness are unavailable',async()=>{
  const app=fixture({canCreate:false,ready:false});await app.root.GDAP_VOICE_ROOMS.load();
  assert.equal(app.elements.get('vrCreate').hidden,false);await app.elements.get('vrCreate').events.click();assert.equal(app.elements.get('vrCreateForm').hidden,false);
- app.elements.get('vrTitle').value='Protected Room';app.accessChoices[0].checked=false;app.accessChoices[1].checked=true;app.accessChoices[1].events.change();app.elements.get('vrPassword').value='room secret';
+ app.elements.get('vrTitle').value='Protected Room';app.elements.get('vrAccessMode').value='password';app.elements.get('vrAccessMode').events.change();app.elements.get('vrPassword').value='room secret';
  await app.elements.get('vrCreateForm').events.submit({preventDefault(){}});
  assert.equal(app.calls.find(call=>call.operation==='create').input.password,'room secret');
 });
@@ -287,6 +290,17 @@ test('Android verifies room password before handing the session to the native au
  assert.equal(app.calls.find(call=>call.operation==='authorizeJoin').input.password,'correct room password');
  assert(!app.calls.some(call=>call.operation==='join'));
  assert.match(app.root.location.href,/^gdapmigration:\/\/voice-room\/join\?/);assert.doesNotMatch(app.root.location.href,/correct room password/);assert.equal(app.rooms.length,0);
+});
+test('a native join failure keeps the password form available for retry',async()=>{
+ const app=fixture({native:true,passwordProtected:true});await app.root.GDAP_VOICE_ROOMS.load();await app.find('Masukkan sandi').events.click();
+ app.doc.getElementById('vrRoomPassword-'+id).value='correct room password';
+ await app.doc.getElementById('vrRoomList').children[0].children.find(element=>element.className==='vr-password-form').events.submit({preventDefault(){}});await new Promise(setImmediate);
+ const join=app.calls.find(call=>call.operation==='authorizeJoin');
+ app.root.GDAP_VOICE_ROOMS.nativeState({id,requestId:join.input.requestId,state:'ended',message:'Sambungan audio terputus.'});
+ assert(app.doc.getElementById('vrRoomPassword-'+id));
+ const retryForm=app.doc.getElementById('vrRoomList').children[0].children.find(element=>element.className==='vr-password-form');assert(retryForm);
+ retryForm.children[0].children[1].value='correct room password';await retryForm.events.submit({preventDefault(){}});await new Promise(setImmediate);
+ assert.equal(app.calls.filter(call=>call.operation==='authorizeJoin').length,2);
 });
 test('password entry survives room-list refreshes without being submitted early',async()=>{
  const app=fixture({passwordProtected:true});await app.root.GDAP_VOICE_ROOMS.load();await app.find('Masukkan sandi').events.click();

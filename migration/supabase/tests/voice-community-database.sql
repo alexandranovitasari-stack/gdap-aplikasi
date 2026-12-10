@@ -8,13 +8,15 @@ create function pg_temp.c_check(v boolean,label text) returns void language plpg
 create function pg_temp.c_reject(stmt text,expected text) returns void language plpgsql as $$declare code text;begin begin execute stmt;exception when others then get stacked diagnostics code=returned_sqlstate;end;if code is distinct from expected then raise exception 'Expected %, got %: %',expected,code,stmt;end if;end $$;
 create temp table community_checks(checks int) on commit drop;
 do $test$
-declare a text:=repeat('a3',32);b text:=repeat('b3',32);c text:=repeat('c3',32);b2 text:=repeat('d3',32);long_password text:=repeat('x',1000);r jsonb;ctx jsonb;rid uuid;protected_id uuid;protected_request uuid:=gen_random_uuid();j1 uuid:=gen_random_uuid();j2 uuid:=gen_random_uuid();j3 uuid:=gen_random_uuid();jc uuid:=gen_random_uuid();old_id uuid;new_id uuid;checks int:=0;
+declare a text:=repeat('a3',32);b text:=repeat('b3',32);c text:=repeat('c3',32);b2 text:=repeat('d3',32);c2 text:=repeat('e3',32);long_password text:=repeat('x',1000);r jsonb;ctx jsonb;rid uuid;protected_id uuid;protected_request uuid:=gen_random_uuid();j1 uuid:=gen_random_uuid();j2 uuid:=gen_random_uuid();j3 uuid:=gen_random_uuid();jc uuid:=gen_random_uuid();old_id uuid;new_id uuid;checks int:=0;
 begin
  r:=public.gdap_login_begin('community-a','android');perform public.gdap_login_finish((r->>'attempt')::uuid,true,a);
  r:=public.gdap_login_begin('community-b','android');perform public.gdap_login_finish((r->>'attempt')::uuid,true,b);
  r:=public.gdap_login_begin('community-b','android');perform public.gdap_login_finish((r->>'attempt')::uuid,true,b2);
  update gdap_private.sessions set revoked_at=null where token_hash in(b,b2);
  r:=public.gdap_login_begin('community-c','android');perform public.gdap_login_finish((r->>'attempt')::uuid,true,c);
+ r:=public.gdap_login_begin('community-c','android');perform public.gdap_login_finish((r->>'attempt')::uuid,true,c2);
+ update gdap_private.sessions set revoked_at=null where token_hash in(c,c2);
  r:=public.gdap_voice_room_rpc(a,'create',jsonb_build_object('title','Direct chairs test','speakerSeats',5,'requestId',gen_random_uuid()));
  select (x->>'id')::uuid into rid from jsonb_array_elements(r->'rooms') x where x->>'title'='Direct chairs test';
  perform pg_temp.c_check(rid is not null,'nonadmin creates');checks:=checks+1;
@@ -70,9 +72,9 @@ begin
  r:=public.gdap_voice_room_rpc(c,'join',jsonb_build_object('roomId',protected_id,'requestId',j1,'password','incorrect room password'));
  perform pg_temp.c_check(r->>'passwordRejected'='true','incorrect room password is rejected');
  r:=public.gdap_voice_room_rpc(c,'authorizeJoin',jsonb_build_object('roomId',protected_id,'requestId',j1,'password',long_password));
- perform pg_temp.c_check(r->>'authorized'='true','native authorization stores a short-lived session grant');
- ctx:=public.gdap_voice_room_rpc(c,'join',jsonb_build_object('roomId',protected_id,'requestId',j1));
- perform pg_temp.c_check(ctx ? 'identity' and ctx->>'canPublish'='false','authorized join is allowed as a listener');
+ perform pg_temp.c_check(r->>'authorized'='true','password authorization stores a short-lived one-time handoff grant');
+ ctx:=public.gdap_voice_room_rpc(c2,'join',jsonb_build_object('roomId',protected_id,'requestId',j1));
+ perform pg_temp.c_check(ctx ? 'identity' and ctx->>'canPublish'='false','native session joins with matching user and one-time password grant');
  r:=public.gdap_voice_room_rpc(c,'list');
  perform pg_temp.c_check(exists(select 1 from jsonb_array_elements(r->'rooms') x where x->>'id'=protected_id::text and x->>'privatePreview'='false'),'joined participant can see room details');
  perform pg_temp.c_reject(format('select public.gdap_voice_room_rpc(%L,''create'',%L)',a,jsonb_build_object('title','Protected room test','speakerSeats',5,'layout','grid','requestId',protected_request,'password','different secret 123')),'40001');
