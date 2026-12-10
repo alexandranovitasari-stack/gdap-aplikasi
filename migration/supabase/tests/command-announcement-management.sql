@@ -29,6 +29,19 @@ begin
  or (public.gdap_command(super,'context')->>'canDelete') is distinct from 'false'
  or (public.gdap_command(admin,'context')->>'canDelete') is distinct from 'true'
  or (public.gdap_command(reader,'context')->>'canManage') is distinct from 'false' then raise exception 'Role split is incorrect';end if;
+ update gdap_private.command_recipients set read_at=now() where announcement_id=a and subject=sub_reader;
+ if not exists(select 1 from gdap_private.unified_inbox(sub_reader) where id=a and read_at is null) then raise exception 'Unconfirmed ordinary announcement must stay on the bell after being read';end if;
+ perform public.gdap_command(reader,'confirm',jsonb_build_object('id',a));
+ if exists(select 1 from gdap_private.unified_inbox(sub_reader) where id=a) then raise exception 'Confirmed ordinary announcement must leave the bell';end if;
+ insert into gdap_private.command_announcements(author_id,author_name,title,body,priority,audience,request_id,request_body,expires_at)
+ values(sub_admin,'Fixture','Important daily','Important body','important','{}',gen_random_uuid(),'{}',now()+interval '1 day') returning id into request;
+ insert into gdap_private.command_recipients(announcement_id,subject,display_name,role_name,confirmed_at,read_at)
+ values(request,sub_reader,'Fixture Reader','Teknisi',now(),(date_trunc('day',now() at time zone 'Asia/Jakarta') at time zone 'Asia/Jakarta')-interval '1 second');
+ if not exists(select 1 from gdap_private.unified_inbox(sub_reader) where id=request and read_at is null) then raise exception 'Important announcement must return unread on a new day';end if;
+ update gdap_private.command_recipients set read_at=now() where announcement_id=request and subject=sub_reader;
+ if not exists(select 1 from gdap_private.unified_inbox(sub_reader) where id=request and read_at is not null) then raise exception 'Important announcement read today must stay read for today';end if;
+ update gdap_private.command_announcements set expires_at=now()-interval '1 second' where id=request;
+ if exists(select 1 from gdap_private.unified_inbox(sub_reader) where id=request) then raise exception 'Expired announcement must leave the bell';end if;
  foreach op in array array['edit','withdraw','delete'] loop
   rejected:=false; begin perform public.gdap_command(reader,op,payload);exception when insufficient_privilege then rejected:=true;end;
   if not rejected then raise exception 'Reader allowed operation %',op;end if;
@@ -67,5 +80,5 @@ begin
  if has_function_privilege('anon','public.gdap_command(text,text,jsonb)','EXECUTE')
  or has_table_privilege('authenticated','gdap_private.command_announcement_audit','SELECT') then raise exception 'Private API exposed';end if;
 end $test$;
-select 'Role split, edit/reconfirm, withdraw/inbox, permanent delete/audit and guards passed' as result;
+select 'Announcement bell rules, expiry, role split, edit/reconfirm, withdraw and delete guards passed' as result;
 rollback;
