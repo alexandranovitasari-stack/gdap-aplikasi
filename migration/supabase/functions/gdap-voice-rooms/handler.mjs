@@ -16,9 +16,9 @@ export async function roomToken(context,{cryptoImpl=crypto,now=Date.now}={}){
  if(!uuid(context?.room)||!uuid(context?.identity)||!Number.isSafeInteger(issued)||issued>seconds+5||issued<seconds-30)throw Error('VOICE_CONTEXT');
  const canPublish=context.canPublish===true;
  const token=await sign(context.credentials,{sub:context.identity,iat:issued,nbf:issued-5,exp:issued+60,video:{
- room:context.room,roomJoin:true,canPublish,canPublishSources:canPublish?['microphone','camera']:[],canPublishData:false,canSubscribe:true,canUpdateOwnMetadata:false
+  room:context.room,roomJoin:true,canPublish,canPublishSources:canPublish?(context.canPublishCamera===false?['microphone']:['microphone','camera']):[],canPublishData:false,canSubscribe:true,canUpdateOwnMetadata:false
  }},cryptoImpl);
- return {serverUrl:'wss://'+HOST,token,identity:context.identity,canPublish,canPublishCamera:canPublish,speakerSeat:Number.isInteger(context.speakerSeat)?context.speakerSeat:null,expiresAt:(issued+60)*1000};
+ return {serverUrl:'wss://'+HOST,token,identity:context.identity,canPublish,canPublishCamera:canPublish&&context.canPublishCamera!==false,speakerSeat:Number.isInteger(context.speakerSeat)?context.speakerSeat:null,expiresAt:(issued+60)*1000};
 }
 async function cleanup(rpc,{cryptoImpl,fetchImpl,now}){
  const batch=await rpc('gdap_voice_room_cleanup_claim',{});let completed=0;
@@ -52,10 +52,10 @@ const allowed={
  claimSeat:['roomId','requestId','seat'],dropSeat:['roomId','requestId'],
  messages:['roomId','requestId','before'],sendMessage:['roomId','requestId','clientId','body'],
  kick:['roomId','subject'],unblock:['roomId','subject'],lockSeat:['roomId','seat','locked'],transferOwner:['roomId','subject','requestId'],deleteMessage:['roomId','messageId'],
- walkieList:[],walkieCreate:['title','requestId'],walkieJoin:['roomId','requestId'],walkiePulse:['roomId','requestId','talking'],
+ walkieList:[],walkieCreate:['title','requestId'],walkieJoin:['roomId','requestId','protocol'],walkiePulse:['roomId','requestId','talking'],
  walkieTalk:['roomId','requestId','enabled','burstId'],walkieLeave:['roomId','requestId'],walkieClose:['roomId']
 };
-const optional={create:['layout','password'],join:['password']};
+const optional={create:['layout','password'],join:['password'],walkieJoin:['protocol']};
 allowed.walkiePulse=['roomId','requestId','talking','burstId'];
 export function createRoomHandler({supabaseUrl,serverKey,origins,fetchImpl=fetch,cryptoImpl=crypto,now=Date.now,rpcImpl,walkieEnabled=false,logger=console}){
  async function rpc(method,args){
@@ -83,7 +83,7 @@ export function createRoomHandler({supabaseUrl,serverKey,origins,fetchImpl=fetch
     try{result.walkie=await cleanupWalkieFloor(rpc,{cryptoImpl,fetchImpl,now});}catch{result.walkie={pending:true};}
     return reply(200,{ok:true,data:result});
    }
-   // Do not issue publisher tokens until provider-enforced floor ownership exists.
+   // Protocol 3 issues microphone-only room tokens at join; v2 burst grants remain for older floor sessions.
    const drainWalkie=op==='walkieLeave'||op==='walkieClose'||op==='walkieTalk'&&payload.input?.enabled===false;
    if(typeof op==='string'&&op.startsWith('walkie')&&!walkieEnabled&&op!=='walkieList'&&!drainWalkie)return fail(503,'Walkie belum diaktifkan untuk pengujian. Anda tetap dapat melihat kanal atau mengakhiri sesi.');
    if(!Object.hasOwn(allowed,op))return fail(400,'Permintaan tidak valid.');
@@ -96,6 +96,7 @@ export function createRoomHandler({supabaseUrl,serverKey,origins,fetchImpl=fetch
    if(['create','setSeats'].includes(op)&&(!Number.isInteger(input.speakerSeats)||input.speakerSeats<1||input.speakerSeats>20))return fail(400,'Jumlah kursi harus 1 sampai 20.');
    if(op==='create'&&input.layout!==undefined&&!['grid','spotlight'].includes(input.layout))return fail(400,'Tata letak ruang tidak valid.');
    if(['join','authorizeJoin'].includes(op)&&!uuid(input.requestId))return fail(400,'Sesi ruang tidak valid.');
+   if(op==='walkieJoin'&&input.protocol!==undefined&&input.protocol!==3)return fail(400,'Versi Walkie Talkie tidak valid.');
    if(['requestSeat','cancelSeat','reseat','claimSeat','dropSeat'].includes(op)&&!uuid(input.requestId))return fail(400,'Sesi ruang tidak valid.');
    if(op==='claimSeat'&&(!Number.isInteger(input.seat)||input.seat<1||input.seat>20))return fail(400,'Kursi tidak valid.');
    if(['messages','sendMessage'].includes(op)&&!uuid(input.requestId))return fail(400,'Sesi ruang tidak valid.');
@@ -112,11 +113,11 @@ export function createRoomHandler({supabaseUrl,serverKey,origins,fetchImpl=fetch
    if(op==='walkieTalk'&&!uuid(input.burstId)||op==='walkiePulse'&&input.burstId!==''&&!uuid(input.burstId))return fail(400,'Giliran bicara tidak valid.');
    if(!['create','list','walkieCreate','walkieList'].includes(op)&&!uuid(input.roomId))return fail(400,'Ruang tidak valid.');
    const walkie=op.startsWith('walkie'),rpcOperation=walkie?op.slice(6).toLowerCase():op;
-   const rpcInput=op==='create'?{...input,layout:input.layout??'spotlight'}:input;
+   const rpcInput=op==='create'?{...input,layout:input.layout??'spotlight'}:op==='walkieJoin'?{roomId:input.roomId,requestId:input.requestId}:input;
    let result=await rpc(['messages','sendMessage'].includes(op)?'gdap_voice_room_chat':walkie?'gdap_walkie_room_rpc':'gdap_voice_room_rpc',{token_hash_input:tokenHash,operation_input:rpcOperation,input:rpcInput});
    if(result?.passwordRequired===true)return fail(403,'Sandi diperlukan untuk bergabung ke ruang ini.');
    if(result?.passwordRejected===true)return fail(403,'Sandi ruang salah atau percobaan sementara dibatasi.');
-   // The talk RPC authenticates the session and atomically checks the floor.
+   // Legacy protocol 2 talk requests atomically check the server floor.
    // An empty channel needs one round trip, without listing every channel or
    // draining unrelated rooms before returning its short-lived grant.
    if(op==='walkieTalk'&&input.enabled&&!result.granted&&result.releasing===true){
@@ -125,11 +126,13 @@ export function createRoomHandler({supabaseUrl,serverKey,origins,fetchImpl=fetch
     // the database lock. Failed acknowledgement leaves the floor fenced.
     result=await rpc('gdap_walkie_room_rpc',{token_hash_input:tokenHash,operation_input:'talk',input});
    }
-   if(op==='walkieList')result={...result,protocol:2,ready:walkieEnabled&&result.ready===true,availability:!walkieEnabled?'disabled':result.ready===true?'ready':'unavailable',message:!walkieEnabled?'Walkie belum diaktifkan untuk pengujian. Kanal dapat dilihat; buat dan gabung kanal tersedia setelah layanan siap.':result.ready===true?'Pilih atau buat kanal, lalu bergabung sebagai pendengar.':'Layanan Walkie belum siap. Coba periksa lagi nanti.'};
+   if(op==='walkieList')result={...result,protocol:result.protocol===3?3:2,ready:walkieEnabled&&result.ready===true,availability:!walkieEnabled?'disabled':result.ready===true?'ready':'unavailable',message:!walkieEnabled?'Walkie belum diaktifkan untuk pengujian. Kanal dapat dilihat; buat dan gabung kanal tersedia setelah layanan siap.':result.ready===true?'Pilih atau buat kanal, lalu tahan tombol untuk langsung bicara.':'Layanan Walkie belum siap. Coba periksa lagi nanti.'};
    if(op==='join'||op==='walkieJoin'){
-    if(walkie&&(result.canPublish!==false||result.protocol!==2))throw Error('WALKIE_PROTOCOL');
-    result={...await roomToken(result,{cryptoImpl,now}),...(walkie?{protocol:2,canTalk:true,canPublishCamera:false}:{})};
-    await rpc(walkie?'gdap_walkie_room_rpc':'gdap_voice_room_rpc',{token_hash_input:tokenHash,operation_input:'confirm',input});
+    const openMicV3=walkie&&input.protocol===3;
+    if(openMicV3&&(result.canPublish!==true||result.protocol!==3))throw Error('WALKIE_PROTOCOL');
+    if(walkie&&!openMicV3)result={...result,canPublish:false,canPublishCamera:false};
+    result={...await roomToken(result,{cryptoImpl,now}),...(walkie?{protocol:openMicV3?3:2,canTalk:true,canPublishCamera:false}:{})};
+    await rpc(walkie?'gdap_walkie_room_rpc':'gdap_voice_room_rpc',{token_hash_input:tokenHash,operation_input:'confirm',input:rpcInput});
    }
    if(op==='walkieTalk'&&result.granted){
     try{result={granted:true,burstId:input.burstId,floorExpiresAt:result.floorExpiresAt,publisher:await walkiePublisherToken(result.publisher,{cryptoImpl,now})};}

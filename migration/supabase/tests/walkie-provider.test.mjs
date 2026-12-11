@@ -29,11 +29,16 @@ test('provider timeout retains the cleanup fence and never redirects credentials
  assert.equal(finish.success_input,false);
 });
 const request=(operation,input)=>new Request('https://edge.example',{method:'POST',headers:{Origin:'https://app.example',Authorization:'Bearer '+'a'.repeat(64)},body:JSON.stringify({operation,input})});
-test('v2 gateway joins listeners without publish permissions and confirms via Walkie RPC only',async()=>{
- const calls=[];const handler=createRoomHandler({walkieEnabled:true,origins:['https://app.example'],cryptoImpl:webcrypto,now:()=>1000000,rpcImpl:async(method,args)=>{calls.push({method,args});return args.operation_input==='join'?{room,identity,issuedAt:1000,credentials,canPublish:false,protocol:2}:{rooms:[]};}});
+test('open-mic v3 gives joined Walkie members microphone-only publish access and confirms via Walkie RPC',async()=>{
+ const calls=[];const handler=createRoomHandler({walkieEnabled:true,origins:['https://app.example'],cryptoImpl:webcrypto,now:()=>1000000,rpcImpl:async(method,args)=>{calls.push({method,args});return args.operation_input==='join'?{room,identity,issuedAt:1000,credentials,canPublish:true,canPublishCamera:false,protocol:3}:{rooms:[]};}});
+ const response=await handler(request('walkieJoin',{roomId:room,requestId:burst,protocol:3}));const data=(await response.json()).data;const claims=JSON.parse(Buffer.from(data.token.split('.')[1],'base64url'));
+ assert.equal(response.status,200);assert.equal(data.canTalk,true);assert.equal(data.protocol,3);assert.equal(data.canPublish,true);assert.equal(data.canPublishCamera,false);assert.equal(claims.video.canPublish,true);assert.deepEqual(claims.video.canPublishSources,['microphone']);assert.equal(claims.video.canSubscribe,true);
+ assert(calls.every(c=>c.method==='gdap_walkie_room_rpc'));assert.deepEqual(calls[0].args.input,{roomId:room,requestId:burst});assert.equal(calls[1].args.operation_input,'confirm');assert.deepEqual(calls[1].args.input,{roomId:room,requestId:burst});
+});
+test('legacy Walkie clients keep muted listener tokens while v3 opts into direct PTT',async()=>{
+ const handler=createRoomHandler({walkieEnabled:true,origins:['https://app.example'],cryptoImpl:webcrypto,now:()=>1000000,rpcImpl:async(method,args)=>args.operation_input==='join'?{room,identity,issuedAt:1000,credentials,canPublish:true,canPublishCamera:false,protocol:3}:{rooms:[]}});
  const response=await handler(request('walkieJoin',{roomId:room,requestId:burst}));const data=(await response.json()).data;const claims=JSON.parse(Buffer.from(data.token.split('.')[1],'base64url'));
- assert.equal(response.status,200);assert.equal(data.canTalk,true);assert.equal(data.protocol,2);assert.equal(claims.video.canPublish,false);assert.deepEqual(claims.video.canPublishSources,[]);assert.equal(claims.video.canSubscribe,true);
- assert(calls.every(c=>c.method==='gdap_walkie_room_rpc'));assert.equal(calls[1].args.operation_input,'confirm');
+ assert.equal(response.status,200);assert.equal(data.protocol,2);assert.equal(data.canPublish,false);assert.equal(claims.video.canPublish,false);assert.deepEqual(claims.video.canPublishSources,[]);
 });
 test('old talk payload cannot obtain publisher credentials, even when candidate gateway is enabled',async()=>{
  let called=false;const handler=createRoomHandler({walkieEnabled:true,origins:['https://app.example'],rpcImpl:async()=>{called=true;}});
