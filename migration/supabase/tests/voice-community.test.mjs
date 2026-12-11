@@ -16,12 +16,11 @@ const edgeRequest=(operation,input,origin='https://app.example')=>new Request('h
  body:JSON.stringify({operation,input})
 });
 
-test('Communication Center markup exposes both room creation choices without a hidden attribute',async()=>{
+test('Communication Center offers room access options after opening the create form',async()=>{
  const markup=await fs.readFile(new URL('../app-source/Komando.html',import.meta.url),'utf8');
- assert.match(markup,/<button id="vrCreate" type="button" class="btn btn-primary">Buat ruang<\/button>/);
- assert.doesNotMatch(markup,/id="vrCreatePassword"/);
+ assert.match(markup,/<button id="vrCreate" type="button" class="btn btn-primary">Buat room baru<\/button>/);
+ assert.doesNotMatch(markup,/id="vrCreatePassword"|Buat tanpa sandi|Buat pakai sandi/);
  assert.match(markup,/<label class="form-label" for="vrAccessMode">Keamanan ruang<\/label><select class="form-select" id="vrAccessMode">/);
- assert.match(markup,/Untuk mengatur akses, tekan <strong>Buat ruang<\/strong>, lalu pilih <strong>Keamanan ruang<\/strong>\./);
  assert.match(markup,/Pakai sandi — peserta harus memasukkan sandi/);
  assert.doesNotMatch(markup,/type="radio" name="vrAccessChoice"/);
 });
@@ -248,10 +247,15 @@ test('room creator selects password access and submits the required password',as
  await app.elements.get('vrCreateForm').events.submit({preventDefault(){}});
  assert.equal(app.calls.find(call=>call.operation==='create').input.password,'x'.repeat(1000));
 });
-test('Voice Room uses one create button and offers password choice inside the form',async()=>{
+test('Voice Room create button opens the form with both access options',async()=>{
+ const markup=await fs.readFile(new URL('../app-source/Komando.html',import.meta.url),'utf8');
+ assert.match(markup,/<option value="open" selected>Tanpa sandi/);
+ assert.match(markup,/<option value="password">Pakai sandi/);
  const app=fixture({ready:false});await app.root.GDAP_VOICE_ROOMS.load();
  assert.equal(app.elements.get('vrCreate').hidden,false);await app.elements.get('vrCreate').events.click();
  assert.equal(app.elements.get('vrCreateForm').hidden,false);assert.equal(app.elements.get('vrAccessMode').value,'open');assert.equal(app.elements.get('vrPasswordField').hidden,true);
+ app.elements.get('vrAccessMode').value='password';app.elements.get('vrAccessMode').events.change();
+ assert.equal(app.elements.get('vrPasswordField').hidden,false);
  app.elements.get('vrAccessMode').value='password';app.elements.get('vrAccessMode').events.change();
  assert.equal(app.elements.get('vrAccessMode').value,'password');assert.equal(app.elements.get('vrPasswordField').hidden,false);
 });

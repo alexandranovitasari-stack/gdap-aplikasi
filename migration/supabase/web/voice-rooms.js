@@ -338,8 +338,8 @@
   finally{if(run===epoch){busy=false;render();schedule(8000);}}
  }
  async function leaveRoom(){if(!active)return;const seat=active; if(nativeRoom){root.location.href='gdapmigration://voice-room/leave?roomId='+encodeURIComponent(seat.roomId);status('Menutup sesi Voice Room…');return;}detach('Keluar dari ruang. Audio dihentikan.',false);status('Menyelesaikan sesi ruang…');const run=epoch;let confirmed=false;try{await rpc('leave',{roomId:seat.roomId,requestId:seat.requestId},seat.owner,true);confirmed=true;}catch{}if(run===epoch){status(confirmed?'Anda telah keluar.':'Audio lokal berhenti. Server akan membersihkan sesi.');await refresh();}}
- function openCreate(){
-  if(creating||active||busy)return;const form=get('vrCreateForm'),members=get('vrMembers');form.hidden=false;const access=get('vrAccessMode');if(access)access.value='open';
+ function openCreate(accessMode='open'){
+  if(creating||active||busy)return;const form=get('vrCreateForm'),members=get('vrMembers');form.hidden=false;const access=get('vrAccessMode');if(access)access.value=accessMode;
   updatePasswordFields();
   form.scrollIntoView?.({behavior:'smooth',block:'start'});get('vrTitle')?.focus({preventScroll:true});
  }
