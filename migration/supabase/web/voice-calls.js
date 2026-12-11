@@ -31,7 +31,11 @@
  function sync(){const t=token();if(t!==owner){clear();owner=t;}return t;}
  async function rpc(method,input){const t=token();if(!t)throw Error('Silakan login kembali.');const response=await root.fetch(root.GDAP_CONFIG.rpcUrl,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+t},body:JSON.stringify({method,args:input===undefined?[]:[input]}),signal:AbortSignal.timeout(25000)});const body=await response.json();if(t!==token())throw Error('Akun berubah.');if(!response.ok||!body.ok)throw Error(body.error?.message||'Panggilan belum dapat diproses.');return body.data;}
  function button(text,fn,classes='btn btn-outline-primary'){const b=el('button',text,classes);b.type='button';b.addEventListener('click',fn);b.disabled=busy;return b;}
- function nativeLink(text,target){const link=el('a',text,'btn btn-outline-primary');link.href=target;return link;}
+ function icon(name){const node=el('i',undefined,name);node.setAttribute('aria-hidden','true');return node;}
+ function actionButton(text,iconName,fn,classes='btn btn-outline-primary'){const b=el('button',text,classes);b.type='button';if(iconName)b.replaceChildren(icon(iconName),el('span',text));b.addEventListener('click',fn);b.disabled=busy;return b;}
+ function nativeLink(text,target){const link=el('a',text,'btn btn-outline-primary');link.href=target;link.replaceChildren(icon('bx bx-mobile-alt'),el('span',text));return link;}
+ function initials(name){const words=String(name||'').replace(/<[^>]*>/g,' ').replace(/[^\p{L}\p{N}\s]/gu,' ').trim().split(/\s+/).filter(Boolean);const letters=words.slice(0,2).map(word=>Array.from(word)[0]).join('').toUpperCase();return letters||'?';}
+ function callDuration(call){if(!call||call.state!=='accepted'||!call.acceptedAt)return '';const start=Date.parse(call.acceptedAt);if(!Number.isFinite(start))return '';const total=Math.max(0,Math.floor((Date.now()-start)/1000)),pad=value=>String(value).padStart(2,'0'),hours=Math.floor(total/3600);return (hours?hours+':'+pad(Math.floor(total%3600/60)):Math.floor(total%3600/60))+':'+pad(total%60);}
  function renderDirectory(){
   const list=get('voiceDirectoryList');if(!list)return;const statusNode=get('voiceDirectoryStatus');list.replaceChildren();
   const query=(get('voiceDirectorySearch')?.value||'').trim().toLowerCase();
@@ -44,8 +48,10 @@
    details.append(el('h5',user.name||'Anggota GDAP','h6 mb-1'),el('p',user.role||'Anggota','small text-muted mb-0'));
    const isBusy=active?.peer?.id===user.id||user.availability==='busy';
    const statusText=isBusy?'Sedang ada panggilan':user.online===true?'Online':'Offline';
-   card.append(details,el('span',statusText,'voice-contact-status'+(isBusy?' is-busy':user.online===true?' is-online':' is-offline')));
-   const call=button(isBusy?'Sedang ada panggilan':'Telepon',()=>startCall(user.id),'btn btn-outline-primary voice-contact-call');call.disabled=busy||!!active||!enabled||!mediaEnabled||isBusy;call.setAttribute('aria-label','Telepon '+(user.name||'anggota GDAP'));card.append(call);list.append(card);
+   const stateChip=el('span',statusText,'voice-contact-status'+(isBusy?' is-busy':user.online===true?' is-online':' is-offline'));stateChip.title=statusText;
+   card.append(details,stateChip);
+   // The label never changes so the card keeps its width when a call starts.
+   const call=button('Telepon',()=>startCall(user.id),'btn btn-outline-primary voice-contact-call');call.disabled=busy||!!active||!enabled||!mediaEnabled||isBusy;call.setAttribute('aria-label',(isBusy?'Panggilan sedang berlangsung dengan ':'Telepon ')+(user.name||'anggota GDAP'));card.append(call);list.append(card);
   }
  }
  function render(){
@@ -53,23 +59,42 @@
   syncRing();renderDirectory();
   if(get('voiceDial'))get('voiceDial').disabled=busy||!!active||!enabled||!mediaEnabled;
   if(!active){autoAudioId='';panel?.remove();panel=null;panelContent=null;audioBox=null;disconnect();return;}
-  if(!panel){panel=el('section',undefined,'gdap-voice-panel');panel.setAttribute('role','region');panel.setAttribute('aria-label','Panggilan GDAP');panelContent=el('div');audioBox=el('div');panel.append(panelContent,audioBox);(get('mainApp')||doc.body).append(panel);}
-  if(!audioBox)audioBox=el('div');const title=el('h3',active.peer.name,'h6'),state=el('p',(active.direction==='incoming'?'Dari rekan · ':'Ke rekan · ')+labels[active.state]);const controls=el('div',undefined,'d-flex flex-wrap gap-2');
-  if(nativeId===active.id&&active.state==='accepted'){controls.append(el('p','Audio ditangani APK dan dapat tetap berjalan saat layar dikunci.'),nativeLink('Kontrol panggilan APK','gdapmigration://voice/controls'));}
-  else if(!active.canControl)controls.append(el('p','Panggilan ini sedang digunakan pada perangkat lain.'));
-  else if(active.state==='ringing'){
-   if(active.direction==='incoming'){controls.append(button('Terima',()=>change('acceptVoiceCall')),button('Tolak',()=>change('declineVoiceCall'),'btn btn-outline-danger'));if(ringBlocked)controls.append(button('Aktifkan dering',enableSound));}
-   else controls.append(button('Batalkan',()=>change('endVoiceCall'),'btn btn-outline-danger'));
+  if(!panel){panel=el('section',undefined,'gdap-voice-panel');panel.setAttribute('role','region');panel.setAttribute('aria-label','Panggilan GDAP');panelContent=el('div',undefined,'gdap-voice-panel__body');audioBox=el('div',undefined,'gdap-voice-panel__audio');panel.append(panelContent,audioBox);(get('mainApp')||doc.body).append(panel);}
+  if(!audioBox)audioBox=el('div',undefined,'gdap-voice-panel__audio');
+  const ringing=active.state==='ringing',live=active.state==='accepted'&&!!room,name=active.peer?.name||'Rekan GDAP';
+  const head=el('div',undefined,'gdap-voice-panel__head'+(ringing?' is-ringing':live?' is-live':''));
+  const avatar=el('span',initials(name),'gdap-voice-panel__avatar');avatar.setAttribute('aria-hidden','true');
+  const meta=el('div',undefined,'gdap-voice-panel__meta');
+  meta.append(
+   el('h3',name,'gdap-voice-panel__name'),
+   el('p',(active.direction==='incoming'?'Dari rekan · ':'Ke rekan · ')+labels[active.state],'gdap-voice-panel__state')
+  );
+  head.append(avatar,meta);
+  const elapsed=callDuration(active);if(elapsed)head.append(el('span',elapsed,'gdap-voice-panel__timer'));
+  const actions=el('div',undefined,'gdap-voice-panel__actions'),notes=[];
+  if(nativeId===active.id&&active.state==='accepted'){
+   actions.append(nativeLink('Kontrol panggilan APK','gdapmigration://voice/controls'));
+   notes.push('Audio ditangani APK dan dapat tetap berjalan saat layar dikunci.');
+  }else if(!active.canControl){
+   notes.push('Panggilan ini sedang digunakan pada perangkat lain.');
+  }else if(ringing){
+   if(active.direction==='incoming'){
+    actions.append(actionButton('Terima','bx bx-phone-incoming',()=>change('acceptVoiceCall'),'btn btn-success'),actionButton('Tolak','bx bx-phone-off',()=>change('declineVoiceCall'),'btn btn-outline-danger'));
+    if(ringBlocked)actions.append(actionButton('Aktifkan dering','bx bx-volume-full',enableSound,'btn btn-outline-primary'));
+   }else actions.append(actionButton('Batalkan','bx bx-phone-off',()=>change('endVoiceCall'),'btn btn-outline-danger'));
   }else if(active.state==='accepted'){
    if(!room&&root.GDAP_NATIVE_VOICE){
-    if(nativeEnabled){const link=nativeLink('Sambungkan audio','gdapmigration://voice/join?call='+active.id);link.addEventListener('click',()=>{nativeId=active.id;});controls.append(link);}
-    else {const wait=button('Audio APK belum diaktifkan',()=>{});wait.disabled=true;controls.append(wait);}
+    if(nativeEnabled){const link=nativeLink('Sambungkan audio','gdapmigration://voice/join?call='+active.id);link.addEventListener('click',()=>{nativeId=active.id;});actions.append(link);}
+    else {const wait=actionButton('Audio APK belum diaktifkan',null,()=>{},'btn btn-outline-secondary');wait.disabled=true;actions.append(wait);}
    }
-   else if(!room)controls.append(button(connecting?'Menyambungkan…':'Sambungkan audio',connect));
-   else {controls.append(button(muted?'Aktifkan mikrofon':'Senyapkan mikrofon',toggleMute));controls.append(button(playbackBlocked?'Aktifkan suara':'Periksa suara',enableSound));}
-   const end=button('Tutup panggilan',()=>change('endVoiceCall'),'btn btn-danger');if(connecting&&!ending)end.disabled=false;controls.append(end);
+   else if(!room)actions.append(actionButton(connecting?'Menyambungkan…':'Sambungkan audio','bx bx-headphone',connect,'btn btn-primary'));
+   else actions.append(actionButton(muted?'Aktifkan mikrofon':'Senyapkan mikrofon',muted?'bx bx-microphone':'bx bx-microphone-off',toggleMute,muted?'btn btn-outline-primary':'btn btn-outline-secondary'),actionButton(playbackBlocked?'Aktifkan suara':'Periksa suara','bx bx-volume-full',enableSound,'btn btn-outline-primary'));
+   const end=actionButton('Tutup panggilan','bx bx-phone-off',()=>change('endVoiceCall'),'btn btn-danger');if(connecting&&!ending)end.disabled=false;actions.append(end);
   }
-  panelContent.replaceChildren(title,state,controls);
+  const parts=[head];
+  if(actions.children.length)parts.push(actions);
+  for(const text of notes)parts.push(el('p',text,'gdap-voice-panel__note small mb-0'));
+  panelContent.replaceChildren(...parts);
  }
  function schedule(){root.clearTimeout(timer);if(enabled&&owner&&owner===token())timer=root.setTimeout(poll,5000);}
  async function poll(){const t=sync(),run=generation,revision=mutation;if(!enabled||!t||polling)return;polling=true;
