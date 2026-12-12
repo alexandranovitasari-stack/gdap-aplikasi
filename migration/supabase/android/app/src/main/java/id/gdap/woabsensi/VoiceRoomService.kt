@@ -464,7 +464,16 @@ class VoiceRoomService : Service() {
 
     private fun changeTalk(id: String,tag: String,enabled: Boolean) {
         if(closing||id!=roomId||tag!=sessionTag||sessionTag!=SessionStore(this).read()?.let { CallPush.sessionTag(it) }.orEmpty())return
-        if(enabled&&(!liveCanPublish||liveState!="active"||transitioning))return
+        if(enabled&&(!liveCanPublish||liveState!="active"||transitioning)){
+            val blocked=when{
+                liveState=="paused"->"Walkie dijeda. Tunggu fokus audio kembali sebelum bicara."
+                transitioning->"Sedang menghubungkan ulang. Tahan tombol lagi setelah tersambung."
+                !liveCanPublish&&liveState=="active"->"Mikrofon tidak tersedia untuk sesi ini. Gabung kembali untuk bicara."
+                else->"Menunggu tersambung untuk bicara…"
+            }
+            if(liveMessage!=blocked){liveMessage=blocked;publish()}
+            return
+        }
         if(desiredTalk==enabled)return
         desiredTalk=enabled
         scope.launch {
@@ -487,6 +496,16 @@ class VoiceRoomService : Service() {
                                 finishRoom("Mikrofon gagal disenyapkan. Ruang ditutup demi menghentikan audio.")
                             }
                             return@withLock
+                        }
+                        if(target){
+                            val publication=connected.localParticipant.getTrackPublication(Track.Source.MICROPHONE)
+                            if(publication==null||publication.muted){
+                                desiredTalk=false
+                                val silenced=try{withContext(Dispatchers.IO){connected.localParticipant.setMicrophoneEnabled(false)}}catch(_: Exception){false}
+                                if(silenced){liveMuted=true;liveMessage="Mikrofon tidak terbit ke kanal. Periksa izin mikrofon lalu coba lagi.";publish()}
+                                else finishRoom("Mikrofon gagal diaktifkan atau disenyapkan. Ruang ditutup demi menghentikan audio.")
+                                return@withLock
+                            }
                         }
                         liveMuted=!target
                         liveMessage=if(target&&walkieMode)"Walkie aktif. Lepaskan tombol untuk senyap." else if(target)"Mikrofon aktif. Lepaskan tombol untuk senyap." else "Mikrofon senyap."

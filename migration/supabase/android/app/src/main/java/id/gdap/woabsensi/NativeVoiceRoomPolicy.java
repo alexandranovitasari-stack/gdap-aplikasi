@@ -56,7 +56,7 @@ final class NativeVoiceRoomPolicy {
                 return new Command(action.substring(1),values.get("roomId"),values.get("requestId"),seat);
             }
             if(!"/pause-call".equals(action)&&!"/video".equals(action)&&!"/talk-on".equals(action)&&!"/talk-off".equals(action)&&!"/reseat".equals(action)&&!"/leave".equals(action)&&!"/request-seat".equals(action)&&!"/cancel-seat".equals(action))return null;
-            if(("/video".equals(action)||"/talk-on".equals(action)||"/reseat".equals(action)||"/request-seat".equals(action)||"/cancel-seat".equals(action))&&!gesture)return null;
+            if(("/video".equals(action)||"/reseat".equals(action)||"/request-seat".equals(action)||"/cancel-seat".equals(action))&&!gesture)return null;
             Map<String,String> query=query(uri.getRawQuery());
             if(query==null||query.size()!=1||!query.containsKey("roomId")||!uuid(query.get("roomId")))return null;
             return new Command(action.substring(1),query.get("roomId"));

@@ -18,6 +18,12 @@ public final class NativeVoiceRoomPolicyTest {
             check(NativeVoiceRoomPolicy.command(uri+"&roomId="+room,endpoint,endpoint,true,true,true,true)==null);
         }
         check(NativeVoiceRoomPolicy.command("gdapmigration://voice-room/talk-off?roomId="+room,endpoint,endpoint,true,false,true,true)!=null);
+        check(NativeVoiceRoomPolicy.command("gdapmigration://voice-room/talk-on?roomId="+room,endpoint,endpoint,true,false,true,true)!=null);
+        check(NativeVoiceRoomPolicy.command("gdapmigration://voice-room/talk-on?roomId="+room,"https://evil.example/",endpoint,true,false,true,true)==null);
+        check(NativeVoiceRoomPolicy.command("gdapmigration://voice-room/talk-on?roomId="+room,endpoint,endpoint,false,false,true,true)==null);
+        check(NativeVoiceRoomPolicy.command("gdapmigration://voice-room/talk-on?roomId="+room,endpoint,endpoint,true,false,false,true)==null);
+        check(NativeVoiceRoomPolicy.command("gdapmigration://voice-room/talk-on?roomId="+room,endpoint,endpoint,true,false,true,false)==null);
+        check(NativeVoiceRoomPolicy.command("gdapmigration://voice-room/talk-on?roomId="+room+"&roomId="+room,endpoint,endpoint,true,false,true,true)==null);
         check(NativeVoiceRoomPolicy.command("gdapmigration://voice-room/pause-call?roomId="+room,endpoint,endpoint,true,false,true,true)!=null);
         check(NativeVoiceRoomPolicy.command("gdapmigration://voice-room/pause-call?roomId="+room,"https://evil.example/",endpoint,true,false,true,true)==null);
         check(NativeVoiceRoomPolicy.command("gdapmigration://voice-room/leave?roomId="+room,endpoint,endpoint,true,false,true,true)!=null);

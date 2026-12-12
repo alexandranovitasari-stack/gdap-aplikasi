@@ -74,7 +74,7 @@ public class MainActivity extends Activity {
         if(visible&&"WORK".equals(screen)&&event.getKeyCode()==KeyEvent.KEYCODE_VOLUME_UP&&room.optBoolean("walkie")&&"active".equals(room.optString("state"))){
             JSONObject session=sessions.read();
             if(session!=null){
-                if(event.getAction()==KeyEvent.ACTION_DOWN){if(event.getRepeatCount()==0)VoiceRoomService.setTalk(room.optString("id"),CallPush.sessionTag(session),true);return true;}
+                if(event.getAction()==KeyEvent.ACTION_DOWN){VoiceRoomService.setTalk(room.optString("id"),CallPush.sessionTag(session),true);return true;}
                 if(event.getAction()==KeyEvent.ACTION_UP){VoiceRoomService.setTalk(room.optString("id"),CallPush.sessionTag(session),false);return true;}
             }
         }
