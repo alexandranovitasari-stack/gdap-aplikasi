@@ -20,6 +20,7 @@ test('incoming call screen is private and Android 14 permission denial retains a
 test('answer requires live recipient inspection, explicit action, mic grant and visible unchanged session',async()=>{
  const activity=await fs.readFile(new URL('java/id/gdap/woabsensi/IncomingCallActivity.java',dir),'utf8');
  assert.match(activity,/PANGGILAN MASUK/);assert.match(activity,/getIntent\(\)\.getStringExtra\("gdapCallerName"\)/);
+ assert.match(activity,/putExtra\("gdapCallerName"/);assert.match(activity,/setIntent\(intent\)/);
  assert.match(activity,/JSONObject peer=result\.optJSONObject\("peer"\);if\(peer!=null\)caller\.setText\(peer\.optString\("name","Rekan GDAP"\)\)/);
  assert.match(activity,/"id.gdap.ANSWER_CALL".equals\(getIntent\(\).getAction\(\)\)/);
  assert.match(activity,/if\(busy\|\|joined\|\|!visible\|\|!verified\|\|!validPending\(\)\)return/);
@@ -29,4 +30,12 @@ test('answer requires live recipient inspection, explicit action, mic grant and 
  assert.match(activity,/NativeVoicePermit.issue/);
  assert.doesNotMatch(activity,/setMicrophoneEnabled|LiveKit.create|voice_token|putExtra\("token"/);
  assert.match(activity,/if\(!validPending\(\)\)\{finish\(\);return;\}/);
+});
+test('active call notification titles the peer name from join extra and voice_attach, never a generic label when known',async()=>{
+ const service=await fs.readFile(new URL('java/id/gdap/woabsensi/VoiceCallService.kt',dir),'utf8');
+ assert.match(service,/getStringExtra\("gdapCallerName"\)/);
+ assert.match(service,/attached\.optJSONObject\("peer"\)\?\.optString\("name"\)/);
+ assert.match(service,/sanitizePeerName/);
+ assert.match(service,/setContentTitle\(if\(peerName\.isNotEmpty\(\)\)peerName else "GDAP · Panggilan aktif"\)/);
+ assert.doesNotMatch(service,/setContentTitle\("GDAP · Panggilan aktif"\)/);
 });

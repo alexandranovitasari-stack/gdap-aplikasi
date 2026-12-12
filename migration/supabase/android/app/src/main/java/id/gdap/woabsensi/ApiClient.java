@@ -45,6 +45,38 @@ final class ApiClient {
         } finally { connection.disconnect(); }
     }
 
+    static JSONObject callWebMethod(String method,String token) throws Exception {
+        URI uri = URI.create(BuildConfig.API_URL);
+        if (!"https".equals(uri.getScheme()) || !"ynfqolxzidbjvrujkbda.supabase.co".equals(uri.getHost()) || !"/functions/v1/gdap-compatible".equals(uri.getPath()) || uri.getRawQuery()!=null || uri.getFragment()!=null || uri.getUserInfo()!=null || (uri.getPort()!=-1&&uri.getPort()!=443))
+            throw new Exception("Koneksi server aplikasi belum disiapkan oleh admin.");
+        HttpURLConnection connection = (HttpURLConnection) uri.toURL().openConnection();
+        try {
+            connection.setRequestMethod("POST"); connection.setConnectTimeout(10000); connection.setReadTimeout(15000);
+            connection.setInstanceFollowRedirects(false); connection.setDoOutput(true);
+            connection.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
+            connection.setRequestProperty("Authorization","Bearer "+token);
+            byte[] bytes = new JSONObject().put("method",method).put("args",new org.json.JSONArray()).toString().getBytes(StandardCharsets.UTF_8); connection.setFixedLengthStreamingMode(bytes.length);
+            try (var out = connection.getOutputStream()) { out.write(bytes); }
+            int code = connection.getResponseCode();
+            if (code>=300&&code<400)throw new Exception("Server meminta pengalihan yang tidak didukung.");
+            JSONObject result;
+            try (InputStream input = code>=400?connection.getErrorStream():connection.getInputStream(); ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+                if(input==null)throw new Exception("Server belum dapat dihubungi ("+code+").");
+                byte[] buffer = new byte[4096]; int count;
+                while ((count = input.read(buffer)) != -1) { if (output.size() + count > 65536) throw new Exception("Respons server terlalu besar."); output.write(buffer, 0, count); }
+                result = new JSONObject(new String(output.toByteArray(), StandardCharsets.UTF_8));
+            }
+            if (!result.optBoolean("ok")) {
+                JSONObject error=result.optJSONObject("error");
+                String codeText=error==null?result.optString("code"):error.optString("code");
+                if ("SESSION_EXPIRED".equals(codeText)) throw new RejectedSession();
+                throw new Exception(error==null?result.optString("message", "Permintaan ditolak server."):error.optString("message","Permintaan ditolak server."));
+            }
+            if(code!=200)throw new Exception("Server belum dapat dihubungi ("+code+").");
+            JSONObject data=result.optJSONObject("data");
+            return data==null?result:data;
+        } finally { connection.disconnect(); }
+    }
     static JSONObject callVoiceRoom(String operation,JSONObject input,String token) throws Exception {
         URI configured=URI.create(BuildConfig.API_URL);
         if(!"https".equals(configured.getScheme())||!"ynfqolxzidbjvrujkbda.supabase.co".equals(configured.getHost())||!"/functions/v1/gdap-compatible".equals(configured.getPath())||configured.getRawQuery()!=null||configured.getFragment()!=null||configured.getUserInfo()!=null||(configured.getPort()!=-1&&configured.getPort()!=443))

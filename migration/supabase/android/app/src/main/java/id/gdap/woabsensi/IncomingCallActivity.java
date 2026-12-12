@@ -64,6 +64,9 @@ public final class IncomingCallActivity extends Activity {
     @Override protected void onStop(){visible=false;handler.removeCallbacks(poll);super.onStop();}
     @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);
         if(!id.equals(intent.getStringExtra("gdapCall"))||!tag.equals(intent.getStringExtra("gdapCallTag")))return;
+        setIntent(intent);
+        String hinted=intent.getStringExtra("gdapCallerName");
+        if(caller!=null&&!joined&&hinted!=null){hinted=hinted.replaceAll("[\\p{Cntrl}]"," ").trim();if(!hinted.isEmpty()&&!"null".equals(hinted))caller.setText(hinted);}
         if("id.gdap.ANSWER_CALL".equals(intent.getAction())&&!joined){answerRequested=true;if(verified)answer();}
     }
     private void inspect(){
@@ -98,7 +101,8 @@ public final class IncomingCallActivity extends Activity {
         if(closed||!visible||!sameSession()){endAbandoned(session);return;}
         CallPush.dismiss(this,id,tag,expires);
         String permit=NativeVoicePermit.issue(id,tag,SystemClock.elapsedRealtime());
-        try{startForegroundService(new Intent(this,VoiceCallService.class).setAction("JOIN").putExtra("callId",id).putExtra("permit",permit));joined=true;reject.setEnabled(true);notice.setText("Menyiapkan audioâ€¦");refreshAudio();}
+        String peerLabel=caller==null?"":caller.getText().toString();
+        try{startForegroundService(new Intent(this,VoiceCallService.class).setAction("JOIN").putExtra("callId",id).putExtra("permit",permit).putExtra("gdapCallerName","Panggilan suara masuk".equals(peerLabel)?"":peerLabel));joined=true;reject.setEnabled(true);notice.setText("Menyiapkan audioâ€¦");refreshAudio();}
         catch(Exception unavailable){NativeVoicePermit.clear();endAbandoned(session);notice.setText("Audio belum dapat dimulai. Buka GDAP dan periksa izin mikrofon.");finish();}
     }
     private void endAbandoned(JSONObject session){
