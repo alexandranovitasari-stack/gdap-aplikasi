@@ -15,13 +15,10 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public class TrackingService extends Service implements LocationListener {
     private static final String CHANNEL = "gps_tracking";
     private static final int NOTIFICATION = 7001;
-    private static final long VOICE_PRESENCE_INTERVAL_MS = 15000;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final ExecutorService network = Executors.newSingleThreadExecutor();
-    private final ExecutorService voicePresenceNetwork = Executors.newSingleThreadExecutor();
     private final AtomicBoolean sending = new AtomicBoolean(false);
     private final AtomicBoolean checkingWork = new AtomicBoolean(false);
-    private final AtomicBoolean sendingVoicePresence = new AtomicBoolean(false);
     private final WorkSessionGate workGate = new WorkSessionGate();
     private LocationManager locations;
     private Location latest;
@@ -30,7 +27,6 @@ public class TrackingService extends Service implements LocationListener {
     private volatile boolean stopped;
     private long lastSuccessElapsed = Long.MIN_VALUE / 2;
     private long lastWorkCheck = Long.MIN_VALUE / 2;
-    private long lastVoicePresenceAttemptElapsed = Long.MIN_VALUE / 2;
     private boolean sensorsActive;
     private String lastStatus = "";
     private final Runnable tick = new Runnable() { @Override public void run() {
@@ -38,7 +34,6 @@ public class TrackingService extends Service implements LocationListener {
         JSONObject current = sessions.read();
         if (!SessionStore.canTrack(current)) { stopSelf(); return; }
         GpsRuntime.publish(TrackingService.this,current);
-        sendVoicePresence(current);
         if (!GpsRuntime.deviceReady(TrackingService.this,current)) {
             if (sensorsActive) pauseSensors("GPS belum siap. Periksa izin dan lokasi HP.");
             handler.postDelayed(this,1000); return;
@@ -104,22 +99,6 @@ public class TrackingService extends Service implements LocationListener {
             finally { checkingWork.set(false); }
         });
     }
-    private void sendVoicePresence(JSONObject session) {
-        long now = SystemClock.elapsedRealtime();
-        if (now - lastVoicePresenceAttemptElapsed < VOICE_PRESENCE_INTERVAL_MS || !sendingVoicePresence.compareAndSet(false,true)) return;
-        lastVoicePresenceAttemptElapsed = now;
-        String token = session.optString("token");
-        voicePresenceNetwork.execute(() -> {
-            try {
-                JSONObject current = sessions.read();
-                if (!stopped && current != null && token.equals(current.optString("token"))) {
-                    ApiClient.call(new JSONObject().put("action","voice_presence").put("token",token).put("online",true));
-                }
-            } catch (Exception ignored) {
-                // Presence expires naturally if this background heartbeat cannot reach DEV.
-            } finally { sendingVoicePresence.set(false); }
-        });
-    }
     private Notification notification(String message) {
         PendingIntent open = PendingIntent.getActivity(this,1,new Intent(this,MainActivity.class),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
         return new Notification.Builder(this,CHANNEL).setSmallIcon(R.drawable.ic_notification)
@@ -163,6 +142,6 @@ public class TrackingService extends Service implements LocationListener {
         GpsRuntime.stop(this,false);
         stopped = true; handler.removeCallbacksAndMessages(null);
         if (locations != null) locations.removeUpdates(this);
-        network.shutdownNow(); voicePresenceNetwork.shutdownNow(); stopForeground(STOP_FOREGROUND_REMOVE); super.onDestroy();
+        network.shutdownNow(); stopForeground(STOP_FOREGROUND_REMOVE); super.onDestroy();
     }
 }

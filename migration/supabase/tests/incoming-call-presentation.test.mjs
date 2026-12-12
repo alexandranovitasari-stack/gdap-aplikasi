@@ -9,7 +9,8 @@ test('incoming call screen is private and Android 14 permission denial retains a
  assert.match(manifest,/USE_FULL_SCREEN_INTENT/);
  assert.match(push,/Build.VERSION.SDK_INT<34\|\|manager.canUseFullScreenIntent\(\)/);
  assert.match(push,/Notification.CallStyle.forIncomingCall/);
- assert.match(push,/setContentTitle\(caller\)/);assert.match(push,/setName\(caller\)/);assert.match(push,/gdap-calls-v2/);
+ assert.match(push,/setContentTitle\(caller\)/);assert.match(push,/setName\(caller\)/);assert.match(push,/gdap-calls-v3/);
+ assert.match(push,/setLockscreenVisibility\(Notification\.VISIBILITY_PUBLIC\)/);assert.match(push,/setVisibility\(Notification\.VISIBILITY_PUBLIC\)/);
  assert.match(push,/getOrDefault\("callerName"/);
  assert.match(push,/setOngoing\(true\).setAutoCancel\(false\)/);
  assert.match(push,/setTimeoutAfter\(Math.min\(45000,expires-now\)\)/);

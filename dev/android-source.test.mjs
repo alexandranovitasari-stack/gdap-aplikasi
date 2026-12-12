@@ -14,14 +14,27 @@ test('Android defaults keep the DEV application and backend separate',async()=>{
  assert.match(build,/applicationId 'id\.gdap\.woabsensi\.dev'/);assert.match(props,/woApiUrl=https:\/\/ynfqolxzidbjvrujkbda\.supabase\.co\//);
  assert(!props.includes('jyhiiraqabfmsvvoqyqf'));assert(!props.includes('https://gdap-workspace.movingdrum16.chatgpt.site'));
 });
+test('Android call presence runs independently from GPS while the app is backgrounded',async()=>{
+ const manifest=await fs.readFile(new URL('app/src/main/AndroidManifest.xml',android),'utf8');
+ const service=await fs.readFile(new URL('app/src/main/java/id/gdap/woabsensi/VoicePresenceService.java',android),'utf8');
+ const activity=await fs.readFile(new URL('app/src/main/java/id/gdap/woabsensi/MainActivity.java',android),'utf8');
+ const tracking=await fs.readFile(new URL('app/src/main/java/id/gdap/woabsensi/TrackingService.java',android),'utf8');
+ assert.match(manifest,/<service android:name="\.VoicePresenceService"[^>]*android:stopWithTask="false"/);
+ assert.match(manifest,/FOREGROUND_SERVICE_SPECIAL_USE/);assert.match(manifest,/PROPERTY_SPECIAL_USE_FGS_SUBTYPE/);
+ assert.match(service,/INTERVAL_MS\s*=\s*10000/);assert.match(service,/put\("action","voice_presence"\)/);
+ assert.match(service,/online",true/);assert.match(service,/START_STICKY/);assert.match(service,/onTaskRemoved/);
+ assert.match(activity,/onStart\(\).*startVoicePresence\(\)/);assert.match(activity,/VoicePresenceService\.stop\(this\)/);
+ assert.match(activity,/put\("action","voice_presence"\).*put\("online",false\)/);
+ assert.doesNotMatch(tracking,/voice_presence|sendVoicePresence/);
+});
 test('Walkie foreground service persists with background PTT and an explicit leave action',async()=>{
  const manifest=await fs.readFile(new URL('app/src/main/AndroidManifest.xml',android),'utf8');
  const service=await fs.readFile(new URL('app/src/main/java/id/gdap/woabsensi/VoiceRoomService.kt',android),'utf8');
  assert.match(manifest,/<service android:name="\.VoiceRoomService"[^>]*android:stopWithTask="false"/);
  assert.match(service,/actionIntent\(if\(talking\)"TALK_OFF" else "TALK_ON"\)/);
  assert.match(service,/Action\.Builder\(null,"Keluar kanal",actionIntent\("END"\)\)/);
- assert.match(service,/Tunggu giliran bicara/);assert.match(service,/notifyWalkieWait\(liveMessage\)/);
- assert.match(service,/speaker\.isNotEmpty\(\) -> "\$speaker sedang berbicara\. Tunggu sampai kanal kosong\."/);
+ assert.match(service,/grant\.optInt\("protocol"\)!=3/);assert.match(service,/Terhubung\. Tahan tombol untuk langsung bicara; anggota dapat bicara bersamaan/);
+ assert.doesNotMatch(service,/Tunggu giliran bicara|notifyWalkieWait|Meminta giliran bicara/);
 });
 test('native Voice Room preserves its session during LiveKit reconnect and mutes on recovery',async()=>{
  const service=await fs.readFile(new URL('app/src/main/java/id/gdap/woabsensi/VoiceRoomService.kt',android),'utf8');
@@ -38,8 +51,8 @@ test('native Voice Room preserves its session during LiveKit reconnect and mutes
 });
 test('native Voice Room checks microphone publish results and closes if it cannot confirm mute',async()=>{
  const service=await fs.readFile(new URL('app/src/main/java/id/gdap/woabsensi/VoiceRoomService.kt',android),'utf8');
- const start=service.indexOf('private fun changeTalk('),end=service.indexOf('private fun stopWalkiePublisher()',start),talk=service.slice(start,end);
- assert(start>=0&&end>start);assert.match(talk,/val changed=connected\.localParticipant\.setMicrophoneEnabled\(target\)/);
- assert.match(talk,/if\(!changed\)/);assert.match(talk,/val silenced=try\{connected\.localParticipant\.setMicrophoneEnabled\(false\)\}/);
+ const start=service.indexOf('private fun changeTalk('),end=service.indexOf('private fun endIfOwned(',start),talk=service.slice(start,end);
+ assert(start>=0&&end>start);assert.match(talk,/withContext\(Dispatchers\.IO\)\{connected\.localParticipant\.setMicrophoneEnabled\(target\)\}/);
+ assert.match(talk,/if\(!changed\)/);assert.match(talk,/val silenced=try\{withContext\(Dispatchers\.IO\)\{connected\.localParticipant\.setMicrophoneEnabled\(false\)\}\}/);
  assert.match(talk,/if\(silenced\)\{liveMuted=true/);assert.match(talk,/else finishRoom\("Mikrofon gagal .* Ruang ditutup demi menghentikan audio\."\)/);
 });

@@ -62,7 +62,8 @@ public class MainActivity extends Activity {
         if(getIntent().getData()!=null&&"login".equals(getIntent().getData().getHost())){showGate("Menghubungkan akun…");handleLoginLink(getIntent());}
         else if(sessions.read()==null)openWebLogin();else showGate("Memeriksa GPS…");
     }
-    @Override public void onStart(){super.onStart();visible=true;handler.post(guard);WorkPush.sync(this);requestWorkNotificationPermission();publishNativeVoice();publishNativeVoiceRoom();if(getIntent().getBooleanExtra("gdapVoiceControls",false)){getIntent().removeExtra("gdapVoiceControls");showNativeControls();}if(getIntent().getBooleanExtra("gdapVoiceRoomControls",false)){getIntent().removeExtra("gdapVoiceRoomControls");showNativeVoiceRoomControls();}}
+    @Override public void onStart(){super.onStart();visible=true;if(sessions.read()!=null)startVoicePresence();handler.post(guard);WorkPush.sync(this);requestWorkNotificationPermission();publishNativeVoice();publishNativeVoiceRoom();if(getIntent().getBooleanExtra("gdapVoiceControls",false)){getIntent().removeExtra("gdapVoiceControls");showNativeControls();}if(getIntent().getBooleanExtra("gdapVoiceRoomControls",false)){getIntent().removeExtra("gdapVoiceRoomControls");showNativeVoiceRoomControls();}}
+    private void startVoicePresence(){try{VoicePresenceService.start(this);}catch(Exception ignored){}}
     private void requestWorkNotificationPermission(){
         JSONObject current=sessions.read();
         if(!visible||current==null||SessionStore.canTrack(current)||workPermissionPrompted||GpsRuntime.notificationPermission(this))return;
@@ -187,7 +188,7 @@ public class MainActivity extends Activity {
                     runOnUiThread(()->{
                         if(flow!=generation||isFinishing()||isDestroyed())return;
                         claimingLogin=false;
-                        try{stopService(new Intent(this,TrackingService.class));GpsRuntime.stop(this,false);response.put("startRequestedDay",StartWorkFlow.today());sessions.save(response);pending.edit().clear().commit();intent.setData(null);}
+                        try{stopService(new Intent(this,TrackingService.class));GpsRuntime.stop(this,false);response.put("startRequestedDay",StartWorkFlow.today());sessions.save(response);startVoicePresence();pending.edit().clear().commit();intent.setData(null);}
                         catch(Exception e){showGate("Sesi belum dapat disimpan. Login kembali dari APK.");return;}
                         autoConsentShown=false;showGate("Login berhasil. Aktifkan GPS untuk membuka halaman kerja.");if(visible)checkAccess();
                     });
@@ -478,9 +479,9 @@ public class MainActivity extends Activity {
         NativeVoicePermit.clear();NativeVoiceRoomPermit.clear();stopService(new Intent(this,VoiceCallService.class));stopService(new Intent(this,VoiceRoomService.class));
         startWork.cancel();
         generation++;claimingLogin=false;openingWork=false;
-        JSONObject previous=sessions.read();stopService(new Intent(this,TrackingService.class));GpsRuntime.stop(this,true);sessions.clear();WorkPush.clear(this);getSharedPreferences("web_login",MODE_PRIVATE).edit().clear().apply();
+        JSONObject previous=sessions.read();stopService(new Intent(this,TrackingService.class));VoicePresenceService.stop(this);GpsRuntime.stop(this,true);sessions.clear();WorkPush.clear(this);getSharedPreferences("web_login",MODE_PRIVATE).edit().clear().apply();
         autoConsentShown=false;openWebLogin();
-        if(previous!=null)network.execute(()->{try{ApiClient.call(new JSONObject().put("action","logout").put("token",previous.optString("token")));}catch(Exception ignored){}});
+        if(previous!=null)network.execute(()->{try{ApiClient.call(new JSONObject().put("action","voice_presence").put("token",previous.optString("token")).put("online",false));}catch(Exception ignored){}try{ApiClient.call(new JSONObject().put("action","logout").put("token",previous.optString("token")));}catch(Exception ignored){}});
     }
     @Override protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);if(startWork.cameraResult(request,result))return;if(request!=FILE_REQUEST||chooser==null)return;
