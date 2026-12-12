@@ -474,11 +474,13 @@ class VoiceRoomService : Service() {
                     val target=desiredTalk&&liveState=="active"
                     if(liveMuted==!target)break
                     try {
-                        val changed=connected.localParticipant.setMicrophoneEnabled(target)
+                        // Keep LiveKit capture/publish work off the main thread so Walkie PTT
+                        // is not queued behind WebView or notification rendering.
+                        val changed=withContext(Dispatchers.IO){connected.localParticipant.setMicrophoneEnabled(target)}
                         if(!changed) {
                             if(target) {
                                 desiredTalk=false
-                                val silenced=try{connected.localParticipant.setMicrophoneEnabled(false)}catch(_: Exception){false}
+                                val silenced=try{withContext(Dispatchers.IO){connected.localParticipant.setMicrophoneEnabled(false)}}catch(_: Exception){false}
                                 if(silenced){liveMuted=true;liveMessage="Mikrofon gagal diaktifkan. Periksa izin mikrofon dan coba lagi.";publish()}
                                 else finishRoom("Mikrofon gagal diaktifkan atau disenyapkan. Ruang ditutup demi menghentikan audio.")
                             } else {
@@ -492,7 +494,7 @@ class VoiceRoomService : Service() {
                     }catch(_: Exception){
                         if(target){
                             desiredTalk=false
-                            val silenced=try{connected.localParticipant.setMicrophoneEnabled(false)}catch(_: Exception){false}
+                            val silenced=try{withContext(Dispatchers.IO){connected.localParticipant.setMicrophoneEnabled(false)}}catch(_: Exception){false}
                             if(silenced){liveMuted=true;liveMessage="Mikrofon belum dapat diaktifkan. Periksa izin mikrofon.";publish()}
                             else finishRoom("Mikrofon gagal diaktifkan atau disenyapkan. Ruang ditutup demi menghentikan audio.")
                         }else finishRoom("Mikrofon gagal disenyapkan. Ruang ditutup demi menghentikan audio.")

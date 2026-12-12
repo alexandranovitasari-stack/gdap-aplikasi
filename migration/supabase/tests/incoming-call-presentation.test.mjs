@@ -9,13 +9,17 @@ test('incoming call screen is private and Android 14 permission denial retains a
  assert.match(manifest,/USE_FULL_SCREEN_INTENT/);
  assert.match(push,/Build.VERSION.SDK_INT<34\|\|manager.canUseFullScreenIntent\(\)/);
  assert.match(push,/Notification.CallStyle.forIncomingCall/);
+ assert.match(push,/setContentTitle\(caller\)/);assert.match(push,/setName\(caller\)/);assert.match(push,/gdap-calls-v2/);
+ assert.match(push,/getOrDefault\("callerName"/);
  assert.match(push,/setOngoing\(true\).setAutoCancel\(false\)/);
  assert.match(push,/setTimeoutAfter\(Math.min\(45000,expires-now\)\)/);
  assert.match(push,/Notification.FLAG_INSISTENT/);
- assert.doesNotMatch(push,/startActivity\(|startForegroundService\(|get\("callerName"\)/);
+ assert.doesNotMatch(push,/startActivity\(|startForegroundService\(/);
 });
 test('answer requires live recipient inspection, explicit action, mic grant and visible unchanged session',async()=>{
  const activity=await fs.readFile(new URL('java/id/gdap/woabsensi/IncomingCallActivity.java',dir),'utf8');
+ assert.match(activity,/PANGGILAN MASUK/);assert.match(activity,/getIntent\(\)\.getStringExtra\("gdapCallerName"\)/);
+ assert.match(activity,/JSONObject peer=result\.optJSONObject\("peer"\);if\(peer!=null\)caller\.setText\(peer\.optString\("name","Rekan GDAP"\)\)/);
  assert.match(activity,/"id.gdap.ANSWER_CALL".equals\(getIntent\(\).getAction\(\)\)/);
  assert.match(activity,/if\(busy\|\|joined\|\|!visible\|\|!verified\|\|!validPending\(\)\)return/);
  assert.match(activity,/requestPermissions\(new String\[\]\{Manifest.permission.RECORD_AUDIO\}/);

@@ -4,7 +4,8 @@ export function voicePushMessage(job,now=Date.now()){
  const ttl=Math.min(60,Math.floor((job.expiresAt-now)/1000));if(ttl<=0)return null;
  // Data-only: Android must check the current account and deadline before it
  // shows a ring. FCM must never auto-display a stale/account-switched call.
- return {token:job.token,data:{gdapCall:'1',callId:job.callId,callEvent:job.kind,expiresAt:String(job.expiresAt),sessionTag:job.sessionTag},android:{priority:'HIGH',ttl:ttl+'s',collapse_key:'gdap-call-'+job.callId}};
+ const callerName=typeof job.callerName==='string'?job.callerName.replace(/[\u0000-\u001f\u007f]+/g,' ').trim().slice(0,80):'';
+ return {token:job.token,data:{gdapCall:'1',callId:job.callId,callEvent:job.kind,expiresAt:String(job.expiresAt),sessionTag:job.sessionTag,...(callerName?{callerName}:{})},android:{priority:'HIGH',ttl:ttl+'s',collapse_key:'gdap-call-'+job.callId}};
 }
 export async function dispatchVoicePush(rpc,sender){
  const jobs=await rpc('gdap_voice_push_claim');let sent=0;

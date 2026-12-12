@@ -34,6 +34,9 @@ begin
  perform pg_temp.reject_sql(format('select public.gdap_voice_call(%L,''start'',%L)',a,jsonb_build_object('target','caca0000-0000-4000-8000-000000000002','requestId',gen_random_uuid())),'55000');checks:=checks+1;
  update gdap_private.configuration set value=value||'{"verified":true}' where key='voice_provider';
  result:=public.gdap_voice_call(a,'context');perform pg_temp.check_true(result->>'signallingEnabled'='true' and result::text not like '%apiSecret%' and result::text not like '%token_hash%','context safe');checks:=checks+1;
+ result:=public.gdap_voice_presence(a);perform pg_temp.check_true(result->>'online'='true' and exists(select 1 from gdap_private.voice_presence where subject='caca0000-0000-4000-8000-000000000001' and seen_at>clock_timestamp()-interval '5 seconds'),'authenticated background presence heartbeat refreshes online status');checks:=checks+1;
+ result:=public.gdap_voice_presence(a,false);perform pg_temp.check_true(result->>'online'='false' and not exists(select 1 from gdap_private.voice_presence where subject='caca0000-0000-4000-8000-000000000001'),'closing app clears online presence');checks:=checks+1;
+ perform pg_temp.reject_sql(format('select public.gdap_voice_presence(%L,false)',repeat('0',64)),'28000');checks:=checks+1;
  perform pg_temp.check_true(
   (select count(*) from jsonb_array_elements(result->'contacts'))=(select count(*)-1 from gdap_private.accounts where active)
   and exists(select 1 from jsonb_array_elements(result->'contacts') item where item->>'id'='caca0000-0000-4000-8000-000000000002' and item->>'availability'='available')

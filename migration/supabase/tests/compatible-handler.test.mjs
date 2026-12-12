@@ -6,6 +6,14 @@ const url='https://new-project.example';
 const stored='$gdap$pbkdf2-sha256$1$600000$'+'ab'.repeat(32)+'$'+pbkdf2Sync('test-password',Buffer.from('ab'.repeat(32),'hex'),600000,32,'sha256').toString('hex');
 function setup(callback){const calls=[];return {calls,run:createCompatibleHandler({supabaseUrl:url,serverKey:'SERVER-ONLY-TEST-KEY',origins:['https://staging.example'],cryptoImpl:webcrypto,fetchImpl:async(location,options)=>{const input=JSON.parse(options.body);calls.push({location,input,options});return callback(location,input);}})};}
 const request=(body,headers={})=>new Request('https://edge.example',{method:'POST',headers:{Origin:'https://staging.example',...headers},body:JSON.stringify(body)});
+test('Android background voice presence heartbeat uses the session-scoped presence RPC',async()=>{
+ const token='a'.repeat(64),h=setup(async()=>Response.json({online:true}));
+ assert.equal((await h.run(request({action:'voice_presence'}))).status,401);
+ const response=await h.run(request({action:'voice_presence',token}));assert.equal(response.status,200);assert.deepEqual((await response.json()).data,{online:true});
+ assert.equal(h.calls.length,1);assert.ok(h.calls[0].location.endsWith('gdap_voice_presence'));assert.notEqual(h.calls[0].input.token_hash_input,token);assert.equal(h.calls[0].input.online_input,true);
+ assert.equal((await h.run(request({action:'voice_presence',token,online:false}))).status,200);assert.equal(h.calls.at(-1).input.online_input,false);
+ assert.equal((await h.run(request({action:'voice_presence',token,online:'false'}))).status,400);
+});
 test('voice verification keeps provider credentials and list-only token inside backend calls',async()=>{
  const calls=[],auth={Authorization:'Bearer '+'a'.repeat(64)},credential={serverUrl:'wss://gdap-team-dev-enwiygsx.livekit.cloud',apiKey:'APISYNTHETICKEY123',apiSecret:'SYNTHETIC-'+'x'.repeat(40)};
  const run=createCompatibleHandler({supabaseUrl:url,serverKey:'SERVER-ONLY-TEST-KEY',origins:['https://staging.example'],cryptoImpl:webcrypto,fetchImpl:async(location,options)=>{calls.push(location);if(location.endsWith('gdap_voice_verify_begin'))return Response.json({credentials:credential,revision:'fixture',attempt:'fixture'});if(location.includes('/twirp/'))return Response.json({rooms:[]});if(location.endsWith('gdap_voice_verify_finish')){assert.equal(JSON.parse(options.body).outcome_input,'ok');return Response.json({configured:true,verified:true,enabled:false});}assert.fail('Unexpected request');}});

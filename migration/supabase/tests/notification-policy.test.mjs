@@ -11,7 +11,7 @@ test('Android keeps GPS, work, incoming-call and ongoing-audio channels separate
  assert.equal((source.match(/\bNotificationChannel\(/g)||[]).length,5);
  assert.match(source,/gdap-call-active-v1/);assert.match(source,/FOREGROUND_SERVICE_TYPE_MICROPHONE/);
  assert.match(source,/gdap-room-active-v1/);
- assert.match(source,/gdap-calls-v1/);assert.match(source,/"Panggilan GDAP"/);
+ assert.match(source,/gdap-calls-v2/);assert.match(source,/"Panggilan dari rekan"/);
  assert.match(source,/new NotificationChannel\(CHANNEL,"Pelacakan lokasi"/);
  assert.match(source,/extends FirebaseMessagingService/);assert.match(source,/gdap-work-v1/);assert.doesNotMatch(source,/OneSignal|api\.telegram/);
  assert.match(source,/startForeground\(/);

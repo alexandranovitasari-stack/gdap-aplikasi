@@ -126,6 +126,10 @@ export function createCompatibleHandler({supabaseUrl,serverKey,origins=[],fetchI
     if(typeof payload.installation!=='string'||!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(payload.installation)||typeof payload.enabled!=='boolean')return fail(400,'VALIDATION','Perangkat telepon tidak valid.');
     return respond(200,{ok:true,...await rpc('gdap_voice_device',{token_hash_input:tokenHash,installation_input:payload.installation,enabled_input:payload.enabled})});
    }
+   if(android&&payload.action==='voice_presence'){
+    const online=payload.online===undefined?true:payload.online;if(typeof online!=='boolean')return fail(400,'VALIDATION','Status telepon tidak valid.');
+    return respond(200,{ok:true,data:await rpc('gdap_voice_presence',{token_hash_input:tokenHash,online_input:online})});
+   }
    if(android&&['voice_inspect','voice_accept','voice_decline','voice_attach','voice_heartbeat','voice_end'].includes(payload.action)){
     if(typeof payload.callId!=='string'||!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(payload.callId))return fail(400,'VALIDATION','Panggilan tidak valid.');
     if(payload.action==='voice_attach')return respond(200,{ok:true,data:await rpc('gdap_voice_native_attach',{token_hash_input:tokenHash,id_input:payload.callId})});

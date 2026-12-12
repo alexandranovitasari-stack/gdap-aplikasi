@@ -26,7 +26,7 @@ public final class IncomingCallActivity extends Activity {
         if(closed)return;
         if(joined){refreshAudio();}
         else if(!validPending()&&!busy){finish();return;}
-        else if(countdown!=null)countdown.setText("Menunggu jawaban · "+Math.max(0,(expires-System.currentTimeMillis()+999)/1000)+" detik");
+        else if(countdown!=null)countdown.setText("Menunggu jawaban Â· "+Math.max(0,(expires-System.currentTimeMillis()+999)/1000)+" detik");
         handler.postDelayed(this,1000);
     }};
     private final Runnable poll=new Runnable(){@Override public void run(){if(visible&&!closed&&!joined){inspect();handler.postDelayed(this,4000);}}};
@@ -48,9 +48,11 @@ public final class IncomingCallActivity extends Activity {
         LinearLayout content=WorkspaceTheme.column(this);int p=WorkspaceTheme.dp(this,24);content.setPadding(p,p,p,p);content.setGravity(Gravity.CENTER);
         content.setOnApplyWindowInsetsListener((view,insets)->{view.setPadding(p+insets.getSystemWindowInsetLeft(),p+insets.getSystemWindowInsetTop(),p+insets.getSystemWindowInsetRight(),p+insets.getSystemWindowInsetBottom());return insets;});
         ImageView logo=new ImageView(this);logo.setImageResource(R.drawable.logo_company);logo.setContentDescription("Logo perusahaan");content.addView(logo,new LinearLayout.LayoutParams(WorkspaceTheme.dp(this,88),WorkspaceTheme.dp(this,88)));
-        TextView heading=WorkspaceTheme.label(this,"PANGGILAN GDAP",13,WorkspaceTheme.CYAN,true);heading.setGravity(Gravity.CENTER);WorkspaceTheme.add(content,heading,24);
+        TextView heading=WorkspaceTheme.label(this,"PANGGILAN MASUK",13,WorkspaceTheme.CYAN,true);heading.setGravity(Gravity.CENTER);WorkspaceTheme.add(content,heading,24);
         caller=WorkspaceTheme.label(this,"Panggilan suara masuk",28,WorkspaceTheme.TEXT,true);caller.setGravity(Gravity.CENTER);WorkspaceTheme.add(content,caller,16);
-        notice=WorkspaceTheme.notice(this,"Memeriksa panggilan…");notice.setGravity(Gravity.CENTER);WorkspaceTheme.add(content,notice,20);
+        String hinted=getIntent()==null?null:getIntent().getStringExtra("gdapCallerName");
+        if(hinted!=null){hinted=hinted.replaceAll("[\\\\p{Cntrl}]"," ").trim();if(!hinted.isEmpty()&&!"null".equals(hinted))caller.setText(hinted);}
+        notice=WorkspaceTheme.notice(this,"Memeriksa panggilanâ€¦");notice.setGravity(Gravity.CENTER);WorkspaceTheme.add(content,notice,20);
         countdown=WorkspaceTheme.label(this,"",14,WorkspaceTheme.MUTED,false);countdown.setGravity(Gravity.CENTER);WorkspaceTheme.add(content,countdown,16);
         accept=WorkspaceTheme.action(this,"Terima",true,v->answer());accept.setEnabled(false);WorkspaceTheme.add(content,accept,32);
         reject=WorkspaceTheme.action(this,"Tolak",false,v->decline());reject.setTextColor(WorkspaceTheme.MAGENTA);WorkspaceTheme.add(content,reject,12);
@@ -77,7 +79,7 @@ public final class IncomingCallActivity extends Activity {
         answerRequested=false;if(busy||joined||!visible||!verified||!validPending())return;
         if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},MICROPHONE);return;}
         if(!GpsRuntime.notificationPermission(this)){notice.setText("Izinkan notifikasi GDAP sebelum menyambungkan audio.");return;}
-        busy=true;answering=true;accept.setEnabled(false);reject.setEnabled(false);notice.setText("Menyambungkan panggilan…");final JSONObject session=new SessionStore(this).read();
+        busy=true;answering=true;accept.setEnabled(false);reject.setEnabled(false);notice.setText("Menyambungkan panggilanâ€¦");final JSONObject session=new SessionStore(this).read();
         network.execute(()->{try{
             JSONObject result=ApiClient.call(new JSONObject().put("action","voice_accept").put("token",session.optString("token")).put("callId",id)).getJSONObject("data");
             handler.post(()->completeAnswer(result,session));
@@ -87,7 +89,7 @@ public final class IncomingCallActivity extends Activity {
             try{JSONObject result=ApiClient.call(new JSONObject().put("action","voice_inspect").put("token",session.optString("token")).put("callId",id)).getJSONObject("data");
                 if("accepted".equals(result.optString("state"))&&result.optBoolean("canControl")){handler.post(()->completeAnswer(result,session));return;}
             }catch(Exception unknown){}
-            handler.post(()->{busy=false;answering=false;if(closed)return;reject.setEnabled(true);accept.setEnabled(false);verified=false;notice.setText("Jawaban belum terkonfirmasi. Memeriksa status kembali…");inspect();});
+            handler.post(()->{busy=false;answering=false;if(closed)return;reject.setEnabled(true);accept.setEnabled(false);verified=false;notice.setText("Jawaban belum terkonfirmasi. Memeriksa status kembaliâ€¦");inspect();});
         }});
     }
     private void completeAnswer(JSONObject result,JSONObject session){
@@ -96,7 +98,7 @@ public final class IncomingCallActivity extends Activity {
         if(closed||!visible||!sameSession()){endAbandoned(session);return;}
         CallPush.dismiss(this,id,tag,expires);
         String permit=NativeVoicePermit.issue(id,tag,SystemClock.elapsedRealtime());
-        try{startForegroundService(new Intent(this,VoiceCallService.class).setAction("JOIN").putExtra("callId",id).putExtra("permit",permit));joined=true;reject.setEnabled(true);notice.setText("Menyiapkan audio…");refreshAudio();}
+        try{startForegroundService(new Intent(this,VoiceCallService.class).setAction("JOIN").putExtra("callId",id).putExtra("permit",permit));joined=true;reject.setEnabled(true);notice.setText("Menyiapkan audioâ€¦");refreshAudio();}
         catch(Exception unavailable){NativeVoicePermit.clear();endAbandoned(session);notice.setText("Audio belum dapat dimulai. Buka GDAP dan periksa izin mikrofon.");finish();}
     }
     private void endAbandoned(JSONObject session){
@@ -116,7 +118,7 @@ public final class IncomingCallActivity extends Activity {
         String value=state.optString("state");
         if("ended".equals(value)||"idle".equals(value)){finish();return;}
         boolean active="active".equals(value),muted=state.optBoolean("muted");
-        countdown.setText(active?"Audio tersambung":"Menyiapkan sambungan audio…");notice.setText(active?(muted?"Mikrofon disenyapkan.":"Mikrofon aktif. Anda dapat berbicara."):"Menyambungkan audio…");
+        countdown.setText(active?"Audio tersambung":"Menyiapkan sambungan audioâ€¦");notice.setText(active?(muted?"Mikrofon disenyapkan.":"Mikrofon aktif. Anda dapat berbicara."):"Menyambungkan audioâ€¦");
         accept.setText(muted?"Aktifkan mikrofon":"Senyapkan mikrofon");accept.setEnabled(active);accept.setOnClickListener(v->control("MUTE"));reject.setText("Tutup panggilan");
     }
     @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] grants){super.onRequestPermissionsResult(request,permissions,grants);
