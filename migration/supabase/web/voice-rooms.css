@@ -45,6 +45,7 @@
 .communication-center-card strong{font-size:.95rem}
 .communication-center-card small{opacity:.75}
 .communication-center-card small.communication-count-summary{color:#b42345;font-weight:700;opacity:1}
+.communication-center-card small.communication-presence-summary{color:#b42345;font-weight:700;opacity:1}
 .communication-center-card[data-center-open="rooms"],.communication-center-card[data-center-open="walkie"],.communication-center-card[data-center-open="announcements"]{position:relative;padding-right:3.4rem}
 .communication-center-card .communication-count-badge{position:absolute;top:.7rem;right:.7rem;display:grid;place-items:center;min-width:24px;height:24px;padding:0 .4rem;border:2px solid var(--bg-surface,#fff);border-radius:999px;background:#dd4b7b;color:#fff;font-size:.75rem;font-weight:800;line-height:1;font-variant-numeric:tabular-nums;box-shadow:0 1px 4px #10201833}
 .communication-center-card .communication-count-badge[hidden]{display:none!important}

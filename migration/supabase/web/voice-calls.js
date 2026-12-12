@@ -1,6 +1,6 @@
 (function(root){
  'use strict';
- const doc=root.document,labels={ringing:'Menunggu jawaban',accepted:'Panggilan diterima',declined:'Panggilan ditolak',cancelled:'Panggilan dibatalkan',ended:'Panggilan berakhir',expired:'Panggilan kedaluwarsa'};
+ const doc=root.document,labels={ringing:'Sedang berdering',accepted:'Panggilan diterima',declined:'Panggilan ditolak',cancelled:'Panggilan dibatalkan',ended:'Panggilan berakhir',expired:'Panggilan tidak dijawab'};
  let owner='',generation=0,audioAttempt=0,autoAudioId='',ending=false,playbackBlocked=false,timer,enabled=false,mediaEnabled=false,nativeEnabled=false,nativeId='',active,room,connecting=false,busy=false,polling=false,startRequest,sdkPromise,panel,audioBox,muted=false,contacts=[];
  let connectedCallId='',endCue;const endCuePlayed=new Set();
  let panelContent,audioContext,ringAudio,ringId='',ringTimer,ringBlocked=false,ringExpiredId='',mutation=0;
@@ -10,19 +10,21 @@
  function primePlayback(){if(root.GDAP_NATIVE_VOICE)return;try{const Context=root.AudioContext||root.webkitAudioContext;if(Context){if(!audioContext||audioContext.state==='closed')audioContext=new Context();audioContext.resume().catch(()=>{});}}catch{}}
  function stopRing(){root.clearTimeout(ringTimer);ringTimer=null;ringAudio?.pause();ringAudio=null;ringId='';ringBlocked=false;}
  function syncRing(){
-  if(root.GDAP_NATIVE_VOICE||busy||!active||active.state!=='ringing'||active.direction!=='incoming'||!active.canControl){stopRing();return;}
+  const incoming=!!active&&active.state==='ringing'&&active.direction==='incoming'&&active.canControl;
+  const outgoing=!!active&&active.state==='ringing'&&active.direction==='outgoing'&&active.canControl;
+  if(root.GDAP_NATIVE_VOICE||busy||(!incoming&&!outgoing)){stopRing();return;}
   if(ringId===active.id||ringExpiredId===active.id||typeof root.Audio!=='function')return;
   stopRing();const id=active.id,run=generation;ringId=id;
   const until=Date.parse(active.ringUntil),remaining=Number.isFinite(until)?Math.min(45000,until-Date.now()):45000;
   if(remaining<=0){ringExpiredId=id;stopRing();return;}
   ringTimer=root.setTimeout(()=>{ringExpiredId=id;stopRing();},remaining);
-  try{ringAudio=new root.Audio('./gdap-connect.wav');ringAudio.loop=true;ringAudio.volume=.55;ringAudio.play().catch(()=>{if(run===generation&&ringId===id){ringBlocked=true;render();}});}catch{ringBlocked=true;}
+  try{ringAudio=new root.Audio('./gdap-connect.wav');ringAudio.loop=true;ringAudio.volume=outgoing?0.35:0.55;ringAudio.play().catch(()=>{if(run===generation&&ringId===id){ringBlocked=true;render();}});}catch{ringBlocked=true;}
  }
  async function enableSound(){
   primePlayback();const currentRoom=room,run=generation;
   try{if(currentRoom){await currentRoom.startAudio();if(run!==generation||room!==currentRoom)return;playbackBlocked=currentRoom.canPlaybackAudio===false;if(playbackBlocked)throw Error('blocked');status('Suara percakapan diaktifkan.');}
    if(ringAudio){await ringAudio.play();if(run!==generation)return;ringBlocked=false;}render();
-  }catch{if(run===generation)status('Suara masih diblokir. Periksa izin suara situs dan keluaran speaker laptop.');}
+  }catch{if(run===generation)status('Suara masih diblokir. Periksa izin suara situs, volume media, dan mode senyap HP/laptop.');}
  }
  function cueReady(){if(root.GDAP_NATIVE_VOICE||typeof root.Audio!=='function')return;try{if(!endCue){endCue=new root.Audio('./gdap-call-end.wav?v=20261129');endCue.preload='auto';endCue.volume=.65;endCue.load();}return endCue;}catch{return;}}
  function endSound(id){if(!id||root.GDAP_NATIVE_VOICE||owner!==token()||endCuePlayed.has(id))return;endCuePlayed.add(id);if(endCuePlayed.size>32)endCuePlayed.delete(endCuePlayed.values().next().value);try{const audio=cueReady();if(audio){audio.pause();audio.currentTime=0;audio.play().catch(()=>{});}}catch{/* Sound is optional; never delay media shutdown or bypass browser settings. */}}
@@ -40,18 +42,25 @@
   const list=get('voiceDirectoryList');if(!list)return;const statusNode=get('voiceDirectoryStatus');list.replaceChildren();
   const query=(get('voiceDirectorySearch')?.value||'').trim().toLowerCase();
   const matches=contacts.filter(user=>(String(user.name||'')+' '+String(user.role||'')).toLowerCase().includes(query));
+  const summary=get('communicationCallsSummary');
+  if(summary){
+   if(!contacts.length)summary.textContent=enabled&&mediaEnabled?'Belum ada rekan aktif':'Status rekan belum tersedia';
+   else {const online=contacts.filter(user=>user.online===true).length;summary.textContent=online?online+' rekan online':'Tidak ada rekan online';}
+  }
   if(!contacts.length){if(statusNode)statusNode.textContent=enabled&&mediaEnabled?'Belum ada akun aktif lain yang dapat dihubungi.':'Direktori telepon akan tersedia setelah layanan telepon diaktifkan untuk akun ini.';return;}
   if(statusNode)statusNode.textContent=enabled&&mediaEnabled?`${contacts.length} akun aktif dapat dicari.`:'Daftar akun dimuat, tetapi layanan telepon belum aktif untuk akun ini.';
   if(!matches.length){list.append(el('p','Tidak ada rekan yang cocok dengan pencarian.','small text-muted'));return;}
   for(const user of matches){
    const card=el('article',undefined,'voice-contact-card'),details=el('div',undefined,'voice-contact-details');
    details.append(el('h5',user.name||'Anggota GDAP','h6 mb-1'),el('p',user.role||'Anggota','small text-muted mb-0'));
-   const isBusy=active?.peer?.id===user.id||user.availability==='busy';
-   const statusText=isBusy?'Sedang ada panggilan':user.online===true?'Online':'Offline';
+   const availabilityBusy=user.availability==='busy'||user.availability==='ringing';
+   const isBusy=active?.peer?.id===user.id||availabilityBusy;
+   const isRinging=(active?.peer?.id===user.id&&active.state==='ringing')||(!active&&user.availability==='ringing');
+   const statusText=isRinging?(user.online===false?'Memanggil...':'Sedang berdering'):isBusy?'Sedang ada panggilan':user.online===true?'Online':'Offline';
    const stateChip=el('span',statusText,'voice-contact-status'+(isBusy?' is-busy':user.online===true?' is-online':' is-offline'));stateChip.title=statusText;
    card.append(details,stateChip);
    // The label never changes so the card keeps its width when a call starts.
-   const call=button('Telepon',()=>startCall(user.id),'btn btn-outline-primary voice-contact-call');call.disabled=busy||!!active||!enabled||!mediaEnabled||isBusy;call.setAttribute('aria-label',(isBusy?'Panggilan sedang berlangsung dengan ':'Telepon ')+(user.name||'anggota GDAP'));card.append(call);list.append(card);
+   const call=button('Telepon',()=>startCall(user.id),'btn btn-outline-primary voice-contact-call');call.disabled=busy||!!active||!enabled||!mediaEnabled||isBusy;call.setAttribute('aria-label',(isRinging?'Sedang berdering ke ':isBusy?'Panggilan sedang berlangsung dengan ':'Telepon ')+(user.name||'anggota GDAP'));card.append(call);list.append(card);
   }
  }
  function render(){
@@ -65,9 +74,11 @@
   const head=el('div',undefined,'gdap-voice-panel__head'+(ringing?' is-ringing':live?' is-live':''));
   const avatar=el('span',initials(name),'gdap-voice-panel__avatar');avatar.setAttribute('aria-hidden','true');
   const meta=el('div',undefined,'gdap-voice-panel__meta');
+  const peerOnline=contacts.find(user=>user.id===active.peer?.id)?.online===true;
+  const outgoingRinging=ringing&&active.direction==='outgoing';
   meta.append(
    el('h3',name,'gdap-voice-panel__name'),
-   el('p',(active.direction==='incoming'?'Dari rekan · ':'Ke rekan · ')+labels[active.state],'gdap-voice-panel__state')
+   el('p',(active.direction==='incoming'?'Dari rekan • ':'Ke rekan • ')+(outgoingRinging?(peerOnline?'Sedang berdering':'Memanggil...'):labels[active.state]),'gdap-voice-panel__state')
   );
   head.append(avatar,meta);
   const elapsed=callDuration(active);if(elapsed)head.append(el('span',elapsed,'gdap-voice-panel__timer'));
@@ -81,7 +92,10 @@
    if(active.direction==='incoming'){
     actions.append(actionButton('Terima','bx bx-phone-incoming',()=>change('acceptVoiceCall'),'btn btn-success'),actionButton('Tolak','bx bx-phone-off',()=>change('declineVoiceCall'),'btn btn-outline-danger'));
     if(ringBlocked)actions.append(actionButton('Aktifkan dering','bx bx-volume-full',enableSound,'btn btn-outline-primary'));
-   }else actions.append(actionButton('Batalkan','bx bx-phone-off',()=>change('endVoiceCall'),'btn btn-outline-danger'));
+   }else{
+    actions.append(actionButton('Batalkan','bx bx-phone-off',()=>change('endVoiceCall'),'btn btn-outline-danger'));
+    if(ringBlocked)actions.append(actionButton('Aktifkan nada dering','bx bx-volume-full',enableSound,'btn btn-outline-primary'));
+   }
   }else if(active.state==='accepted'){
    if(!room&&root.GDAP_NATIVE_VOICE){
     if(nativeEnabled){const link=nativeLink('Sambungkan audio','gdapmigration://voice/join?call='+active.id);link.addEventListener('click',()=>{nativeId=active.id;});actions.append(link);}
@@ -98,24 +112,26 @@
  }
  function schedule(){root.clearTimeout(timer);if(enabled&&owner&&owner===token())timer=root.setTimeout(poll,5000);}
  async function poll(){const t=sync(),run=generation,revision=mutation;if(!enabled||!t||polling)return;polling=true;
-  try{const result=await rpc('pollVoiceCalls');if(run!==generation||revision!==mutation)return;mediaEnabled=result.mediaEnabled;nativeEnabled=result.nativeAudioEnabled===true;if(Array.isArray(result.contacts))contacts=result.contacts;const next=result.calls[0],changed=active?.id!==next?.id||active?.state!==next?.state,previous=active;if(active?.id!==next?.id||next?.state!=='accepted'&&connectedCallId){disconnect(true);if(autoAudioId!==next?.id)autoAudioId='';}active=next;if(changed)status(next?(next.direction==='incoming'&&next.state==='ringing'?'Panggilan masuk. Pilih Terima atau Tolak.':labels[next.state]):previous?'Panggilan berakhir.':'Telepon siap.');render();if(active?.state==='accepted'&&active.canControl&&nativeId!==active.id)await rpc('heartbeatVoiceCall',{id:active.id});autoConnect();}
+  try{const result=await rpc('pollVoiceCalls');if(run!==generation||revision!==mutation)return;mediaEnabled=result.mediaEnabled;nativeEnabled=result.nativeAudioEnabled===true;if(Array.isArray(result.contacts))contacts=result.contacts;const next=result.calls[0],changed=active?.id!==next?.id||active?.state!==next?.state,previous=active;if(active?.id!==next?.id||next?.state!=='accepted'&&connectedCallId){disconnect(true);if(autoAudioId!==next?.id)autoAudioId='';}active=next;if(changed)status(next?(next.direction==='incoming'&&next.state==='ringing'?'Panggilan masuk. Pilih Terima atau Tolak.':callLabel(next)):previous?'Panggilan berakhir.':'Telepon siap.');render();if(active?.state==='accepted'&&active.canControl&&nativeId!==active.id)await rpc('heartbeatVoiceCall',{id:active.id});autoConnect();}
   catch(error){if(run===generation){autoAudioId='';disconnect(true);status(error.message+' Audio dihentikan sampai tersambung kembali.');render();}}
   finally{if(run===generation){polling=false;schedule();}}
  }
  async function load(){const t=sync(),run=generation;if(!t||busy)return;status('Memeriksa layanan telepon…');
   try{const context=await rpc('getVoiceCallContext');if(run!==generation)return;enabled=context.signallingEnabled;mediaEnabled=context.mediaEnabled;nativeEnabled=context.nativeAudioEnabled===true;contacts=Array.isArray(context.contacts)?context.contacts.filter(user=>user&&typeof user.id==='string'&&typeof user.name==='string'):[];const select=get('voiceContact'),selected=select?.value;if(select){select.replaceChildren(el('option','Pilih rekan'));select.firstChild.value='';for(const user of contacts){const option=el('option',user.name+' · '+(user.role||'Anggota'));option.value=user.id;select.append(option);}if(contacts.some(u=>u.id===selected))select.value=selected;}
-   if(get('voiceDialForm'))get('voiceDialForm').hidden=!enabled||!mediaEnabled;status(enabled&&mediaEnabled?'Telepon siap. Panggilan akan tersambung setelah rekan menerima.':context.providerVerified?'LiveKit terverifikasi. Telepon belum diaktifkan; integrasi audio sedang diuji.':'Layanan telepon belum siap. Administrator dapat memeriksa koneksi LiveKit.');if(enabled)await poll();else{root.clearTimeout(timer);render();}
-  }catch(error){if(run===generation){contacts=[];enabled=false;mediaEnabled=false;renderDirectory();status(error.message);}}
+   renderDirectory();
+  if(get('voiceDialForm'))get('voiceDialForm').hidden=!enabled||!mediaEnabled;status(enabled&&mediaEnabled?'Telepon siap. Panggilan akan tersambung setelah rekan menerima.':context.providerVerified?'LiveKit terverifikasi. Telepon belum diaktifkan; integrasi audio sedang diuji.':'Layanan telepon belum siap. Administrator dapat memeriksa koneksi LiveKit.');if(enabled)await poll();else{root.clearTimeout(timer);render();}
+  }catch(error){if(run===generation){contacts=[];enabled=false;mediaEnabled=false;const summary=get('communicationCallsSummary');if(summary)summary.textContent='Status rekan belum tersedia';renderDirectory();status(error.message);}}
  }
  async function change(method){if((busy&&!(method==='endVoiceCall'&&connecting))||ending||!active?.canControl)return;const id=active.id,t=sync(),run=generation;mutation++;busy=true;if(method==='acceptVoiceCall'){primePlayback();stopRing();}if(method==='declineVoiceCall')stopRing();if(method==='endVoiceCall'){ending=true;autoAudioId='';disconnect(true);}render();
-  try{const result=await rpc(method,{id});if(t!==token()||run!==generation)return;active=['ringing','accepted'].includes(result.state)?result:null;if(method==='acceptVoiceCall'&&result.state==='accepted'&&!root.GDAP_NATIVE_VOICE)autoAudioId=id;status(labels[result.state]||'Panggilan diperbarui.');}
+  try{const result=await rpc(method,{id});if(t!==token()||run!==generation)return;active=['ringing','accepted'].includes(result.state)?result:null;if(method==='acceptVoiceCall'&&result.state==='accepted'&&!root.GDAP_NATIVE_VOICE)autoAudioId=id;status(callLabel(result)||'Panggilan diperbarui.');}
   catch(error){if(run===generation)status(error.message+' Periksa status sebelum mencoba kembali.');}
   finally{if(run===generation){ending=false;busy=false;render();await poll();autoConnect();}}
  }
- async function startCall(target){const t=sync(),run=generation;if(busy||active||!enabled||!mediaEnabled||!contacts.some(user=>user.id===target&&user.availability!=='busy'))return;
+ function callLabel(item){if(item?.state==='ringing'&&item.direction==='outgoing'){const peerOnline=contacts.find(user=>user.id===item.peer?.id)?.online===true;return peerOnline?'Sedang berdering':'Memanggil...';}return labels[item?.state]||'';}
+ async function startCall(target){const t=sync(),run=generation;if(busy||active||!enabled||!mediaEnabled||!contacts.some(user=>user.id===target&&user.availability!=='busy'&&user.availability!=='ringing'))return;
   mutation++;primePlayback();
   if(!startRequest||startRequest.target!==target)startRequest={target,requestId:root.crypto.randomUUID()};busy=true;render();
-  try{const result=await rpc('startVoiceCall',startRequest);if(t!==token()||run!==generation)return;startRequest=null;active=result;if(!root.GDAP_NATIVE_VOICE)autoAudioId=result.id;status(labels[result.state]);render();}
+  try{const result=await rpc('startVoiceCall',startRequest);if(t!==token()||run!==generation)return;startRequest=null;active=result;if(!root.GDAP_NATIVE_VOICE)autoAudioId=result.id;status(callLabel(result));render();}
   catch(error){if(run===generation)status(error.message+' Jika jawaban server terputus, permintaan yang sama dipakai saat mencoba lagi.');}
   finally{if(run===generation){busy=false;render();await poll();}}
  }

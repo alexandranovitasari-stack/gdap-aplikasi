@@ -32,9 +32,9 @@ test('dial authorizes only that browser call; audio waits for acceptance and con
  const h=setup({handle:body=>{if(body.method==='startVoiceCall'){started=true;return {...outgoing,state:'ringing'};}if(body.method==='pollVoiceCalls')return {mediaEnabled:true,calls:started?[{...outgoing,state:accepted?'accepted':'ringing'}]:[]};}});
  await h.root.GDAP_VOICE.load();h.elements.get('voiceContact').value=call.peer.id;
  await h.elements.get('voiceDialForm').events.submit({preventDefault(){}});assert.equal(h.rooms.length,0);assert(!h.requests.some(r=>r.method==='getVoiceCallToken'));
- accepted=true;await [...h.timers.values()][0]();await new Promise(setImmediate);
+ accepted=true;for(const fn of [...h.timers.values()]) await fn();await new Promise(setImmediate);
  assert.equal(h.rooms.length,1);assert.deepEqual(h.rooms[0].mic,[true]);
- await [...h.timers.values()][0]();await new Promise(setImmediate);assert.equal(h.requests.filter(r=>r.method==='getVoiceCallToken').length,1);
+ for(const fn of [...h.timers.values()]) await fn();await new Promise(setImmediate);assert.equal(h.requests.filter(r=>r.method==='getVoiceCallToken').length,1);
 });
 test('directory searches safe contact text and starts a call only for a listed active contact',async()=>{
  const contacts=[{id:'33333333-3333-4333-8333-333333333333',name:'Ayu <Teknisi>',role:'NOC',availability:'available',online:true},{id:call.peer.id,name:'Rekan',role:'Teknisi',availability:'busy',online:false},{id:'44444444-4444-4444-8444-444444444444',name:'Bima',role:'Teknisi',availability:'available',online:false}];
