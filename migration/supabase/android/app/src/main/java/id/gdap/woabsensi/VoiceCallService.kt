@@ -86,7 +86,10 @@ class VoiceCallService : Service() {
             if(Build.VERSION.SDK_INT>=30)startForeground(NOTIFICATION,notification(),ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
             else startForeground(NOTIFICATION,notification())
             wake=getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"GDAP:VoiceCall").apply { acquire(3600000) }
-        } catch(_: Exception){finishCall("Layanan mikrofon belum dapat dimulai.");return START_NOT_STICKY}
+        } catch(error: Exception){
+            android.util.Log.e("GdapVoiceCall","Could not start microphone foreground service (${error.javaClass.simpleName}).",error)
+            finishCall("Layanan mikrofon belum dapat dimulai.");return START_NOT_STICKY
+        }
         publish();handler.post(watchdog)
         scope.launch {
             try {
@@ -115,7 +118,10 @@ class VoiceCallService : Service() {
                 connectedRoom.localParticipant.setMicrophoneEnabled(true)
                 ensureActive();everConnected=true;liveState="active";publish()
             }catch(_: CancellationException){if(!closing)finishCall("Sambungan audio dibatalkan.")}
-            catch(_: Exception){finishCall("Audio belum dapat tersambung. Periksa izin dan koneksi internet.")}
+            catch(error: Exception){
+                android.util.Log.e("GdapVoiceCall","Call audio setup failed (${error.javaClass.simpleName}).",error)
+                finishCall("Audio belum dapat tersambung. Periksa izin mikrofon, notifikasi, dan koneksi internet.")
+            }
         }
         return START_NOT_STICKY
     }

@@ -120,7 +120,12 @@ public final class IncomingCallActivity extends Activity {
         if(!joined||closed)return;if(!sameSession()){finish();return;}
         JSONObject state=VoiceCallService.snapshot();if(!id.equals(state.optString("id")))return;
         String value=state.optString("state");
-        if("ended".equals(value)||"idle".equals(value)){finish();return;}
+        if("ended".equals(value)){
+            notice.setText(state.optString("message","Audio panggilan tidak dapat dimulai. Periksa izin mikrofon dan notifikasi."));
+            countdown.setText("Panggilan belum tersambung");accept.setEnabled(false);reject.setText("Tutup");
+            reject.setOnClickListener(v->finish());return;
+        }
+        if("idle".equals(value)){finish();return;}
         boolean active="active".equals(value),muted=state.optBoolean("muted");
         countdown.setText(active?"Audio tersambung":"Menyiapkan sambungan audioâ€¦");notice.setText(active?(muted?"Mikrofon disenyapkan.":"Mikrofon aktif. Anda dapat berbicara."):"Menyambungkan audioâ€¦");
         accept.setText(muted?"Aktifkan mikrofon":"Senyapkan mikrofon");accept.setEnabled(active);accept.setOnClickListener(v->control("MUTE"));reject.setText("Tutup panggilan");
