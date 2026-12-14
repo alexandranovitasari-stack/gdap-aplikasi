@@ -8,8 +8,8 @@ test('settings and command/SOS screens offer no external delivery controls',asyn
 test('Android keeps GPS, work, incoming-call and ongoing-audio channels separate; Telegram stays retired',async()=>{
  const dir=new URL('../android/app/src/main/java/id/gdap/woabsensi/',import.meta.url),names=(await fs.readdir(dir)).filter(n=>/\.(java|kt)$/.test(n));
  const source=(await Promise.all(names.map(n=>fs.readFile(new URL(n,dir),'utf8')))).join('\n');
- assert.equal((source.match(/\bNotificationChannel\(/g)||[]).length,5);
- assert.match(source,/gdap-call-active-v1/);assert.match(source,/FOREGROUND_SERVICE_TYPE_MICROPHONE/);
+ assert.equal((source.match(/\bNotificationChannel\(/g)||[]).length,6);
+ assert.match(source,/gdap-call-active-v2/);assert.match(source,/NotificationManager\.IMPORTANCE_HIGH\)\s*\n\s*channel\.setSound\(null,null\);channel\.enableVibration\(false\)/);assert.match(source,/Notification\.CallStyle\.forOngoingCall/);assert.match(source,/FOREGROUND_SERVICE_TYPE_MICROPHONE/);
  assert.match(source,/gdap-room-active-v1/);
  assert.match(source,/gdap-calls-v3/);assert.match(source,/"Telepon dari rekan"/);
  assert.match(source,/new NotificationChannel\(CHANNEL,"Pelacakan lokasi"/);

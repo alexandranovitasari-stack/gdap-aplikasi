@@ -70,9 +70,8 @@ public final class VoicePresenceService extends Service {
             try{
                 JSONObject current=sessions.read();
                 if(!stopped&&current!=null&&token.equals(current.optString("token"))){
-                    try{ApiClient.call(new JSONObject().put("action","voice_presence").put("token",token).put("online",true));}
-                    catch(ApiClient.RejectedSession expired){throw expired;}
-                    catch(Exception primary){ApiClient.callWebMethod("pollVoiceCalls",token);}
+                    JSONObject poll=ApiClient.callWebMethod("pollVoiceCalls",token);
+                    CallPush.reconcilePolled(this,poll.optJSONArray("calls"),current);
                 }
             }catch(ApiClient.RejectedSession expired){
                 handler.post(()->{if(!stopped){sessions.clear();stopSelf();}});

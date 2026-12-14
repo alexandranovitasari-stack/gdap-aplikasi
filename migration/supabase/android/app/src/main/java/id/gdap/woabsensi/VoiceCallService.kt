@@ -17,7 +17,7 @@ import java.util.concurrent.Executors
 /** User-started microphone-only audio, independent of WebView and GPS. */
 class VoiceCallService : Service() {
     companion object {
-        const val CHANNEL = "gdap-call-active-v1"
+        const val CHANNEL = "gdap-call-active-v2"
         const val STATE_EVENT = "id.gdap.NATIVE_VOICE_STATE"
         private const val NOTIFICATION = 7002
         @Volatile private var liveId = ""
@@ -37,6 +37,8 @@ class VoiceCallService : Service() {
     private var closing = false
     private var ownsLeg = false
     private var everConnected = false
+    private var mediaReconnecting = false
+    private var serverReconnecting = false
     private var muteBusy = false
     private var wake: PowerManager.WakeLock? = null
     private val watchdog = object: Runnable {
@@ -78,8 +80,8 @@ class VoiceCallService : Service() {
         liveId=id;liveState="connecting";liveMuted=false
         val manager=getSystemService(NotificationManager::class.java)
         if(Build.VERSION.SDK_INT>=26){
-            val channel=NotificationChannel(CHANNEL,"Audio panggilan aktif",NotificationManager.IMPORTANCE_LOW)
-            channel.setSound(null,null);channel.lockscreenVisibility=Notification.VISIBILITY_PRIVATE
+            val channel=NotificationChannel(CHANNEL,"Audio panggilan aktif",NotificationManager.IMPORTANCE_HIGH)
+            channel.setSound(null,null);channel.enableVibration(false);channel.lockscreenVisibility=Notification.VISIBILITY_PRIVATE
             manager.createNotificationChannel(channel)
         }
         try {
@@ -107,8 +109,8 @@ class VoiceCallService : Service() {
                     connectedRoom.events.collect { event ->
                         when(event) {
                             is RoomEvent.Disconnected -> if(!closing)finishCall("Sambungan audio terputus.")
-                            is RoomEvent.Reconnecting -> {liveState="reconnecting";publish()}
-                            is RoomEvent.Reconnected -> {liveState="active";publish()}
+                            is RoomEvent.Reconnecting -> {mediaReconnecting=true;liveState="reconnecting";publish()}
+                            is RoomEvent.Reconnected -> {mediaReconnecting=false;liveState=if(serverReconnecting)"reconnecting" else "active";publish()}
                             else -> {}
                         }
                     }
@@ -138,16 +140,32 @@ class VoiceCallService : Service() {
         throw IllegalStateException("Audio belum tersedia.")
     }
     private suspend fun heartbeatLoop() {
-        try{while(currentCoroutineContext().isActive&&!closing) {
+        while(currentCoroutineContext().isActive&&!closing) {
+            try {
                 val state=api("voice_heartbeat")
                 if(state.optString("state")!="accepted"||!state.optBoolean("canControl")){finishCall("Panggilan sudah berakhir.");return}
-                lastServer=SystemClock.elapsedRealtime();delay(10000)
+                lastServer=SystemClock.elapsedRealtime()
+                serverReconnecting=false
+                if(everConnected)liveState=if(mediaReconnecting)"reconnecting" else "active"
+                publish()
+                delay(10000)
+            } catch(_: CancellationException) {
+                return
+            } catch(_: Exception) {
+                if(closing)return
+                // Keep the foreground notification and audio service alive through
+                // brief mobile network handoffs. The watchdog ends the call if the
+                // server remains unreachable for its full grace period.
+                serverReconnecting=true
+                if(everConnected)liveState="reconnecting"
+                publish()
+                delay(2000)
             }
-        }catch(_: CancellationException){}catch(_: Exception){finishCall("Status panggilan belum dapat dikonfirmasi.")}
+        }
     }
     private fun toggleMute() {
         val current=room?:return
-        if(closing||muteBusy||liveState!="active")return
+        if(closing||muteBusy||!everConnected||mediaReconnecting||liveState!="active"&&liveState!="reconnecting")return
         muteBusy=true
         scope.launch {
             try{current.localParticipant.setMicrophoneEnabled(liveMuted);liveMuted=!liveMuted;publish()}
@@ -162,8 +180,12 @@ class VoiceCallService : Service() {
         val open=PendingIntent.getActivity(this,7002,Intent(this,MainActivity::class.java).putExtra("gdapVoiceControls",true).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val text=when(liveState){"active"->if(liveMuted)"Mikrofon disenyapkan." else "Mikrofon aktif. Audio panggilan berjalan.";"reconnecting"->"Menyambungkan kembali audio…";else->"Menyiapkan sambungan audio…"}
         val builder=(if(Build.VERSION.SDK_INT>=26)Notification.Builder(this,CHANNEL)else Notification.Builder(this).setPriority(Notification.PRIORITY_LOW)).setSmallIcon(R.drawable.ic_notification).setContentTitle(if(peerName.isNotEmpty())peerName else "GDAP · Panggilan aktif").setContentText(text).setContentIntent(open).setVisibility(Notification.VISIBILITY_PRIVATE).setOngoing(true).setOnlyAlertOnce(true).setCategory(Notification.CATEGORY_CALL)
-        if(liveState=="active")builder.addAction(Notification.Action.Builder(null,if(liveMuted)"Aktifkan mikrofon" else "Senyapkan",actionIntent("MUTE")).build())
-        return builder.addAction(Notification.Action.Builder(null,"Tutup panggilan",actionIntent("END")).build()).build()
+        if(Build.VERSION.SDK_INT>=31){
+            val person=Person.Builder().setName(if(peerName.isNotEmpty())peerName else "Panggilan GDAP").setImportant(true).build()
+            builder.setStyle(Notification.CallStyle.forOngoingCall(person,actionIntent("END")))
+        }else builder.addAction(Notification.Action.Builder(null,"Tutup panggilan",actionIntent("END")).build())
+        if(everConnected&&!mediaReconnecting&&(liveState=="active"||liveState=="reconnecting"))builder.addAction(Notification.Action.Builder(null,if(liveMuted)"Aktifkan mikrofon" else "Senyapkan",actionIntent("MUTE")).build())
+        return builder.build()
     }
     private fun publish(message: String="") {
         if(!closing)getSystemService(NotificationManager::class.java).notify(NOTIFICATION,notification())

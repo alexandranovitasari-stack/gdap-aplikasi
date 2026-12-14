@@ -42,7 +42,7 @@ final class WorkPush {
     }
     static synchronized void sync(Context context){
         Context app=context.getApplicationContext();
-        if(com.google.firebase.FirebaseApp.getApps(app).isEmpty())return;
+        if(com.google.firebase.FirebaseApp.getApps(app).isEmpty()){android.util.Log.w("GdapPush","Firebase Android configuration is missing; call polling fallback remains active.");return;}
         if(pending||System.currentTimeMillis()<nextAttempt||new SessionStore(app).read()==null||!GpsRuntime.notificationPermission(app))return;
         pending=true;nextAttempt=System.currentTimeMillis()+60000;channel(app);
         FirebaseMessaging.getInstance().setAutoInitEnabled(true);

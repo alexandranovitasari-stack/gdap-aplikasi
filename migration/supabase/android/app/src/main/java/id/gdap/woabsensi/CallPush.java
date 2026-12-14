@@ -4,12 +4,53 @@ import android.app.*;
 import android.content.*;
 import android.net.Uri;
 import android.os.Build;
+import android.text.TextUtils;
+import org.json.JSONArray;
 import java.util.Map;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.Locale;
+import java.text.SimpleDateFormat;
+import java.text.ParsePosition;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.json.JSONObject;
 
 final class CallPush {
     static final String CHANNEL="gdap-calls-v3";
+    private static final Pattern SERVER_TIME=Pattern.compile("^(\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2})(?:\\.(\\d+))?(Z|[+-]\\d{2}:\\d{2})$");
     static String sessionTag(JSONObject session){try{return session==null?"":GpsRuntime.fingerprint(GpsRuntime.fingerprint(session.optString("token")));}catch(Exception unavailable){return "";}}
+    static boolean notificationsAllowed(Context context){
+        if(!GpsRuntime.notificationPermission(context))return false;
+        NotificationManager manager=context.getSystemService(NotificationManager.class);
+        if(manager==null||!manager.areNotificationsEnabled())return false;
+        if(Build.VERSION.SDK_INT>=26){channel(context);NotificationChannel current=manager.getNotificationChannel(CHANNEL);return current!=null&&current.getImportance()!=NotificationManager.IMPORTANCE_NONE;}
+        return true;
+    }
+    static void reconcilePolled(Context context,JSONArray calls,JSONObject session){
+        String tag=sessionTag(session);if(tag.isEmpty())return;
+        var prefs=context.getSharedPreferences("voice_push",Context.MODE_PRIVATE);String key="polledRings|"+tag;
+        Set<String> previous=new HashSet<>(prefs.getStringSet(key,java.util.Collections.emptySet())),active=new HashSet<>();
+        long now=System.currentTimeMillis();boolean allowed=notificationsAllowed(context);
+        if(allowed&&calls!=null)for(int i=0;i<calls.length();i++){
+            JSONObject call=calls.optJSONObject(i);if(call==null||!"incoming".equals(call.optString("direction"))||!"ringing".equals(call.optString("state"))||!call.optBoolean("canControl"))continue;
+            String id=call.optString("id"),name=call.optJSONObject("peer")==null?"":call.optJSONObject("peer").optString("name");long expires=parseServerTime(call.optString("ringUntil"));
+            if(!CallPushPolicy.validId(id)||expires<=now||expires>now+90000)continue;
+            active.add(id);
+            if(!previous.contains(id)){Map<String,String> ring=new java.util.HashMap<>();ring.put("callId",id);ring.put("callEvent","ring");ring.put("sessionTag",tag);ring.put("expiresAt",Long.toString(expires));ring.put("callerName",name);receive(context,ring);}
+        }
+        for(String id:previous)if(!active.contains(id)){Map<String,String> clear=new java.util.HashMap<>();clear.put("callId",id);clear.put("callEvent","clear");clear.put("sessionTag",tag);clear.put("expiresAt",Long.toString(now+60000));receive(context,clear);}
+        prefs.edit().putStringSet(key,active).apply();
+    }
+    private static long parseServerTime(String raw){
+        Matcher match=SERVER_TIME.matcher(raw);if(!match.matches())return 0;
+        try{
+            String value=match.group(1)+match.group(3);SimpleDateFormat format=new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX",Locale.ROOT);format.setLenient(false);ParsePosition position=new ParsePosition(0);java.util.Date parsed=format.parse(value,position);
+            if(parsed==null||position.getIndex()!=value.length())return 0;
+            String fraction=match.group(2);int millis=0;if(!TextUtils.isEmpty(fraction)){String digits=(fraction+"000").substring(0,3);millis=Integer.parseInt(digits);}
+            return parsed.getTime()+millis;
+        }catch(Exception invalid){return 0;}
+    }
     static void channel(Context context){
         if(Build.VERSION.SDK_INT<26)return;
         var manager=context.getSystemService(NotificationManager.class);if(manager.getNotificationChannel(CHANNEL)!=null)return;
@@ -25,7 +66,7 @@ final class CallPush {
         String key=tag+"|"+id;
         if("clear".equals(event)){android.util.Log.i("GdapCallPush","server_clear");prefs.edit().putLong(key,expires+60000).apply();cancel(context,id);return;}
         // A clear may arrive before an older ring; never resurrect that call.
-        if(prefs.getLong(key,0)>now||!GpsRuntime.notificationPermission(context))return;
+        if(prefs.getLong(key,0)>now||!notificationsAllowed(context))return;
         VoiceRoomService.callPriority("ring:"+id,true);
         new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(()->VoiceRoomService.callPriority("ring:"+id,false),Math.max(1,expires-now));
         channel(context);

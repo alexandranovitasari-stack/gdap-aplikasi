@@ -29,7 +29,7 @@ public class MainActivity extends Activity {
     private Button gateAction;
     private TextView gateFooter;
     private WebView web;
-    private boolean visible,claimingLogin,openingWork,promptShown,autoConsentShown,inboxRequested,workPermissionPrompted;
+    private boolean visible,claimingLogin,openingWork,promptShown,autoConsentShown,inboxRequested,workPermissionPrompted,callNotificationWarningShown;
     private String screen="";
     private String incomingCall="",incomingCallTag="";
     private long incomingCallExpires;
@@ -62,12 +62,19 @@ public class MainActivity extends Activity {
         if(getIntent().getData()!=null&&"login".equals(getIntent().getData().getHost())){showGate("Menghubungkan akun…");handleLoginLink(getIntent());}
         else if(sessions.read()==null)openWebLogin();else showGate("Memeriksa GPS…");
     }
-    @Override public void onStart(){super.onStart();visible=true;if(sessions.read()!=null)startVoicePresence();handler.post(guard);WorkPush.sync(this);requestWorkNotificationPermission();publishNativeVoice();publishNativeVoiceRoom();if(getIntent().getBooleanExtra("gdapVoiceControls",false)){getIntent().removeExtra("gdapVoiceControls");showNativeControls();}if(getIntent().getBooleanExtra("gdapVoiceRoomControls",false)){getIntent().removeExtra("gdapVoiceRoomControls");showNativeVoiceRoomControls();}}
+    @Override public void onStart(){super.onStart();visible=true;if(sessions.read()!=null)startVoicePresence();handler.post(guard);WorkPush.sync(this);requestWorkNotificationPermission();handler.postDelayed(this::checkCallNotificationSettings,1200);publishNativeVoice();publishNativeVoiceRoom();if(getIntent().getBooleanExtra("gdapVoiceControls",false)){getIntent().removeExtra("gdapVoiceControls");showNativeControls();}if(getIntent().getBooleanExtra("gdapVoiceRoomControls",false)){getIntent().removeExtra("gdapVoiceRoomControls");showNativeVoiceRoomControls();}}
     private void startVoicePresence(){try{VoicePresenceService.start(this);}catch(Exception ignored){}}
     private void requestWorkNotificationPermission(){
         JSONObject current=sessions.read();
         if(!visible||current==null||workPermissionPrompted||GpsRuntime.notificationPermission(this))return;
         workPermissionPrompted=true;requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},WORK_NOTIFICATION_REQUEST);
+    }
+    private void checkCallNotificationSettings(){
+        if(!visible||sessions==null||sessions.read()==null||callNotificationWarningShown||CallPush.notificationsAllowed(this))return;
+        callNotificationWarningShown=true;
+        new AlertDialog.Builder(this).setTitle("Notifikasi panggilan dimatikan")
+            .setMessage("GDAP tidak dapat menampilkan panggilan masuk karena izin atau kanal notifikasi telepon dimatikan. Aktifkan notifikasi GDAP agar tombol Terima dan Tolak muncul.")
+            .setNegativeButton("Nanti",null).setPositiveButton("Buka pengaturan",(dialog,which)->CallNotificationSettings.open(this)).show();
     }
     @Override public boolean dispatchKeyEvent(KeyEvent event){
         JSONObject room=VoiceRoomService.snapshot();
@@ -477,7 +484,7 @@ public class MainActivity extends Activity {
         }
         if(code==LOCATION_REQUEST){if(GpsRuntime.locationPermission(this))requestNotificationThenStart();else status.setText("Izin lokasi belum diberikan. Halaman kerja masih terkunci.");}
         if(code==NOTIFICATION_REQUEST)startTracking();
-        if(code==WORK_NOTIFICATION_REQUEST)WorkPush.sync(this);
+        if(code==WORK_NOTIFICATION_REQUEST){WorkPush.sync(this);handler.post(this::checkCallNotificationSettings);}
     }
     private boolean allowMicrophone(PermissionRequest request){
         return web!=null&&WebNavigationPolicy.microphoneRequest(request.getOrigin().toString(),web.getUrl(),BuildConfig.WEB_URL,request.getResources(),visible,sessions.read()!=null,"WORK".equals(screen));
