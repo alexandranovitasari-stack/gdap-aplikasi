@@ -23,15 +23,25 @@ test('answer requires live recipient inspection, explicit action, mic grant and 
  assert.match(activity,/putExtra\("gdapCallerName"/);assert.match(activity,/setIntent\(intent\)/);
  assert.match(activity,/JSONObject peer=result\.optJSONObject\("peer"\);if\(peer!=null\)caller\.setText\(peer\.optString\("name","Rekan GDAP"\)\)/);
  assert.match(activity,/"id.gdap.ANSWER_CALL".equals\(getIntent\(\).getAction\(\)\)/);
- assert.match(activity,/if\(busy\|\|joined\|\|!visible\|\|!verified\|\|!validPending\(\)\)return/);
+ assert.match(activity,/if\(busy\|\|joined\|\|!visible\|\|!verified\|\|!openable\(\)\)return/);
  assert.match(activity,/requestPermissions\(new String\[\]\{Manifest.permission.RECORD_AUDIO\}/);
  assert.match(activity,/"voice_inspect"/);assert.match(activity,/"voice_accept"/);
  assert.match(activity,/if\(closed\|\|!visible\|\|!sameSession\(\)\)\{endAbandoned\(session\);return;\}/);
  assert.match(activity,/NativeVoicePermit.issue/);
  assert.doesNotMatch(activity,/setMicrophoneEnabled|LiveKit.create|voice_token|putExtra\("token"/);
- assert.match(activity,/if\(!validPending\(\)\)\{finish\(\);return;\}/);
+ assert.match(activity,/if\(!openable\(\)\)\{finish\(\);return;\}/);
  assert.match(activity,/boolean terminal=/);assert.match(activity,/Panggilan masih diperiksa\. Tunggu sebentar/);
  assert.match(activity,/\(\!resultId\.isEmpty\(\)&&\!resultId\.equals\(id\)\)/);
+});
+test('delayed or skewed local expiry does not close the call screen before the server decides',async()=>{
+ const activity=await fs.readFile(new URL('java/id/gdap/woabsensi/IncomingCallActivity.java',dir),'utf8');
+ const push=await fs.readFile(new URL('java/id/gdap/woabsensi/CallPush.java',dir),'utf8');
+ assert.match(activity,/private boolean openable\(\)\{return CallPushPolicy\.validId\(id\)&&sameSession\(\)&&!CallPush\.dismissed\(this,id,tag\);/);
+ assert.doesNotMatch(activity,/validPending/);
+ assert.match(activity,/elapsedRealtime\(\)-openedAt>120000/);assert.match(activity,/!verified&&expires<=System\.currentTimeMillis\(\)&&SystemClock\.elapsedRealtime\(\)-openedAt>30000/);
+ assert.match(activity,/if\(busy\|\|joined\|\|!visible\|\|!openable\(\)\)return;/);
+ assert.match(push,/static boolean dismissed\(/);
+ assert.match(activity,/boolean terminal=/);assert.match(activity,/if\(terminal\|\|"outgoing"\.equals\(direction\)/);
 });
 test('LiveKit URL accepts any official cloud host and push entry swallows malformed call payloads',async()=>{
  const callService=await fs.readFile(new URL('java/id/gdap/woabsensi/VoiceCallService.kt',dir),'utf8');

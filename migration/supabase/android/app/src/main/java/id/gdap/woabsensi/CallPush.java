@@ -88,6 +88,7 @@ final class CallPush {
     static void cancel(Context context,String id){VoiceRoomService.callPriority("ring:"+id,false);context.getSystemService(NotificationManager.class).cancel("gdap-call-"+id,2);}
     static void dismiss(Context context,String id,String tag,long expires){android.util.Log.i("GdapCallPush","user_action_dismiss");context.getSharedPreferences("voice_push",Context.MODE_PRIVATE).edit().putLong(tag+"|"+id,expires+60000).apply();cancel(context,id);}
     static boolean pending(Context context,String id,String tag,long expires){return CallPushPolicy.mayOpen(id,tag,sessionTag(new SessionStore(context).read()),expires,System.currentTimeMillis())&&context.getSharedPreferences("voice_push",Context.MODE_PRIVATE).getLong(tag+"|"+id,0)<=System.currentTimeMillis();}
+    static boolean dismissed(Context context,String id,String tag){return tag!=null&&id!=null&&context.getSharedPreferences("voice_push",Context.MODE_PRIVATE).getLong(tag+"|"+id,0)>System.currentTimeMillis();}
     static void clear(Context context){
         for(var item:context.getSystemService(NotificationManager.class).getActiveNotifications())if(Build.VERSION.SDK_INT>=26?CHANNEL.equals(item.getNotification().getChannelId()):item.getTag()!=null&&item.getTag().startsWith("gdap-call-"))context.getSystemService(NotificationManager.class).cancel(item.getTag(),item.getId());
         context.getSharedPreferences("voice_push",Context.MODE_PRIVATE).edit().clear().apply();
