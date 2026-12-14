@@ -13,7 +13,7 @@ test('incoming call screen is private and Android 14 permission denial retains a
  assert.match(push,/setLockscreenVisibility\(Notification\.VISIBILITY_PUBLIC\)/);assert.match(push,/setVisibility\(Notification\.VISIBILITY_PUBLIC\)/);
  assert.match(push,/getOrDefault\("callerName"/);
  assert.match(push,/setOngoing\(true\).setAutoCancel\(false\)/);
- assert.match(push,/setTimeoutAfter\(Math.min\(45000,expires-now\)\)/);
+ assert.match(push,/setTimeoutAfter\(Math.max\(1000,Math.min\(45000,expires-now\)\)\)/);
  assert.match(push,/Notification.FLAG_INSISTENT/);
  assert.doesNotMatch(push,/startActivity\(|startForegroundService\(/);
 });
@@ -30,6 +30,27 @@ test('answer requires live recipient inspection, explicit action, mic grant and 
  assert.match(activity,/NativeVoicePermit.issue/);
  assert.doesNotMatch(activity,/setMicrophoneEnabled|LiveKit.create|voice_token|putExtra\("token"/);
  assert.match(activity,/if\(!validPending\(\)\)\{finish\(\);return;\}/);
+ assert.match(activity,/boolean terminal=/);assert.match(activity,/Panggilan masih diperiksa\. Tunggu sebentar/);
+ assert.match(activity,/\(\!resultId\.isEmpty\(\)&&\!resultId\.equals\(id\)\)/);
+});
+test('LiveKit URL accepts any official cloud host and push entry swallows malformed call payloads',async()=>{
+ const callService=await fs.readFile(new URL('java/id/gdap/woabsensi/VoiceCallService.kt',dir),'utf8');
+ const roomService=await fs.readFile(new URL('java/id/gdap/woabsensi/VoiceRoomService.kt',dir),'utf8');
+ assert.match(callService,/serverUrl\.startsWith\("wss:\/\/"\)\|\|!serverUrl\.endsWith\("\.livekit\.cloud"\)/);
+ assert.match(roomService,/serverUrl\.startsWith\("wss:\/\/"\)\|\|!serverUrl\.endsWith\("\.livekit\.cloud"\)/);
+ assert.doesNotMatch(callService,/serverUrl"\)!="wss:/);assert.doesNotMatch(roomService,/serverUrl"\)!="wss:/);
+ const messaging=await fs.readFile(new URL('java/id/gdap/woabsensi/WorkMessagingService.java',dir),'utf8');
+ assert.match(messaging,/try\{CallPush\.receive\(this,message\.getData\(\)\);\}catch\(Exception ignored\)\{\}/);
+});
+test('audio startup failure keeps the call screen open and leaves a useful notification',async()=>{
+ const activity=await fs.readFile(new URL('java/id/gdap/woabsensi/IncomingCallActivity.java',dir),'utf8');
+ const start=activity.indexOf('catch(Exception unavailable){NativeVoicePermit.clear();endAbandoned(session);CallPush.dismiss');
+ assert(start>=0);const end=activity.indexOf('\n    }',start);assert(end>start);
+ const failure=activity.slice(start,end);
+ assert.match(failure,/joined=true/);assert.match(failure,/showAudioFailureNotification\(peerLabel\)/);assert.match(failure,/reject\.setOnClickListener\(v->finish\(\)\)/);
+ assert.doesNotMatch(failure,/showAudioFailureNotification\(peerLabel\);finish\(\)/);
+ assert.match(activity,/Audio gagal dimulai\. Ketuk untuk melihat kendala\./);
+ assert.match(activity,/audioFailureNotified/);
 });
 test('active call notification titles the peer name from join extra and voice_attach, never a generic label when known',async()=>{
  const service=await fs.readFile(new URL('java/id/gdap/woabsensi/VoiceCallService.kt',dir),'utf8');

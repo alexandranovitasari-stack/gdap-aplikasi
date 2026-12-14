@@ -62,7 +62,7 @@ public class MainActivity extends Activity {
         if(getIntent().getData()!=null&&"login".equals(getIntent().getData().getHost())){showGate("Menghubungkan akun…");handleLoginLink(getIntent());}
         else if(sessions.read()==null)openWebLogin();else showGate("Memeriksa GPS…");
     }
-    @Override public void onStart(){super.onStart();visible=true;if(sessions.read()!=null)startVoicePresence();handler.post(guard);WorkPush.sync(this);requestWorkNotificationPermission();handler.postDelayed(this::checkCallNotificationSettings,1200);publishNativeVoice();publishNativeVoiceRoom();if(getIntent().getBooleanExtra("gdapVoiceControls",false)){getIntent().removeExtra("gdapVoiceControls");showNativeControls();}if(getIntent().getBooleanExtra("gdapVoiceRoomControls",false)){getIntent().removeExtra("gdapVoiceRoomControls");showNativeVoiceRoomControls();}}
+    @Override public void onStart(){super.onStart();visible=true;if(sessions.read()!=null)startVoicePresence();handler.post(guard);WorkPush.sync(this);requestWorkNotificationPermission();handler.postDelayed(this::checkCallNotificationSettings,1200);publishNativeVoice();publishNativeVoiceRoom();if(getIntent().getBooleanExtra("gdapCallAudioFailure",false)){getIntent().removeExtra("gdapCallAudioFailure");new AlertDialog.Builder(this).setTitle("Telepon belum tersambung").setMessage("Layanan audio gagal dimulai. Pastikan izin mikrofon dan notifikasi GDAP aktif, lalu atur baterai aplikasi ke Tidak dibatasi dan coba telepon kembali.").setPositiveButton("OK",null).show();}if(getIntent().getBooleanExtra("gdapVoiceControls",false)){getIntent().removeExtra("gdapVoiceControls");showNativeControls();}if(getIntent().getBooleanExtra("gdapVoiceRoomControls",false)){getIntent().removeExtra("gdapVoiceRoomControls");showNativeVoiceRoomControls();}}
     private void startVoicePresence(){try{VoicePresenceService.start(this);}catch(Exception ignored){}}
     private void requestWorkNotificationPermission(){
         JSONObject current=sessions.read();
@@ -89,6 +89,7 @@ public class MainActivity extends Activity {
     }
     @Override public void onStop(){JSONObject session=sessions.read();JSONObject voiceRoom=VoiceRoomService.snapshot();if(session!=null)VoiceRoomService.setTalk(voiceRoom.optString("id"),CallPush.sessionTag(session),false);visible=false;denyMicrophone();nativeAudioCall="";NativeVoicePermit.clear();NativeVoiceRoomPermit.clear();if(web!=null)web.evaluateJavascript("if(window.GDAP_VOICE)window.GDAP_VOICE.suspend();if(window.GDAP_VOICE_ROOMS)window.GDAP_VOICE_ROOMS.suspend();if(window.GDAP_WALKIE_ROOMS)window.GDAP_WALKIE_ROOMS.suspend();",null);handler.removeCallbacks(guard);startWork.background();super.onStop();}
     @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);
+        if(intent.getBooleanExtra("gdapCallAudioFailure",false)){intent.removeExtra("gdapCallAudioFailure");new AlertDialog.Builder(this).setTitle("Telepon belum tersambung").setMessage("Layanan audio gagal dimulai. Pastikan izin mikrofon dan notifikasi GDAP aktif, lalu atur baterai aplikasi ke Tidak dibatasi dan coba telepon kembali.").setPositiveButton("OK",null).show();return;}
         if(intent.getBooleanExtra("gdapVoiceControls",false)){intent.removeExtra("gdapVoiceControls");showNativeControls();return;}
         if(intent.getBooleanExtra("gdapVoiceRoomControls",false)){intent.removeExtra("gdapVoiceRoomControls");showNativeVoiceRoomControls();return;}
         if(captureCall(intent)){openIncomingCall(0);if(visible)checkAccess();return;}
@@ -130,7 +131,7 @@ public class MainActivity extends Activity {
         WorkspaceTheme.add(privacy,WorkspaceTheme.label(this,"Lokasi dikirim selama absensi MASUK, termasuk saat layar terkunci, dan berhenti setelah tercatat PULANG. Hanya petugas berwenang yang dapat melihat lokasi kerja.",13,WorkspaceTheme.MUTED,false),8);WorkspaceTheme.add(page,privacy,12);
         gateAction=WorkspaceTheme.action(this,"Setujui dan aktifkan",true,v->{
             JSONObject current=sessions.read();if(current==null||claimingLogin)return;
-            if(!current.optBoolean("gpsConsent")||!GpsRuntime.locationPermission(this)||!GpsRuntime.notificationPermission(this))requestTrackingConsent();
+            if(!current.optBoolean("gpsConsent")||!GpsRuntime.locationPermission(this))requestTrackingConsent();
             else if(!GpsRuntime.locationEnabled(this))startActivity(new Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS));
             else{startTracking();checkAccess();}
         });WorkspaceTheme.add(page,gateAction,20);
@@ -141,12 +142,12 @@ public class MainActivity extends Activity {
     }
     private void updateGate(JSONObject session){
         if(!"GATE".equals(screen)||deviceRow==null)return;
-        boolean enabled=GpsRuntime.locationEnabled(this),location=GpsRuntime.locationPermission(this),notifications=GpsRuntime.notificationPermission(this),ready=GpsRuntime.ready(this,session);
+        boolean enabled=GpsRuntime.locationEnabled(this),location=GpsRuntime.locationPermission(this),ready=GpsRuntime.ready(this,session);
         deviceRow.update(enabled,enabled?"Lokasi HP aktif":"Aktifkan lokasi HP");
-        permissionRow.update(location&&notifications,!location?"Izin lokasi diperlukan":!notifications?"Izin notifikasi diperlukan":"Lokasi dan notifikasi diizinkan");
+        permissionRow.update(location,location?"Izin lokasi diizinkan":"Izin lokasi diperlukan");
         serviceRow.update(ready,ready?"Layanan siap digunakan":"Menunggu layanan siap");
         boolean consent=session!=null&&session.optBoolean("gpsConsent");
-        String label=!consent?"Setujui dan aktifkan":!location||!notifications?"Lengkapi izin aplikasi":!enabled?"Aktifkan lokasi HP":"Siapkan layanan GPS";
+        String label=!consent?"Setujui dan aktifkan":!location?"Izinkan akses lokasi":!enabled?"Aktifkan lokasi HP":"Siapkan layanan GPS";
         if(!label.contentEquals(gateAction.getText()))gateAction.setText(label);
         gateAction.setVisibility(ready?View.GONE:View.VISIBLE);gateAction.setEnabled(session!=null&&!claimingLogin);
         gateAction.setAlpha(session!=null&&!claimingLogin?1f:.5f);
@@ -454,20 +455,20 @@ public class MainActivity extends Activity {
         JSONObject current=sessions.read();if(current==null||!visible||!SessionStore.canTrack(current)||promptShown)return;
         promptShown=true;
         new AlertDialog.Builder(this).setTitle("Aktifkan GPS")
-            .setMessage("Lokasi kerja dapat dilihat petugas berwenang selama status absensi MASUK, termasuk saat layar terkunci. GPS berhenti setelah absen pulang. GPS perlu siap untuk membuka halaman kerja melalui APK.")
+            .setMessage("Lokasi kerja dapat dilihat petugas berwenang selama status absensi MASUK, termasuk saat layar terkunci. GPS berhenti setelah absen pulang. Izinkan akses lokasi untuk membuka halaman kerja melalui APK.")
             .setNegativeButton("Batal",null).setPositiveButton("Setuju dan aktifkan",(dialog,which)->{
                 try{JSONObject value=sessions.read();if(value==null)return;value.put("gpsConsent",true);sessions.save(value);GpsRuntime.allowStart(this);}
                 catch(Exception e){status.setText("Persetujuan belum dapat disimpan.");return;}
                 if(!GpsRuntime.locationPermission(this))requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION},LOCATION_REQUEST);
-                else requestNotificationThenStart();
+                else startTracking();
             }).setOnDismissListener(dialog->promptShown=false).show();
     }
     private void requestNotificationThenStart(){
-        if(!GpsRuntime.notificationPermission(this))requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},NOTIFICATION_REQUEST);else startTracking();
+        startTracking();
     }
     private void startTracking(){
         JSONObject current=sessions.read();if(!visible||current==null||!SessionStore.canTrack(current))return;
-        if(!GpsRuntime.locationPermission(this)||!GpsRuntime.notificationPermission(this)){status.setText("Izinkan lokasi dan notifikasi untuk membuka halaman kerja.");return;}
+        if(!GpsRuntime.locationPermission(this)){status.setText("Izinkan akses lokasi untuk membuka halaman kerja.");return;}
         if(!GpsRuntime.locationEnabled(this)){status.setText("Lokasi HP belum aktif. Aktifkan melalui Pengaturan lokasi HP.");return;}
         if(!GpsRuntime.deviceReady(this,current))return;
         try{lastStart=SystemClock.elapsedRealtime();startAudioService(new Intent(this,TrackingService.class));status.setText("Menyiapkan layanan GPS…");}
@@ -482,7 +483,7 @@ public class MainActivity extends Activity {
             if(GpsRuntime.notificationPermission(this)&&checkSelfPermission(Manifest.permission.RECORD_AUDIO)==android.content.pm.PackageManager.PERMISSION_GRANTED)startNativeVoiceRoom();
             else {String id=nativeRoomId;boolean walkie=nativeRoomWalkie;nativeRoomId="";nativeRoomRequest="";nativeRoomTitle="";nativeRoomTag="";nativeRoomWalkie=false;NativeVoiceRoomPermit.clear();nativeVoiceRoomError(id,"Izin mikrofon atau notifikasi belum diberikan.",walkie);}
         }
-        if(code==LOCATION_REQUEST){if(GpsRuntime.locationPermission(this))requestNotificationThenStart();else status.setText("Izin lokasi belum diberikan. Halaman kerja masih terkunci.");}
+        if(code==LOCATION_REQUEST){if(GpsRuntime.locationPermission(this))startTracking();else status.setText("Izin lokasi belum diberikan. Halaman kerja masih terkunci.");}
         if(code==NOTIFICATION_REQUEST)startTracking();
         if(code==WORK_NOTIFICATION_REQUEST){WorkPush.sync(this);handler.post(this::checkCallNotificationSettings);}
     }

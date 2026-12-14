@@ -30,6 +30,7 @@ class VoiceCallService : Service() {
     private var room: Room? = null
     private var callId = ""
     private var peerName = ""
+    private var terminalMessage = ""
     private var sessionToken = ""
     private var sessionTag = ""
     private var startedAt = 0L
@@ -102,7 +103,7 @@ class VoiceCallService : Service() {
                 ownsLeg=true;lastServer=SystemClock.elapsedRealtime()
                 launch {heartbeatLoop()}
                 val grant=callGrant()
-                if(grant.optString("serverUrl")!="wss://gdap-team-dev-enwiygsx.livekit.cloud"||grant.optString("token").length !in 20..8192)throw IllegalStateException()
+                val serverUrl=grant.optString("serverUrl");if(!serverUrl.startsWith("wss://")||!serverUrl.endsWith(".livekit.cloud")||grant.optString("token").length !in 20..8192)throw IllegalStateException()
                 ensureActive()
                 val connectedRoom=LiveKit.create(applicationContext);room=connectedRoom
                 launch {
@@ -177,14 +178,15 @@ class VoiceCallService : Service() {
         Intent(this,VoiceCallService::class.java).setAction(action).putExtra("callId",callId).putExtra("sessionTag",sessionTag),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     private fun sanitizePeerName(raw: String): String = raw.replace(Regex("[\\p{Cntrl}]")," ").trim().take(80)
     private fun notification(): Notification {
-        val open=PendingIntent.getActivity(this,7002,Intent(this,MainActivity::class.java).putExtra("gdapVoiceControls",true).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val text=when(liveState){"active"->if(liveMuted)"Mikrofon disenyapkan." else "Mikrofon aktif. Audio panggilan berjalan.";"reconnecting"->"Menyambungkan kembali audio…";else->"Menyiapkan sambungan audio…"}
-        val builder=(if(Build.VERSION.SDK_INT>=26)Notification.Builder(this,CHANNEL)else Notification.Builder(this).setPriority(Notification.PRIORITY_LOW)).setSmallIcon(R.drawable.ic_notification).setContentTitle(if(peerName.isNotEmpty())peerName else "GDAP · Panggilan aktif").setContentText(text).setContentIntent(open).setVisibility(Notification.VISIBILITY_PRIVATE).setOngoing(true).setOnlyAlertOnce(true).setCategory(Notification.CATEGORY_CALL)
-        if(Build.VERSION.SDK_INT>=31){
+        val ended=liveState=="ended"
+        val open=PendingIntent.getActivity(this,7002,Intent(this,MainActivity::class.java).putExtra(if(ended)"gdapCallAudioFailure" else "gdapVoiceControls",true).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val text=if(ended)terminalMessage else when(liveState){"active"->if(liveMuted)"Mikrofon disenyapkan." else "Mikrofon aktif. Audio panggilan berjalan.";"reconnecting"->"Menyambungkan kembali audio…";else->"Menyiapkan sambungan audio…"}
+        val builder=(if(Build.VERSION.SDK_INT>=26)Notification.Builder(this,CHANNEL)else Notification.Builder(this).setPriority(Notification.PRIORITY_LOW)).setSmallIcon(R.drawable.ic_notification).setContentTitle(if(peerName.isNotEmpty())peerName else "GDAP · Panggilan aktif").setContentText(text).setContentIntent(open).setVisibility(Notification.VISIBILITY_PRIVATE).setOngoing(!ended).setAutoCancel(ended).setOnlyAlertOnce(true).setCategory(Notification.CATEGORY_CALL)
+        if(!ended&&Build.VERSION.SDK_INT>=31){
             val person=Person.Builder().setName(if(peerName.isNotEmpty())peerName else "Panggilan GDAP").setImportant(true).build()
             builder.setStyle(Notification.CallStyle.forOngoingCall(person,actionIntent("END")))
-        }else builder.addAction(Notification.Action.Builder(null,"Tutup panggilan",actionIntent("END")).build())
-        if(everConnected&&!mediaReconnecting&&(liveState=="active"||liveState=="reconnecting"))builder.addAction(Notification.Action.Builder(null,if(liveMuted)"Aktifkan mikrofon" else "Senyapkan",actionIntent("MUTE")).build())
+        }else if(!ended)builder.addAction(Notification.Action.Builder(null,"Tutup panggilan",actionIntent("END")).build())
+        if(!ended&&everConnected&&!mediaReconnecting&&(liveState=="active"||liveState=="reconnecting"))builder.addAction(Notification.Action.Builder(null,if(liveMuted)"Aktifkan mikrofon" else "Senyapkan",actionIntent("MUTE")).build())
         return builder.build()
     }
     private fun publish(message: String="") {
@@ -201,11 +203,14 @@ class VoiceCallService : Service() {
         VoiceRoomService.callPriority("call:"+callId,false)
         // Capture the call route first; microphone/room are closed before local playback.
         if(playEnd)CallEndTone.play(applicationContext,output)
-        liveState="ended";liveMuted=false;publish(message)
+        liveState="ended";liveMuted=false;terminalMessage=message
+        getSystemService(NotificationManager::class.java).notify(NOTIFICATION,notification())
+        sendBroadcast(Intent(STATE_EVENT).setPackage(packageName).putExtra("state",snapshot().put("message",message).toString()))
         if(wake?.isHeld==true)wake?.release();wake=null
         val token=sessionToken;val id=callId;val endLeg=ownsLeg
         sessionToken="";sessionTag="";peerName="";scope.cancel()
-        stopForeground(STOP_FOREGROUND_REMOVE);stopSelf()
+        val endedNormally=message=="Panggilan ditutup."||message=="Panggilan sudah berakhir."
+        stopForeground(if(endedNormally)STOP_FOREGROUND_REMOVE else STOP_FOREGROUND_DETACH);stopSelf()
         if(endLeg&&token.isNotEmpty()) {
             val worker=Executors.newSingleThreadExecutor()
             worker.execute{try{ApiClient.call(JSONObject().put("action","voice_end").put("token",token).put("callId",id))}catch(_: Exception){}finally{worker.shutdown()}}

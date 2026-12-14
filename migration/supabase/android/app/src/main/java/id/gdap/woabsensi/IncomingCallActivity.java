@@ -17,7 +17,7 @@ public final class IncomingCallActivity extends Activity {
     private final ExecutorService network=Executors.newSingleThreadExecutor();
     private String id="",tag="";
     private long expires;
-    private boolean visible,busy,answering,verified,answerRequested,joined,closed;
+    private boolean visible,busy,answering,verified,answerRequested,joined,closed,audioFailureNotified;
     private TextView caller,notice,countdown;
     private Button accept,reject,open;
     private static final int MICROPHONE=31;
@@ -74,7 +74,11 @@ public final class IncomingCallActivity extends Activity {
         busy=true;final JSONObject session=new SessionStore(this).read();
         network.execute(()->{try{
             JSONObject result=ApiClient.call(new JSONObject().put("action","voice_inspect").put("token",session.optString("token")).put("callId",id)).getJSONObject("data");
-            handler.post(()->{busy=false;if(closed||joined||!visible)return;if(!validPending()||!"incoming".equals(result.optString("direction"))||!"ringing".equals(result.optString("state"))||!result.optBoolean("canControl")){finish();return;}
+            handler.post(()->{busy=false;if(closed||joined||!visible)return;
+                String state=result.optString("state"),direction=result.optString("direction"),resultId=result.optString("id");
+                boolean terminal="ended".equals(state)||"declined".equals(state)||"cancelled".equals(state)||"missed".equals(state)||"completed".equals(state)||"expired".equals(state);
+                if(terminal||"outgoing".equals(direction)||(!resultId.isEmpty()&&!resultId.equals(id))){finish();return;}
+                if(!validPending()||!"ringing".equals(state)||(!direction.isEmpty()&&!"incoming".equals(direction))||!result.optBoolean("canControl")){notice.setText("Panggilan masih diperiksa. Tunggu sebentar…");return;}
                 verified=true;JSONObject peer=result.optJSONObject("peer");if(peer!=null)caller.setText(peer.optString("name","Rekan GDAP"));notice.setText("Panggilan suara masuk. Pilih Terima atau Tolak.");accept.setEnabled(true);if(answerRequested)answer();});
         }catch(Exception unavailable){handler.post(()->{busy=false;verified=false;if(!closed){accept.setEnabled(false);notice.setText("Status panggilan belum dapat diperiksa. Periksa internet.");}});}});
     }
@@ -97,13 +101,24 @@ public final class IncomingCallActivity extends Activity {
     }
     private void completeAnswer(JSONObject result,JSONObject session){
         busy=false;answering=false;
-        if(!id.equals(result.optString("id"))||!"incoming".equals(result.optString("direction"))||!"accepted".equals(result.optString("state"))||!result.optBoolean("canControl")){if(!closed)finish();return;}
+        String resultId=result.optString("id");if((!resultId.isEmpty()&&!resultId.equals(id))||(!result.optString("direction").isEmpty()&&!"incoming".equals(result.optString("direction")))||!"accepted".equals(result.optString("state"))||!result.optBoolean("canControl")){if(!closed)finish();return;}
         if(closed||!visible||!sameSession()){endAbandoned(session);return;}
-        CallPush.dismiss(this,id,tag,expires);
         String permit=NativeVoicePermit.issue(id,tag,SystemClock.elapsedRealtime());
         String peerLabel=caller==null?"":caller.getText().toString();
-        try{Intent joinIntent=new Intent(this,VoiceCallService.class).setAction("JOIN").putExtra("callId",id).putExtra("permit",permit).putExtra("gdapCallerName","Panggilan suara masuk".equals(peerLabel)?"":peerLabel);if(android.os.Build.VERSION.SDK_INT>=26)startForegroundService(joinIntent);else startService(joinIntent);joined=true;reject.setEnabled(true);notice.setText("Menyiapkan audioâ€¦");refreshAudio();}
-        catch(Exception unavailable){NativeVoicePermit.clear();endAbandoned(session);notice.setText("Audio belum dapat dimulai. Buka GDAP dan periksa izin mikrofon.");finish();}
+        try{Intent joinIntent=new Intent(this,VoiceCallService.class).setAction("JOIN").putExtra("callId",id).putExtra("permit",permit).putExtra("gdapCallerName","Panggilan suara masuk".equals(peerLabel)?"":peerLabel);if(android.os.Build.VERSION.SDK_INT>=26)startForegroundService(joinIntent);else startService(joinIntent);joined=true;CallPush.dismiss(this,id,tag,expires);reject.setEnabled(true);notice.setText("Menyiapkan audioâ€¦");refreshAudio();}
+        catch(Exception unavailable){NativeVoicePermit.clear();endAbandoned(session);CallPush.dismiss(this,id,tag,expires);joined=true;accept.setEnabled(false);reject.setEnabled(true);reject.setText("Tutup");reject.setOnClickListener(v->finish());notice.setText("Audio gagal dimulai. Periksa izin mikrofon, notifikasi panggilan, dan pengaturan baterai GDAP. Layar ini tetap terbuka agar kendalanya terlihat.");countdown.setText("Panggilan belum tersambung");showAudioFailureNotification(peerLabel);}
+    }
+    private void showAudioFailureNotification(String peerLabel){
+        if(audioFailureNotified||!CallPush.notificationsAllowed(this))return;
+        audioFailureNotified=true;
+        CallPush.channel(this);
+        Intent open=new Intent(this,MainActivity.class).putExtra("gdapCallAudioFailure",true);
+        PendingIntent content=PendingIntent.getActivity(this,3,open,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
+        Notification.Builder builder=Build.VERSION.SDK_INT>=26?new Notification.Builder(this,CallPush.CHANNEL):new Notification.Builder(this).setPriority(Notification.PRIORITY_HIGH);
+        Notification notification=builder.setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(peerLabel.isEmpty()?"Telepon GDAP":peerLabel).setContentText("Audio gagal dimulai. Ketuk untuk melihat kendala.")
+            .setContentIntent(content).setCategory(Notification.CATEGORY_CALL).setAutoCancel(true).setOnlyAlertOnce(true).build();
+        getSystemService(NotificationManager.class).notify("gdap-call-failed-"+id,3,notification);
     }
     private void endAbandoned(JSONObject session){
         // The user left during acceptance; release only the session that accepted this leg.
@@ -121,7 +136,8 @@ public final class IncomingCallActivity extends Activity {
         JSONObject state=VoiceCallService.snapshot();if(!id.equals(state.optString("id")))return;
         String value=state.optString("state");
         if("ended".equals(value)){
-            notice.setText(state.optString("message","Audio panggilan tidak dapat dimulai. Periksa izin mikrofon dan notifikasi."));
+            String message=state.optString("message","Audio panggilan tidak dapat dimulai. Periksa izin mikrofon dan notifikasi.");notice.setText(message);
+            if(!"Panggilan ditutup.".equals(message)&&!"Panggilan sudah berakhir.".equals(message))showAudioFailureNotification(caller==null?"":caller.getText().toString());
             countdown.setText("Panggilan belum tersambung");accept.setEnabled(false);reject.setText("Tutup");
             reject.setOnClickListener(v->finish());return;
         }

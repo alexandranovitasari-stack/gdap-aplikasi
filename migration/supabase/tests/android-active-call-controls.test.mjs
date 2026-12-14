@@ -21,3 +21,11 @@ test('native ongoing call notification keeps safe controls during reconnect', ()
   assert.match(service, /everConnected&&!mediaReconnecting&&\(liveState=="active"\|\|liveState=="reconnecting"\)/);
   assert.match(service, /if\(closing\|\|muteBusy\|\|!everConnected\|\|mediaReconnecting/);
 });
+
+test('unexpected audio shutdown keeps a notification with the reason and a route back to GDAP', () => {
+  assert.match(service, /private var terminalMessage = ""/);
+  assert.match(service, /putExtra\(if\(ended\)"gdapCallAudioFailure" else "gdapVoiceControls",true\)/);
+  assert.match(service, /setOngoing\(!ended\)\.setAutoCancel\(ended\)/);
+  assert.match(service, /notify\(NOTIFICATION,notification\(\)\)/);
+  assert.match(service, /STOP_FOREGROUND_DETACH/);
+});

@@ -75,7 +75,7 @@ final class CallPush {
         Intent answer=new Intent(launch).setAction("id.gdap.ANSWER_CALL");
         Intent reject=new Intent(context,CallActionReceiver.class).setAction("id.gdap.DECLINE_CALL").setData(Uri.parse("gdapmigration://decline/"+id)).putExtra("gdapCall",id).putExtra("gdapCallTag",tag).putExtra("gdapCallExpires",expires);
         PendingIntent open=PendingIntent.getActivity(context,0,launch,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE),accept=PendingIntent.getActivity(context,0,answer,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE),decline=PendingIntent.getBroadcast(context,0,reject,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
-        var builder=(Build.VERSION.SDK_INT>=26?new Notification.Builder(context,CHANNEL):new Notification.Builder(context).setPriority(Notification.PRIORITY_MAX)).setSmallIcon(R.drawable.ic_notification).setContentTitle(caller).setContentText("Panggilan suara masuk").setContentIntent(open).setCategory(Notification.CATEGORY_CALL).setVisibility(Notification.VISIBILITY_PUBLIC).setOnlyAlertOnce(true).setOngoing(true).setAutoCancel(false);if(Build.VERSION.SDK_INT>=26)builder.setTimeoutAfter(Math.min(45000,expires-now));
+        var builder=(Build.VERSION.SDK_INT>=26?new Notification.Builder(context,CHANNEL):new Notification.Builder(context).setPriority(Notification.PRIORITY_MAX)).setSmallIcon(R.drawable.ic_notification).setContentTitle(caller).setContentText("Panggilan suara masuk").setContentIntent(open).setCategory(Notification.CATEGORY_CALL).setVisibility(Notification.VISIBILITY_PUBLIC).setOnlyAlertOnce(true).setOngoing(true).setAutoCancel(false);if(Build.VERSION.SDK_INT>=26)builder.setTimeoutAfter(Math.max(1000,Math.min(45000,expires-now)));
         if(Build.VERSION.SDK_INT>=31)builder.setStyle(Notification.CallStyle.forIncomingCall(new Person.Builder().setName(caller).setImportant(true).build(),decline,accept));
         else builder.addAction(new Notification.Action.Builder(null,"Tolak",decline).build()).addAction(new Notification.Action.Builder(null,"Terima",accept).build());
         var manager=context.getSystemService(NotificationManager.class);
@@ -83,7 +83,7 @@ final class CallPush {
         // Android presents the call UI; FCM never directly starts audio or an activity.
         Notification notification=builder.build();notification.flags|=Notification.FLAG_INSISTENT;
         manager.notify("gdap-call-"+id,2,notification);
-        android.util.Log.i("GdapCallPush","ring_posted ttlMs="+Math.min(45000,expires-now));
+        android.util.Log.i("GdapCallPush","ring_posted ttlMs="+Math.max(1000,Math.min(45000,expires-now)));
     }
     static void cancel(Context context,String id){VoiceRoomService.callPriority("ring:"+id,false);context.getSystemService(NotificationManager.class).cancel("gdap-call-"+id,2);}
     static void dismiss(Context context,String id,String tag,long expires){android.util.Log.i("GdapCallPush","user_action_dismiss");context.getSharedPreferences("voice_push",Context.MODE_PRIVATE).edit().putLong(tag+"|"+id,expires+60000).apply();cancel(context,id);}

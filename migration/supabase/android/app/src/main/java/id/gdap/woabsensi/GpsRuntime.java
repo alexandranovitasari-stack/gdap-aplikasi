@@ -37,7 +37,7 @@ final class GpsRuntime {
     }
     static boolean deviceReady(Context context,JSONObject session) {
         return SessionStore.canTrack(session) && session.optBoolean("gpsConsent") && !stoppedByUser(context)
-            && locationPermission(context) && notificationPermission(context) && locationEnabled(context);
+            && locationPermission(context) && locationEnabled(context);
     }
     static void publish(Context context,JSONObject session) {
         try {
@@ -51,7 +51,7 @@ final class GpsRuntime {
         if(AndroidRolePolicy.trackingExempt(session.optString("role")))return true;
         try {
             var state=context.getSharedPreferences("gps_runtime",Context.MODE_PRIVATE);
-            return GpsAccessGate.allowed(!SessionStore.canTrack(session),session.optBoolean("gpsConsent"),locationPermission(context),notificationPermission(context),
+            return GpsAccessGate.allowed(!SessionStore.canTrack(session),session.optBoolean("gpsConsent"),locationPermission(context),
                 locationEnabled(context),stoppedByUser(context),fingerprint(session.optString("token")).equals(state.getString("session","")),state.getLong("readyAt",0),SystemClock.elapsedRealtime());
         }catch(Exception invalid){return false;}
     }

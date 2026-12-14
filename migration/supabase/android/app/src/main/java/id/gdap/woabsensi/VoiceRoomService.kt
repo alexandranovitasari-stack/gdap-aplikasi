@@ -248,7 +248,8 @@ class VoiceRoomService : Service() {
                 val joinInput=JSONObject().put("roomId",roomId).put("requestId",requestId)
                 if(walkieMode)joinInput.put("protocol",3)
                 val grant=api("join",joinInput)
-                if(grant.optString("serverUrl")!="wss://gdap-team-dev-enwiygsx.livekit.cloud"||
+                val serverUrl=grant.optString("serverUrl")
+                if(!serverUrl.startsWith("wss://")||!serverUrl.endsWith(".livekit.cloud")||
                     grant.optString("token").length !in 20..8192)throw IllegalStateException("Token audio belum tersedia.")
                 if(walkieMode&&(grant.optInt("protocol")!=3||!grant.optBoolean("canPublish")||grant.optBoolean("canPublishCamera")||!grant.optBoolean("canTalk")))throw IllegalStateException("Perbarui APK untuk Walkie Talkie bicara langsung.")
                 ownsSeat=true;lastServer=SystemClock.elapsedRealtime()

@@ -24,7 +24,7 @@ public class NativeVoicePolicyTest {
   if(NativeVoiceRoomPolicy.join(roomJoin,"https://evil.example/",base,true,true,true,true)!=null)throw new AssertionError("room join rejects untrusted page");checks++;
   NativeVoiceRoomPolicy.Command talk=NativeVoiceRoomPolicy.command("gdapmigration://voice-room/talk-on?roomId="+id,base,base,true,true,true,true);
   if(talk==null||!"talk-on".equals(talk.action)||!id.equals(talk.roomId))throw new AssertionError("valid PTT start");checks++;
-  if(NativeVoiceRoomPolicy.command("gdapmigration://voice-room/talk-on?roomId="+id,base,base,true,false,true,true)!=null)throw new AssertionError("PTT start requires gesture");checks++;
+  if(NativeVoiceRoomPolicy.command("gdapmigration://voice-room/talk-on?roomId="+id,base,base,true,false,true,true)==null)throw new AssertionError("WebView PTT navigation may lack gesture flag");checks++;
   if(NativeVoiceRoomPolicy.command("gdapmigration://voice-room/talk-off?roomId="+id,base,base,true,false,true,true)==null)throw new AssertionError("safe PTT release");checks++;
   if(NativeVoiceRoomPolicy.command("gdapmigration://voice-room/talk-on?roomId="+id+"&enabled=false",base,base,true,true,true,true)!=null)throw new AssertionError("PTT rejects extra input");checks++;
   String roomProof=NativeVoiceRoomPermit.issue(id,req,tag,1000);
