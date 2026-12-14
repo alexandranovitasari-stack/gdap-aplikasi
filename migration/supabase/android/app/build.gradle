@@ -4,17 +4,17 @@ android {
     compileSdk 37
     defaultConfig {
         applicationId 'id.gdap.woabsensi.dev'
-        minSdk 26
+        minSdk 24
         targetSdk 36
-        versionCode 43
-        versionName '0.9.29-supabase-dev'
+        versionCode 44
+        versionName '0.9.30-supabase-dev'
         def endpoint = providers.gradleProperty('woApiUrl').getOrElse('')
         buildConfigField 'String', 'API_URL', '"' + endpoint.replace('\\','\\\\').replace('"','\\"') + '"'
         def webEndpoint = providers.gradleProperty('woWebUrl').getOrElse('')
         buildConfigField 'String', 'WEB_URL', '"' + webEndpoint.replace('\\','\\\\').replace('"','\\"') + '"'
     }
     // DEV-only distribution: keep the existing tester certificate for in-place updates.
-    buildTypes { release { signingConfig signingConfigs.debug } }
+    buildTypes { release { debuggable false; signingConfig signingConfigs.debug } }
     buildFeatures { buildConfig = true }
     splits { abi { enable true; reset(); include 'armeabi-v7a','arm64-v8a','x86','x86_64'; universalApk true } }
     packaging { jniLibs { useLegacyPackaging true } }

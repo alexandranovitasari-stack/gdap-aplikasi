@@ -102,7 +102,7 @@ public final class IncomingCallActivity extends Activity {
         CallPush.dismiss(this,id,tag,expires);
         String permit=NativeVoicePermit.issue(id,tag,SystemClock.elapsedRealtime());
         String peerLabel=caller==null?"":caller.getText().toString();
-        try{startForegroundService(new Intent(this,VoiceCallService.class).setAction("JOIN").putExtra("callId",id).putExtra("permit",permit).putExtra("gdapCallerName","Panggilan suara masuk".equals(peerLabel)?"":peerLabel));joined=true;reject.setEnabled(true);notice.setText("Menyiapkan audioâ€¦");refreshAudio();}
+        try{Intent joinIntent=new Intent(this,VoiceCallService.class).setAction("JOIN").putExtra("callId",id).putExtra("permit",permit).putExtra("gdapCallerName","Panggilan suara masuk".equals(peerLabel)?"":peerLabel);if(android.os.Build.VERSION.SDK_INT>=26)startForegroundService(joinIntent);else startService(joinIntent);joined=true;reject.setEnabled(true);notice.setText("Menyiapkan audioâ€¦");refreshAudio();}
         catch(Exception unavailable){NativeVoicePermit.clear();endAbandoned(session);notice.setText("Audio belum dapat dimulai. Buka GDAP dan periksa izin mikrofon.");finish();}
     }
     private void endAbandoned(JSONObject session){

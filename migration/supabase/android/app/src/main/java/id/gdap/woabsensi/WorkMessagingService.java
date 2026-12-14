@@ -15,7 +15,7 @@ public final class WorkMessagingService extends FirebaseMessagingService {
         WorkPush.channel(this);
         Intent intent=new Intent(this,MainActivity.class).putExtra("gdapInbox","1").addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent open=PendingIntent.getActivity(this,0,intent,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
-        Notification notification=new Notification.Builder(this,WorkPush.CHANNEL)
+        Notification notification=(android.os.Build.VERSION.SDK_INT>=26?new Notification.Builder(this,WorkPush.CHANNEL):new Notification.Builder(this).setPriority(Notification.PRIORITY_HIGH))
             .setSmallIcon(R.drawable.ic_notification).setContentTitle("GDAP Workspace")
             .setContentText("Ada pembaruan pekerjaan. Buka GDAP untuk melihat detail.")
             .setContentIntent(open).setAutoCancel(true).setVisibility(Notification.VISIBILITY_PRIVATE).build();

@@ -196,6 +196,18 @@ public class MainActivity extends Activity {
             });
         }catch(Exception e){showGate(e.getMessage());button("Login kembali",v->openWebLogin());}
     }
+    private void maybeRequestBatteryExemption(){
+        if(Build.VERSION.SDK_INT<23||!visible||isFinishing()||isDestroyed())return;
+        PowerManager power=(PowerManager)getSystemService(POWER_SERVICE);
+        if(power==null||power.isIgnoringBatteryOptimizations(getPackageName()))return;
+        var prefs=getSharedPreferences("battery_prompt",MODE_PRIVATE);
+        if(prefs.getBoolean("asked",false))return;
+        prefs.edit().putBoolean("asked",true).apply();
+        new AlertDialog.Builder(this).setTitle("Tetap online di latar belakang")
+            .setMessage("GDAP perlu berjalan di latar belakang untuk GPS, panggilan, dan Walkie Talkie. Izinkan pengecualian baterai agar layanan tidak dihentikan sistem HP. Di sebagian HP (OPPO, Vivo, Xiaomi, Realme, Samsung), aktifkan juga autostart GDAP dan setel baterai ke Tidak dibatasi.")
+            .setPositiveButton("Izinkan",(dialog,which)->{try{startActivity(new Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,Uri.parse("package:"+getPackageName())));}catch(Exception ignored){}})
+            .setNegativeButton("Nanti",null).show();
+    }
     private void openWork(){
         JSONObject current=sessions.read();if(current==null){openWebLogin();return;}
         if(SessionStore.canTrack(current)&&!GpsRuntime.ready(this,current))return;
@@ -210,7 +222,7 @@ public class MainActivity extends Activity {
                     openingWork=false;if(!visible)return;
                     JSONObject latest=sessions.read();if(latest==null||!latest.optString("token").equals(current.optString("token")))return;
                     if(SessionStore.canTrack(latest)&&!GpsRuntime.ready(this,latest)){showGate("GPS belum siap. Aktifkan kembali untuk melanjutkan.");return;}
-                    WorkPush.sync(this);requestWorkNotificationPermission();showWeb(BuildConfig.WEB_URL+(inboxRequested?"?gdap_inbox=1":"")+"#gdap_android="+ticket+"&embedded=1","WORK");inboxRequested=false;
+                    WorkPush.sync(this);requestWorkNotificationPermission();maybeRequestBatteryExemption();showWeb(BuildConfig.WEB_URL+(inboxRequested?"?gdap_inbox=1":"")+"#gdap_android="+ticket+"&embedded=1","WORK");inboxRequested=false;
                 });
             }catch(Exception e){runOnUiThread(()->{if(flow!=generation||isFinishing()||isDestroyed())return;openingWork=false;nextWorkAttempt=SystemClock.elapsedRealtime()+5000;
                 if(e instanceof ApiClient.RejectedSession){stopService(new Intent(this,TrackingService.class));sessions.clear();GpsRuntime.stop(this,false);openWebLogin();}
@@ -222,7 +234,9 @@ public class MainActivity extends Activity {
         disposeWeb();screen=mode;LinearLayout outer=root();outer.addView(WorkspaceTheme.header(this,"WORK".equals(mode)&&sessions.read()!=null,v->qrLogin.scan(),v->confirmLogout()));
         status=WorkspaceTheme.notice(this,"Memuat ruang kerja…");outer.addView(status);
         ProgressBar progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);progress.setProgressTintList(android.content.res.ColorStateList.valueOf(WorkspaceTheme.CYAN));outer.addView(progress,new LinearLayout.LayoutParams(-1,WorkspaceTheme.dp(this,2)));
-        web=new WebView(this);outer.addView(web,new LinearLayout.LayoutParams(-1,0,1));
+        if(Build.VERSION.SDK_INT>=29&&WebView.getCurrentWebViewPackage()==null){status.setText("Android System WebView tidak tersedia atau dinonaktifkan pada perangkat ini. Perbarui atau aktifkan WebView/Chrome di Play Store, lalu coba lagi.");return;}
+        try{web=new WebView(this);}catch(Exception unavailable){status.setText("WebView tidak dapat dibuka pada perangkat ini. Perbarui Android System WebView atau Chrome, lalu coba lagi.");return;}
+        outer.addView(web,new LinearLayout.LayoutParams(-1,0,1));
         WebSettings settings=web.getSettings();settings.setJavaScriptEnabled(true);settings.setDomStorageEnabled(true);settings.setGeolocationEnabled(true);
         settings.setAllowFileAccess(false);settings.setAllowContentAccess(false);settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);settings.setSafeBrowsingEnabled(true);
         settings.setSupportMultipleWindows(false);settings.setJavaScriptCanOpenWindowsAutomatically(false);
@@ -349,13 +363,14 @@ public class MainActivity extends Activity {
         if(!GpsRuntime.notificationPermission(this)&&Build.VERSION.SDK_INT>=33)permissions.add(Manifest.permission.POST_NOTIFICATIONS);
         if(permissions.isEmpty())startNativeVoice();else requestPermissions(permissions.toArray(new String[0]),NATIVE_AUDIO_REQUEST);
     }
+    private void startAudioService(Intent intent){if(Build.VERSION.SDK_INT>=26)startForegroundService(intent);else startService(intent);}
     private void startNativeVoice(){
         String id=nativeAudioCall;nativeAudioCall="";
         if(!visible||sessions.read()==null||!CallPushPolicy.validId(id)||!nativeAudioTag.equals(CallPush.sessionTag(sessions.read()))||checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=android.content.pm.PackageManager.PERMISSION_GRANTED||!GpsRuntime.notificationPermission(this)){
             publishNativeVoice();if(visible)new AlertDialog.Builder(this).setMessage("Izinkan mikrofon dan notifikasi untuk menyambungkan audio. Mikrofon belum aktif.").setPositiveButton("OK",null).show();return;
         }
         String permit=NativeVoicePermit.issue(id,nativeAudioTag,SystemClock.elapsedRealtime());
-        try{startForegroundService(new Intent(this,VoiceCallService.class).setAction("JOIN").putExtra("callId",id).putExtra("permit",permit));}
+        try{startAudioService(new Intent(this,VoiceCallService.class).setAction("JOIN").putExtra("callId",id).putExtra("permit",permit));}
         catch(Exception unavailable){NativeVoicePermit.clear();publishNativeVoice();new AlertDialog.Builder(this).setMessage("Layanan audio belum dapat dimulai. Buka ulang Pusat Komando dan coba lagi.").setPositiveButton("OK",null).show();}
     }
     private void nativeVoiceCommand(String action){
@@ -395,7 +410,7 @@ public class MainActivity extends Activity {
             return;
         }
         String permit=NativeVoiceRoomPermit.issue(id,request,tag,SystemClock.elapsedRealtime());
-        try{startForegroundService(new Intent(this,VoiceRoomService.class).setAction("JOIN").putExtra("roomId",id).putExtra("requestId",request).putExtra("title",title).putExtra("walkie",walkie).putExtra("permit",permit));}
+        try{startAudioService(new Intent(this,VoiceRoomService.class).setAction("JOIN").putExtra("roomId",id).putExtra("requestId",request).putExtra("title",title).putExtra("walkie",walkie).putExtra("permit",permit));}
         catch(Exception unavailable){NativeVoiceRoomPermit.clear();nativeVoiceRoomError(id,"Layanan audio belum dapat dimulai. Coba kembali.",walkie);}
     }
     private void nativeVoiceRoomCommand(NativeVoiceRoomPolicy.Command command){
@@ -448,7 +463,7 @@ public class MainActivity extends Activity {
         if(!GpsRuntime.locationPermission(this)||!GpsRuntime.notificationPermission(this)){status.setText("Izinkan lokasi dan notifikasi untuk membuka halaman kerja.");return;}
         if(!GpsRuntime.locationEnabled(this)){status.setText("Lokasi HP belum aktif. Aktifkan melalui Pengaturan lokasi HP.");return;}
         if(!GpsRuntime.deviceReady(this,current))return;
-        try{lastStart=SystemClock.elapsedRealtime();startForegroundService(new Intent(this,TrackingService.class));status.setText("Menyiapkan layanan GPS…");}
+        try{lastStart=SystemClock.elapsedRealtime();startAudioService(new Intent(this,TrackingService.class));status.setText("Menyiapkan layanan GPS…");}
         catch(Exception e){status.setText("Layanan GPS belum dapat dimulai. Silakan coba kembali.");}
     }
     @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] results){

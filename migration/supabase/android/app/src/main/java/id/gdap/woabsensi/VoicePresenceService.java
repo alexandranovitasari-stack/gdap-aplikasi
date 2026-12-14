@@ -51,8 +51,8 @@ public final class VoicePresenceService extends Service {
         if(intent!=null&&"STOP".equals(intent.getAction())){stopSelf();return START_NOT_STICKY;}
         if(sessions.read()==null){stopSelf();return START_NOT_STICKY;}
         NotificationManager manager=(NotificationManager)getSystemService(NOTIFICATION_SERVICE);
-        manager.createNotificationChannel(new NotificationChannel(CHANNEL,"Kesiapan telepon GDAP",NotificationManager.IMPORTANCE_LOW));
-        Notification notification=new Notification.Builder(this,CHANNEL).setSmallIcon(R.drawable.ic_notification)
+        if(Build.VERSION.SDK_INT>=26)manager.createNotificationChannel(new NotificationChannel(CHANNEL,"Kesiapan telepon GDAP",NotificationManager.IMPORTANCE_LOW));
+        Notification notification=(Build.VERSION.SDK_INT>=26?new Notification.Builder(this,CHANNEL):new Notification.Builder(this).setPriority(Notification.PRIORITY_LOW)).setSmallIcon(R.drawable.ic_notification)
             .setContentTitle("GDAP siap menerima telepon").setContentText("Tetap online saat aplikasi di latar belakang")
             .setOngoing(true).setOnlyAlertOnce(true).build();
         if(Build.VERSION.SDK_INT>=34)startForeground(NOTIFICATION,notification,ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);

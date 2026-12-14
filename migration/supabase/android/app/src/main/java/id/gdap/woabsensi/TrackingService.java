@@ -48,7 +48,7 @@ public class TrackingService extends Service implements LocationListener {
         boolean permitted = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED || checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
         if (!permitted || !GpsRuntime.deviceReady(this,sessions.read())) { stopSelf(); return START_NOT_STICKY; }
         NotificationManager manager = (NotificationManager)getSystemService(NOTIFICATION_SERVICE);
-        manager.createNotificationChannel(new NotificationChannel(CHANNEL,"Pelacakan lokasi",NotificationManager.IMPORTANCE_LOW));
+        if (Build.VERSION.SDK_INT >= 26) manager.createNotificationChannel(new NotificationChannel(CHANNEL,"Pelacakan lokasi",NotificationManager.IMPORTANCE_LOW));
         Notification initial = notification("Memeriksa status absensi. Sensor GPS belum aktif.");
         if (Build.VERSION.SDK_INT >= 29) startForeground(NOTIFICATION,initial,ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION); else startForeground(NOTIFICATION,initial);
         if (!started) {
@@ -101,7 +101,7 @@ public class TrackingService extends Service implements LocationListener {
     }
     private Notification notification(String message) {
         PendingIntent open = PendingIntent.getActivity(this,1,new Intent(this,MainActivity.class),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
-        return new Notification.Builder(this,CHANNEL).setSmallIcon(R.drawable.ic_notification)
+        return (Build.VERSION.SDK_INT>=26?new Notification.Builder(this,CHANNEL):new Notification.Builder(this).setPriority(Notification.PRIORITY_LOW)).setSmallIcon(R.drawable.ic_notification)
             .setContentTitle("GDAP Workspace · GPS").setContentText("Lokasi Maps").setStyle(new Notification.BigTextStyle().bigText("Lokasi Maps\n" + message))
             .setContentIntent(open).setOngoing(true).setOnlyAlertOnce(true).addAction(new Notification.Action.Builder(null,"Buka GDAP",open).build()).build();
     }

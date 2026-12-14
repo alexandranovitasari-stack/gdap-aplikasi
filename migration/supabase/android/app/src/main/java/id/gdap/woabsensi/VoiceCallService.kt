@@ -77,9 +77,11 @@ class VoiceCallService : Service() {
         startedAt=SystemClock.elapsedRealtime();lastServer=startedAt
         liveId=id;liveState="connecting";liveMuted=false
         val manager=getSystemService(NotificationManager::class.java)
-        val channel=NotificationChannel(CHANNEL,"Audio panggilan aktif",NotificationManager.IMPORTANCE_LOW)
-        channel.setSound(null,null);channel.lockscreenVisibility=Notification.VISIBILITY_PRIVATE
-        manager.createNotificationChannel(channel)
+        if(Build.VERSION.SDK_INT>=26){
+            val channel=NotificationChannel(CHANNEL,"Audio panggilan aktif",NotificationManager.IMPORTANCE_LOW)
+            channel.setSound(null,null);channel.lockscreenVisibility=Notification.VISIBILITY_PRIVATE
+            manager.createNotificationChannel(channel)
+        }
         try {
             if(Build.VERSION.SDK_INT>=30)startForeground(NOTIFICATION,notification(),ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
             else startForeground(NOTIFICATION,notification())
@@ -153,7 +155,7 @@ class VoiceCallService : Service() {
     private fun notification(): Notification {
         val open=PendingIntent.getActivity(this,7002,Intent(this,MainActivity::class.java).putExtra("gdapVoiceControls",true).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val text=when(liveState){"active"->if(liveMuted)"Mikrofon disenyapkan." else "Mikrofon aktif. Audio panggilan berjalan.";"reconnecting"->"Menyambungkan kembali audio…";else->"Menyiapkan sambungan audio…"}
-        val builder=Notification.Builder(this,CHANNEL).setSmallIcon(R.drawable.ic_notification).setContentTitle(if(peerName.isNotEmpty())peerName else "GDAP · Panggilan aktif").setContentText(text).setContentIntent(open).setVisibility(Notification.VISIBILITY_PRIVATE).setOngoing(true).setOnlyAlertOnce(true).setCategory(Notification.CATEGORY_CALL)
+        val builder=(if(Build.VERSION.SDK_INT>=26)Notification.Builder(this,CHANNEL)else Notification.Builder(this).setPriority(Notification.PRIORITY_LOW)).setSmallIcon(R.drawable.ic_notification).setContentTitle(if(peerName.isNotEmpty())peerName else "GDAP · Panggilan aktif").setContentText(text).setContentIntent(open).setVisibility(Notification.VISIBILITY_PRIVATE).setOngoing(true).setOnlyAlertOnce(true).setCategory(Notification.CATEGORY_CALL)
         if(liveState=="active")builder.addAction(Notification.Action.Builder(null,if(liveMuted)"Aktifkan mikrofon" else "Senyapkan",actionIntent("MUTE")).build())
         return builder.addAction(Notification.Action.Builder(null,"Tutup panggilan",actionIntent("END")).build()).build()
     }

@@ -15,6 +15,7 @@ final class WorkPush {
     private static boolean pending;
     private static long nextAttempt;
     static void channel(Context context){
+        if(android.os.Build.VERSION.SDK_INT<26)return;
         var manager=context.getSystemService(NotificationManager.class);
         if(manager.getNotificationChannel(CHANNEL)!=null)return;
         NotificationChannel previous=manager.getNotificationChannel(LEGACY_CHANNEL);
@@ -73,7 +74,7 @@ final class WorkPush {
         CallPush.clear(context);
         context.getSharedPreferences("work_push",Context.MODE_PRIVATE).edit().remove("registered").remove("registeredAt").apply();
         var manager=context.getSystemService(NotificationManager.class);
-        for(var item:manager.getActiveNotifications())if(CHANNEL.equals(item.getNotification().getChannelId())||LEGACY_CHANNEL.equals(item.getNotification().getChannelId()))manager.cancel(item.getTag(),item.getId());
+        for(var item:manager.getActiveNotifications())if(android.os.Build.VERSION.SDK_INT>=26?(CHANNEL.equals(item.getNotification().getChannelId())||LEGACY_CHANNEL.equals(item.getNotification().getChannelId())):item.getTag()!=null&&item.getTag().startsWith("gdap-work-"))manager.cancel(item.getTag(),item.getId());
         synchronized(WorkPush.class){nextAttempt=0;}
     }
 }

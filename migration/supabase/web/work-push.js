@@ -48,9 +48,12 @@
   const action=doc.createElement(root.GDAP_ANDROID_SHELL?.embedded?'a':'button');action.className='btn btn-outline-primary';
   const note=doc.createElement('p');note.className='small text-muted mt-3 mb-0';
   if(root.GDAP_ANDROID_SHELL?.embedded){action.href='gdapmigration://notifications';action.textContent='Atur suara & notifikasi HP';note.textContent='Memerlukan APK 0.9.8 atau lebih baru. Pilihan senyap dan nada yang pernah diubah tetap dihormati. Volume dan mode Jangan Ganggu mengikuti Android. Notifikasi GPS tetap terpisah.';}
-  else{action.type='button';action.textContent='Atur notifikasi browser';action.addEventListener('click',()=>root.GDAP_INBOX?.open());note.textContent='Nada notifikasi di luar halaman mengikuti browser dan sistem operasi. Contoh GDAP Connect di atas tidak mengganti suara sistem browser.';}
+   else{action.type='button';action.textContent='Atur notifikasi browser';action.addEventListener('click',()=>root.GDAP_INBOX?.open());note.textContent='Nada notifikasi di luar halaman mengikuti browser dan sistem operasi. Contoh GDAP Connect di atas tidak mengganti suara sistem browser.';}
+   note.textContent+=' Di HP OPPO, Vivo, Realme, Xiaomi, atau Samsung, aktifkan juga autostart GDAP dan setel baterai ke “Tidak dibatasi” agar tetap online di latar belakang.';
   const download=doc.createElement('a');download.href='./gdap-connect.wav';download.download='GDAP-Connect.wav';download.className='btn btn-outline-secondary';download.textContent='Unduh nada';
-  actions.append(action,download);box.append(title,description,label,audio,actions,note);container.appendChild(box);
+   actions.append(action,download);box.append(title,description,label,audio,actions,note);
+   if(!root.GDAP_ANDROID_SHELL?.embedded&&/iphone|ipad|ipod/i.test(root.navigator.userAgent||'')&&root.navigator.standalone!==true){const ios=doc.createElement('p');ios.className='small text-muted mt-2 mb-0';ios.textContent='Di iPhone/iPad, GDAP dibuka lewat Safari. Ketuk tombol Bagikan lalu “Tambah ke Layar Utama” agar GDAP terpasang seperti aplikasi; notifikasi push memerlukan iOS 16.4 ke atas dan situs ditambahkan dari Safari.';box.appendChild(ios);}
+   container.appendChild(box);
   audio.addEventListener('play',()=>doc.querySelectorAll('audio').forEach(other=>{if(other!==audio)other.pause();}));
  }
  function attach(container){

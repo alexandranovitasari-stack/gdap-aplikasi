@@ -29,3 +29,16 @@ test('unpublished DEV APK status displays availability without offering stale ar
  assert(texts(container).includes('Pembaruan APK DEV belum diterbitkan.'));
  assert(!texts(container).some(s=>s.includes('Versi tersedia:')));
 });
+test('web is installable on iPhone and Android browsers as a PWA with valid icons',async()=>{
+ const manifest=JSON.parse(await fs.readFile(new URL('web/manifest.webmanifest',root),'utf8'));
+ assert.equal(manifest.display,'standalone');assert.equal(manifest.start_url,'./');assert.equal(manifest.scope,'./');
+ for(const icon of manifest.icons){const bytes=await fs.readFile(new URL('web/'+icon.src.replace(/^\.\//,''),root));assert.equal(bytes.toString('ascii',1,4),'PNG');assert(bytes.length>8000);}
+ const apple=await fs.readFile(new URL('web/apple-touch-icon.png',root));assert.equal(apple.toString('ascii',1,4),'PNG');
+ const index=await fs.readFile(new URL('web/index.html',root),'utf8');
+ assert.match(index,/rel="manifest" href="\.\/manifest\.webmanifest"/);assert.match(index,/rel="apple-touch-icon"/);
+ assert.match(index,/apple-mobile-web-app-capable/);assert.match(index,/name="theme-color"/);
+ const sourceIndex=await fs.readFile(new URL('app-source/Index.html',root),'utf8');
+ assert.match(sourceIndex,/rel="manifest" href="\.\/manifest\.webmanifest"/);assert.match(sourceIndex,/rel="apple-touch-icon"/);
+ const push=await fs.readFile(new URL('web/work-push.js',root),'utf8');
+ assert.match(push,/Tambah ke Layar Utama/);assert.match(push,/iphone\|ipad\|ipod/i);
+});

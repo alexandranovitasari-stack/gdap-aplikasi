@@ -215,9 +215,11 @@ class VoiceRoomService : Service() {
         try {
             val manager=getSystemService(NotificationManager::class.java)
             val channelId=if(walkieMode)WALKIE_CHANNEL else CHANNEL
-            val channel=NotificationChannel(channelId,if(walkieMode)"Walkie Talkie aktif" else "GDAP audio aktif",if(walkieMode)NotificationManager.IMPORTANCE_HIGH else NotificationManager.IMPORTANCE_LOW)
-            channel.setSound(null,null);channel.lockscreenVisibility=Notification.VISIBILITY_PRIVATE
-            manager.createNotificationChannel(channel)
+            if(Build.VERSION.SDK_INT>=26){
+                val channel=NotificationChannel(channelId,if(walkieMode)"Walkie Talkie aktif" else "GDAP audio aktif",if(walkieMode)NotificationManager.IMPORTANCE_HIGH else NotificationManager.IMPORTANCE_LOW)
+                channel.setSound(null,null);channel.lockscreenVisibility=Notification.VISIBILITY_PRIVATE
+                manager.createNotificationChannel(channel)
+            }
             if(Build.VERSION.SDK_INT>=30)startForeground(NOTIFICATION,notification(),ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
             else startForeground(NOTIFICATION,notification())
             wake=getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"GDAP:VoiceRoom").apply { setReferenceCounted(false);acquire(7200000) }
@@ -560,7 +562,7 @@ class VoiceRoomService : Service() {
             "reconnecting" -> "Menyambungkan kembali audio ruang…"
             else -> "Menyambungkan ke $roomTitle…"
         }
-        val builder=Notification.Builder(this,if(walkieMode)WALKIE_CHANNEL else CHANNEL)
+        val builder=(if(Build.VERSION.SDK_INT>=26)Notification.Builder(this,if(walkieMode)WALKIE_CHANNEL else CHANNEL)else Notification.Builder(this).setPriority(Notification.PRIORITY_LOW))
             .setSmallIcon(R.drawable.ic_notification).setContentTitle(if(walkieMode)"GDAP · Walkie Talkie aktif" else "GDAP · Voice Room")
             .setContentText(text).setContentIntent(open).setVisibility(Notification.VISIBILITY_PRIVATE)
             .setOngoing(true).setOnlyAlertOnce(true).setCategory(Notification.CATEGORY_SERVICE)
