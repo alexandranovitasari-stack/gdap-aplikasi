@@ -66,7 +66,9 @@ public class MainActivity extends Activity {
     private void startVoicePresence(){try{VoicePresenceService.start(this);}catch(Exception ignored){}}
     private void requestWorkNotificationPermission(){
         JSONObject current=sessions.read();
-        if(!visible||current==null||SessionStore.canTrack(current)||workPermissionPrompted||GpsRuntime.notificationPermission(this))return;
+
+
+
         workPermissionPrompted=true;requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},WORK_NOTIFICATION_REQUEST);
     }
     @Override public boolean dispatchKeyEvent(KeyEvent event){
