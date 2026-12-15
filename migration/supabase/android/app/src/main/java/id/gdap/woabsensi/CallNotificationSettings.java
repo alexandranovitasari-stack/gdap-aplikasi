@@ -19,4 +19,12 @@ final class CallNotificationSettings {
             activity.startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,android.net.Uri.parse("package:"+activity.getPackageName())));
         }
     }
+    static void openFullscreen(Activity activity){
+        try{
+            if(Build.VERSION.SDK_INT>=34)activity.startActivity(new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,android.net.Uri.parse("package:"+activity.getPackageName())));
+            else activity.startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,android.net.Uri.parse("package:"+activity.getPackageName())));
+        }catch(Exception unavailable){
+            activity.startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,android.net.Uri.parse("package:"+activity.getPackageName())));
+        }
+    }
 }

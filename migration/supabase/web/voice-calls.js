@@ -15,7 +15,7 @@
   if(root.GDAP_NATIVE_VOICE||busy||(!incoming&&!outgoing)){stopRing();return;}
   if(ringId===active.id||ringExpiredId===active.id||typeof root.Audio!=='function')return;
   stopRing();const id=active.id,run=generation;ringId=id;
-  const until=Date.parse(active.ringUntil),remaining=Number.isFinite(until)?Math.min(45000,until-Date.now()):45000;
+  const until=Date.parse(active.ringUntil),remaining=Number.isFinite(until)?Math.min(90000,until-Date.now()):90000;
   if(remaining<=0){ringExpiredId=id;stopRing();return;}
   ringTimer=root.setTimeout(()=>{ringExpiredId=id;stopRing();},remaining);
   try{ringAudio=new root.Audio('./gdap-connect.wav');ringAudio.loop=true;ringAudio.volume=outgoing?0.35:0.55;ringAudio.play().catch(()=>{if(run===generation&&ringId===id){ringBlocked=true;render();}});}catch{ringBlocked=true;}

@@ -12,6 +12,11 @@ function call(ctx,name,...args){return new Promise((resolve,reject)=>ctx.google.
 test('unconfigured backend fails closed without sending data',async()=>{
  const ctx=setup();await assert.rejects(call(ctx,'prosesLogin','example','test'),e=>e.code==='MIGRATION_NOT_CONFIGURED');
 });
+test('loopback preview derives the RPC endpoint when config.js global is missing',async()=>{
+ let sent;const ctx=setup({},async(url)=>{sent=url;return {ok:true,json:async()=>({ok:true,data:[]})};});
+ ctx.location.href='http://127.0.0.1:4174/';
+ assert.deepEqual(await call(ctx,'getIPAM'),[]);assert.equal(sent,'http://127.0.0.1:4174/functions/v1/gdap-compatible');
+});
 test('HTTPS is required for the migration endpoint',async()=>{
  await assert.rejects(call(setup({rpcUrl:'http://example.org/rpc'}),'getIPAM'),e=>e.code==='INVALID_ENDPOINT');
 });

@@ -29,7 +29,7 @@ public class MainActivity extends Activity {
     private Button gateAction;
     private TextView gateFooter;
     private WebView web;
-    private boolean visible,claimingLogin,openingWork,promptShown,autoConsentShown,inboxRequested,workPermissionPrompted,callNotificationWarningShown;
+    private boolean visible,claimingLogin,openingWork,promptShown,autoConsentShown,inboxRequested,workPermissionPrompted,callNotificationWarningShown,fullscreenWarningShown;
     private String screen="";
     private String incomingCall="",incomingCallTag="";
     private long incomingCallExpires;
@@ -70,11 +70,24 @@ public class MainActivity extends Activity {
         workPermissionPrompted=true;requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},WORK_NOTIFICATION_REQUEST);
     }
     private void checkCallNotificationSettings(){
-        if(!visible||sessions==null||sessions.read()==null||callNotificationWarningShown||CallPush.notificationsAllowed(this))return;
-        callNotificationWarningShown=true;
-        new AlertDialog.Builder(this).setTitle("Notifikasi panggilan dimatikan")
-            .setMessage("GDAP tidak dapat menampilkan panggilan masuk karena izin atau kanal notifikasi telepon dimatikan. Aktifkan notifikasi GDAP agar tombol Terima dan Tolak muncul.")
-            .setNegativeButton("Nanti",null).setPositiveButton("Buka pengaturan",(dialog,which)->CallNotificationSettings.open(this)).show();
+        if(!visible||sessions==null||sessions.read()==null)return;
+        if(!CallPush.notificationsAllowed(this)){
+            if(callNotificationWarningShown)return;
+            callNotificationWarningShown=true;
+            new AlertDialog.Builder(this).setTitle("Notifikasi panggilan dimatikan")
+                .setMessage("GDAP tidak dapat menampilkan panggilan masuk karena izin atau kanal notifikasi telepon dimatikan. Aktifkan notifikasi GDAP agar tombol Terima dan Tolak muncul.")
+                .setNegativeButton("Nanti",null).setPositiveButton("Buka pengaturan",(dialog,which)->CallNotificationSettings.open(this)).show();
+            return;
+        }
+        if(Build.VERSION.SDK_INT>=34&&!fullscreenWarningShown){
+            android.app.NotificationManager manager=getSystemService(android.app.NotificationManager.class);
+            if(manager!=null&&!manager.canUseFullScreenIntent()){
+                fullscreenWarningShown=true;
+                new AlertDialog.Builder(this).setTitle("Panggilan saat layar terkunci")
+                    .setMessage("Izin tampilan layar penuh GDAP masih mati, sehingga panggilan masuk saat layar terkunci hanya muncul sebagai notifikasi biasa. Izinkan agar layar panggilan langsung tampil.")
+                    .setNegativeButton("Nanti",null).setPositiveButton("Izinkan layar penuh",(dialog,which)->CallNotificationSettings.openFullscreen(this)).show();
+            }
+        }
     }
     @Override public boolean dispatchKeyEvent(KeyEvent event){
         JSONObject room=VoiceRoomService.snapshot();
@@ -131,7 +144,7 @@ public class MainActivity extends Activity {
         WorkspaceTheme.add(privacy,WorkspaceTheme.label(this,"Lokasi dikirim selama absensi MASUK, termasuk saat layar terkunci, dan berhenti setelah tercatat PULANG. Hanya petugas berwenang yang dapat melihat lokasi kerja.",13,WorkspaceTheme.MUTED,false),8);WorkspaceTheme.add(page,privacy,12);
         gateAction=WorkspaceTheme.action(this,"Setujui dan aktifkan",true,v->{
             JSONObject current=sessions.read();if(current==null||claimingLogin)return;
-            if(!current.optBoolean("gpsConsent")||!GpsRuntime.locationPermission(this))requestTrackingConsent();
+            if(!current.optBoolean("gpsConsent")||!GpsRuntime.locationPermission(this)||!GpsRuntime.canStartLocationService(this))requestTrackingConsent();
             else if(!GpsRuntime.locationEnabled(this))startActivity(new Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS));
             else{startTracking();checkAccess();}
         });WorkspaceTheme.add(page,gateAction,20);
@@ -147,7 +160,7 @@ public class MainActivity extends Activity {
         permissionRow.update(location,location?"Izin lokasi diizinkan":"Izin lokasi diperlukan");
         serviceRow.update(ready,ready?"Layanan siap digunakan":"Menunggu layanan siap");
         boolean consent=session!=null&&session.optBoolean("gpsConsent");
-        String label=!consent?"Setujui dan aktifkan":!location?"Izinkan akses lokasi":!enabled?"Aktifkan lokasi HP":"Siapkan layanan GPS";
+        String label=!consent?"Setujui dan aktifkan":!location?"Izinkan akses lokasi":(Build.VERSION.SDK_INT>=34&&!GpsRuntime.backgroundLocationPermission(this))?"Izinkan lokasi sepanjang waktu":!enabled?"Aktifkan lokasi HP":"Siapkan layanan GPS";
         if(!label.contentEquals(gateAction.getText()))gateAction.setText(label);
         gateAction.setVisibility(ready?View.GONE:View.VISIBLE);gateAction.setEnabled(session!=null&&!claimingLogin);
         gateAction.setAlpha(session!=null&&!claimingLogin?1f:.5f);
@@ -270,6 +283,17 @@ public class MainActivity extends Activity {
                     }
                     if("notifications".equals(target.getHost())){
                         if(sessions.read()!=null&&"WORK".equals(screen)&&WebNavigationPolicy.notificationSettings(target.toString(),view.getUrl(),BuildConfig.WEB_URL,request.isForMainFrame(),request.hasGesture()))WorkPush.settings(MainActivity.this);
+                        return true;
+                    }
+                    if("call-test".equals(target.getHost())){
+                        if(sessions.read()!=null&&"WORK".equals(screen)&&WebNavigationPolicy.callTest(target.toString(),view.getUrl(),BuildConfig.WEB_URL,request.isForMainFrame(),request.hasGesture())){
+                            boolean posted=CallPush.postTestNotification(MainActivity.this);
+                            try{android.widget.Toast.makeText(MainActivity.this,posted?"Tes notifikasi dikirim. Periksa panel notifikasi dan nada deringnya.":"Notifikasi panggilan masih dimatikan. Ketuk Atur suara & notifikasi HP lalu aktifkan kanal Telepon dari rekan.",android.widget.Toast.LENGTH_LONG).show();}catch(Exception ignored){}
+                        }
+                        return true;
+                    }
+                    if("call-fullscreen-settings".equals(target.getHost())){
+                        if(sessions.read()!=null&&"WORK".equals(screen)&&WebNavigationPolicy.fullscreenSettings(target.toString(),view.getUrl(),BuildConfig.WEB_URL,request.isForMainFrame(),request.hasGesture()))CallNotificationSettings.openFullscreen(MainActivity.this);
                         return true;
                     }
                     if("login".equals(target.getHost()))handleLoginLink(new Intent(Intent.ACTION_VIEW,target));
@@ -460,6 +484,7 @@ public class MainActivity extends Activity {
                 try{JSONObject value=sessions.read();if(value==null)return;value.put("gpsConsent",true);sessions.save(value);GpsRuntime.allowStart(this);}
                 catch(Exception e){status.setText("Persetujuan belum dapat disimpan.");return;}
                 if(!GpsRuntime.locationPermission(this))requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION},LOCATION_REQUEST);
+                else if(!GpsRuntime.canStartLocationService(this))requestPermissions(new String[]{Manifest.permission.ACCESS_BACKGROUND_LOCATION},LOCATION_REQUEST);
                 else startTracking();
             }).setOnDismissListener(dialog->promptShown=false).show();
     }
@@ -469,6 +494,7 @@ public class MainActivity extends Activity {
     private void startTracking(){
         JSONObject current=sessions.read();if(!visible||current==null||!SessionStore.canTrack(current))return;
         if(!GpsRuntime.locationPermission(this)){status.setText("Izinkan akses lokasi untuk membuka halaman kerja.");return;}
+        if(!GpsRuntime.canStartLocationService(this)){status.setText("Izinkan lokasi Sepanjang waktu agar GPS berjalan di Android 14 ke atas.");return;}
         if(!GpsRuntime.locationEnabled(this)){status.setText("Lokasi HP belum aktif. Aktifkan melalui Pengaturan lokasi HP.");return;}
         if(!GpsRuntime.deviceReady(this,current))return;
         try{lastStart=SystemClock.elapsedRealtime();startAudioService(new Intent(this,TrackingService.class));status.setText("Menyiapkan layanan GPS…");}
@@ -483,7 +509,7 @@ public class MainActivity extends Activity {
             if(GpsRuntime.notificationPermission(this)&&checkSelfPermission(Manifest.permission.RECORD_AUDIO)==android.content.pm.PackageManager.PERMISSION_GRANTED)startNativeVoiceRoom();
             else {String id=nativeRoomId;boolean walkie=nativeRoomWalkie;nativeRoomId="";nativeRoomRequest="";nativeRoomTitle="";nativeRoomTag="";nativeRoomWalkie=false;NativeVoiceRoomPermit.clear();nativeVoiceRoomError(id,"Izin mikrofon atau notifikasi belum diberikan.",walkie);}
         }
-        if(code==LOCATION_REQUEST){if(GpsRuntime.locationPermission(this))startTracking();else status.setText("Izin lokasi belum diberikan. Halaman kerja masih terkunci.");}
+        if(code==LOCATION_REQUEST){if(!GpsRuntime.locationPermission(this))status.setText("Izin lokasi belum diberikan. Halaman kerja masih terkunci.");else if(!GpsRuntime.canStartLocationService(this))status.setText("Izinkan lokasi Sepanjang waktu agar GPS berjalan di Android 14 ke atas.");else startTracking();}
         if(code==NOTIFICATION_REQUEST)startTracking();
         if(code==WORK_NOTIFICATION_REQUEST){WorkPush.sync(this);handler.post(this::checkCallNotificationSettings);}
     }

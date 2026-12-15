@@ -1,8 +1,10 @@
 package id.gdap.woabsensi;
 
+import android.app.AlarmManager;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
+import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
@@ -33,8 +35,17 @@ public final class VoicePresenceService extends Service {
         JSONObject session=sessions.read();
         if(session==null){stopSelf();return;}
         sendPresence(session);
+        scheduleWatchdog();
         handler.postDelayed(this,INTERVAL_MS);
     }};
+    private void scheduleWatchdog(){
+        try{
+            AlarmManager alarms=(AlarmManager)getSystemService(ALARM_SERVICE);
+            Intent intent=new Intent(this,PresenceRestartReceiver.class).setAction(PresenceRestartReceiver.RESTART);
+            PendingIntent pending=PendingIntent.getBroadcast(this,7004,intent,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
+            alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,System.currentTimeMillis()+60000,pending);
+        }catch(Exception ignored){}
+    }
 
     public static void start(Context context){
         Intent intent=new Intent(context,VoicePresenceService.class);

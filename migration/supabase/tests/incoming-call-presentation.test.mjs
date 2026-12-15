@@ -13,7 +13,7 @@ test('incoming call screen is private and Android 14 permission denial retains a
  assert.match(push,/setLockscreenVisibility\(Notification\.VISIBILITY_PUBLIC\)/);assert.match(push,/setVisibility\(Notification\.VISIBILITY_PUBLIC\)/);
  assert.match(push,/getOrDefault\("callerName"/);
  assert.match(push,/setOngoing\(true\).setAutoCancel\(false\)/);
- assert.match(push,/setTimeoutAfter\(Math.max\(1000,Math.min\(45000,expires-now\)\)\)/);
+ assert.match(push,/setTimeoutAfter\(Math.max\(1000,Math.min\(90000,expires-now\)\)\)/);
  assert.match(push,/Notification.FLAG_INSISTENT/);
  assert.doesNotMatch(push,/startActivity\(|startForegroundService\(/);
 });
@@ -38,9 +38,10 @@ test('delayed or skewed local expiry does not close the call screen before the s
  const push=await fs.readFile(new URL('java/id/gdap/woabsensi/CallPush.java',dir),'utf8');
  assert.match(activity,/private boolean openable\(\)\{return CallPushPolicy\.validId\(id\)&&sameSession\(\)&&!CallPush\.dismissed\(this,id,tag\);/);
  assert.doesNotMatch(activity,/validPending/);
- assert.match(activity,/elapsedRealtime\(\)-openedAt>120000/);assert.match(activity,/!verified&&expires<=System\.currentTimeMillis\(\)&&SystemClock\.elapsedRealtime\(\)-openedAt>30000/);
+ assert.match(activity,/elapsedRealtime\(\)-openedAt>180000/);assert.match(activity,/!verified&&expires<=System\.currentTimeMillis\(\)&&SystemClock\.elapsedRealtime\(\)-openedAt>30000/);
  assert.match(activity,/if\(busy\|\|joined\|\|!visible\|\|!openable\(\)\)return;/);
  assert.match(push,/static boolean dismissed\(/);
+ assert.match(push,/expires>now\+150000/);
  assert.match(activity,/boolean terminal=/);assert.match(activity,/if\(terminal\|\|"outgoing"\.equals\(direction\)/);
 });
 test('LiveKit URL accepts any official cloud host and push entry swallows malformed call payloads',async()=>{
@@ -69,4 +70,39 @@ test('active call notification titles the peer name from join extra and voice_at
  assert.match(service,/sanitizePeerName/);
  assert.match(service,/setContentTitle\(if\(peerName\.isNotEmpty\(\)\)peerName else "GDAP · Panggilan aktif"\)/);
  assert.doesNotMatch(service,/setContentTitle\("GDAP · Panggilan aktif"\)/);
+});
+test('presence polling restarts after boot, update, FCM wake and watchdog alarm when a session exists',async()=>{
+ const manifest=await fs.readFile(new URL('AndroidManifest.xml',dir),'utf8');
+ const receiver=await fs.readFile(new URL('java/id/gdap/woabsensi/PresenceRestartReceiver.java',dir),'utf8');
+ const presence=await fs.readFile(new URL('java/id/gdap/woabsensi/VoicePresenceService.java',dir),'utf8');
+ const messaging=await fs.readFile(new URL('java/id/gdap/woabsensi/WorkMessagingService.java',dir),'utf8');
+ assert.match(manifest,/RECEIVE_BOOT_COMPLETED/);
+ assert.match(manifest,/PresenceRestartReceiver[^>]+android:exported="true"/);
+ assert.match(manifest,/android\.intent\.action\.BOOT_COMPLETED/);assert.match(manifest,/android\.intent\.action\.MY_PACKAGE_REPLACED/);
+ assert.match(receiver,/ACTION_BOOT_COMPLETED/);assert.match(receiver,/ACTION_MY_PACKAGE_REPLACED/);assert.match(receiver,/RESTART\.equals\(action\)/);
+ assert.match(receiver,/new SessionStore\(context\)\.read\(\)!=null\)VoicePresenceService\.start\(context\)/);
+ assert.match(presence,/scheduleWatchdog\(\)/);assert.match(presence,/setAndAllowWhileIdle\(AlarmManager\.RTC_WAKEUP/);
+ assert.match(presence,/PresenceRestartReceiver\.class\)\.setAction\(PresenceRestartReceiver\.RESTART\)/);
+ assert.match(messaging,/if\(new SessionStore\(this\)\.read\(\)!=null\)VoicePresenceService\.start\(this\)/);
+ assert.match(presence,/return START_STICKY;/);
+});
+test('call notification self-test and full-screen permission shortcut are gesture-gated exact navigation',async()=>{
+ const policy=await fs.readFile(new URL('java/id/gdap/woabsensi/WebNavigationPolicy.java',dir),'utf8');
+ const push=await fs.readFile(new URL('java/id/gdap/woabsensi/CallPush.java',dir),'utf8');
+ const settings=await fs.readFile(new URL('java/id/gdap/woabsensi/CallNotificationSettings.java',dir),'utf8');
+ const main=await fs.readFile(new URL('java/id/gdap/woabsensi/MainActivity.java',dir),'utf8');
+ const webPush=await fs.readFile(new URL('../../../../web/work-push.js',dir),'utf8');
+ assert.match(policy,/callTest\(String target/);assert.match(policy,/"gdapmigration:\/\/call-test"/);
+ assert.match(policy,/fullscreenSettings\(String target/);assert.match(policy,/"gdapmigration:\/\/call-fullscreen-settings"/);
+ assert.match(policy,/exactNavigation\(String target,String expected/);
+ assert.match(push,/static boolean postTestNotification\(Context context\)\{/);
+ assert.match(push,/if\(!notificationsAllowed\(context\)\)return false;/);
+ assert.match(push,/notify\("gdap-call-test",7102/);
+ assert.match(push,/canUseFullScreenIntent\(\)\)builder\.setFullScreenIntent\(content,true\)/);
+ assert.match(settings,/ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT/);assert.match(settings,/static void openFullscreen\(Activity activity\)/);
+ assert.match(main,/"call-test"\.equals\(target\.getHost\(\)\)/);assert.match(main,/WebNavigationPolicy\.callTest\(/);
+ assert.match(main,/"call-fullscreen-settings"\.equals\(target\.getHost\(\)\)/);assert.match(main,/WebNavigationPolicy\.fullscreenSettings\(/);
+ assert.match(main,/fullscreenWarningShown/);assert.match(main,/canUseFullScreenIntent\(\)\)\{/);
+ assert.match(webPush,/gdapmigration:\/\/call-test/);assert.match(webPush,/gdapmigration:\/\/call-fullscreen-settings/);
+ assert.match(webPush,/Tes notifikasi panggilan/);assert.match(webPush,/Izinkan layar penuh/);
 });

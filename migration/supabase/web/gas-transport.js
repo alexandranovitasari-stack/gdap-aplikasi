@@ -1,6 +1,12 @@
 (function(root){
  'use strict';
  const config=root.GDAP_MIGRATION_CONFIG||{};
+ function rpcConfig(){
+  const cfg=root.GDAP_MIGRATION_CONFIG||root.GDAP_CONFIG;
+  if(cfg&&cfg.rpcUrl)return cfg;
+  try{const pageUrl=new URL(root.location.href);if(pageUrl.protocol==='http:'&&['localhost','127.0.0.1'].includes(pageUrl.hostname))return {rpcUrl:pageUrl.origin+'/functions/v1/gdap-compatible',timeoutMs:45000};}catch{}
+  return cfg||config;
+ }
  let verifiedOwner=null;
  function failure(message,code){const e=new Error(message);e.code=code;return e;}
  function canonical(value){function sort(item){if(Array.isArray(item))return item.map(sort);if(item&&typeof item==='object')return Object.fromEntries(Object.keys(item).sort().map(key=>[key,sort(item[key])]));return item;}return JSON.stringify(sort(JSON.parse(JSON.stringify(value))));}
@@ -8,7 +14,7 @@
  async function prepareWo(method,args,token){
   if(!token)throw failure('Sesi berakhir. Silakan login kembali.','AUTH_REQUIRED');
   if(!verifiedOwner||verifiedOwner.token!==token){const identity=await request('getSesiAkses',[]);if(!identity?.username||token!==(root.localStorage.getItem('gdap_web_token')||''))throw failure('Sesi berubah. Silakan muat ulang.','AUTH_REQUIRED');verifiedOwner={token,username:identity.username};}
-  const key='gdap_wo_request_'+await hash(config.rpcUrl+'|'+verifiedOwner.username+'|'+method+'|'+await hash(canonical(args)));
+  const key='gdap_wo_request_'+await hash(rpcConfig().rpcUrl+'|'+verifiedOwner.username+'|'+method+'|'+await hash(canonical(args)));
   const allocate=()=>{let saved=root.localStorage.getItem(key),id;if(saved){const value=JSON.parse(saved);if(!/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(value.id))throw Error('Invalid journal');id=value.id;}
    else{id=root.crypto.randomUUID();root.localStorage.setItem(key,JSON.stringify({id,createdAt:Date.now()}));if(JSON.parse(root.localStorage.getItem(key)).id!==id)throw Error('Journal unavailable');}return {key,id};};
   try{if(!root.navigator?.locks?.request)throw Error('Web Locks unavailable');return await root.navigator.locks.request(key,allocate);}
@@ -23,8 +29,9 @@
    if(!response.ok)throw failure('Paket antarmuka gagal dimuat.','BUNDLE_FAILED');
    return response.json();
   }
-  if(!config.rpcUrl)throw failure('Backend Supabase belum dikonfigurasi. Hubungi Administrator.','MIGRATION_NOT_CONFIGURED');
-  const endpoint=new URL(config.rpcUrl),pageUrl=new URL(root.location.href);
+  const cfg=rpcConfig();
+  if(!cfg.rpcUrl)throw failure('Backend Supabase belum dikonfigurasi. Hubungi Administrator.','MIGRATION_NOT_CONFIGURED');
+  const endpoint=new URL(cfg.rpcUrl),pageUrl=new URL(root.location.href);
   const localPreview=pageUrl.protocol==='http:'&&endpoint.protocol==='http:'&&
    ['localhost','127.0.0.1'].includes(pageUrl.hostname)&&endpoint.origin===pageUrl.origin&&
    endpoint.pathname==='/functions/v1/gdap-compatible';
@@ -32,7 +39,7 @@
   const token=root.localStorage.getItem('gdap_web_token')||'',effectiveMethod=method==='panggilDenganAkses'?args[1]:method,effectiveArgs=method==='panggilDenganAkses'?args[2]:args;
   const woRequest=['createTicket','simpanWOProyek','updateLaporanProyek','updateTicket','updateTicketProyek','deleteTicket','deleteTicketProyek','closeTicket'].includes(effectiveMethod)?await prepareWo(effectiveMethod,effectiveArgs,token):null;
   const controller=new AbortController();
-  const timer=root.setTimeout(()=>controller.abort(),config.timeoutMs||45000);
+  const timer=root.setTimeout(()=>controller.abort(),cfg.timeoutMs||45000);
   try{
    if(woRequest&&(root.localStorage.getItem('gdap_web_token')||'')!==token)throw failure('Sesi berubah. Silakan muat ulang.','AUTH_REQUIRED');
    const response=await root.fetch(endpoint.href,{method:'POST',credentials:'omit',signal:controller.signal,

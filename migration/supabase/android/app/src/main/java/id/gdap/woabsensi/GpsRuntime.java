@@ -25,6 +25,12 @@ final class GpsRuntime {
     static boolean notificationPermission(Context context) {
         return Build.VERSION.SDK_INT < 33 || context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED;
     }
+    static boolean backgroundLocationPermission(Context context) {
+        return Build.VERSION.SDK_INT < 29 || context.checkSelfPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION) == PackageManager.PERMISSION_GRANTED;
+    }
+    static boolean canStartLocationService(Context context) {
+        return Build.VERSION.SDK_INT < 34 || backgroundLocationPermission(context);
+    }
     static boolean locationEnabled(Context context) {
         LocationManager manager=(LocationManager)context.getSystemService(Context.LOCATION_SERVICE);
         return Build.VERSION.SDK_INT >= 28 ? manager.isLocationEnabled() : manager.isProviderEnabled(LocationManager.GPS_PROVIDER) || manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER);
@@ -37,7 +43,7 @@ final class GpsRuntime {
     }
     static boolean deviceReady(Context context,JSONObject session) {
         return SessionStore.canTrack(session) && session.optBoolean("gpsConsent") && !stoppedByUser(context)
-            && locationPermission(context) && locationEnabled(context);
+            && locationPermission(context) && locationEnabled(context) && canStartLocationService(context);
     }
     static void publish(Context context,JSONObject session) {
         try {

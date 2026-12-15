@@ -26,7 +26,7 @@ public final class IncomingCallActivity extends Activity {
         if(closed)return;
         if(joined){refreshAudio();}
         else if(!openable()&&!busy){finish();return;}
-        else if(SystemClock.elapsedRealtime()-openedAt>120000){finish();return;}
+        else if(SystemClock.elapsedRealtime()-openedAt>180000){finish();return;}
         else if(!verified&&expires<=System.currentTimeMillis()&&SystemClock.elapsedRealtime()-openedAt>30000){finish();return;}
         else if(countdown!=null)countdown.setText("Menunggu jawaban Â· "+Math.max(0,(expires-System.currentTimeMillis()+999)/1000)+" detik");
         handler.postDelayed(this,1000);

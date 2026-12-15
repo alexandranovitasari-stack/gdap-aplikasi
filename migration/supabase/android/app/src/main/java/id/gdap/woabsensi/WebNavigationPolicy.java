@@ -6,7 +6,16 @@ final class WebNavigationPolicy {
         return visible&&loggedIn&&working&&trusted(current,endpoint)&&geolocationOrigin(origin,endpoint)&&resources!=null&&resources.length==1&&"android.webkit.resource.AUDIO_CAPTURE".equals(resources[0]);
     }
     static boolean notificationSettings(String target,String current,String endpoint,boolean mainFrame,boolean gesture){
-        return mainFrame&&gesture&&"gdapmigration://notifications".equals(target)&&trusted(current,endpoint);
+        return exactNavigation(target,"gdapmigration://notifications",current,endpoint,mainFrame,gesture);
+    }
+    static boolean callTest(String target,String current,String endpoint,boolean mainFrame,boolean gesture){
+        return exactNavigation(target,"gdapmigration://call-test",current,endpoint,mainFrame,gesture);
+    }
+    static boolean fullscreenSettings(String target,String current,String endpoint,boolean mainFrame,boolean gesture){
+        return exactNavigation(target,"gdapmigration://call-fullscreen-settings",current,endpoint,mainFrame,gesture);
+    }
+    private static boolean exactNavigation(String target,String expected,String current,String endpoint,boolean mainFrame,boolean gesture){
+        return mainFrame&&gesture&&expected.equals(target)&&trusted(current,endpoint);
     }
     static boolean trusted(String value,String endpoint) {
         try {

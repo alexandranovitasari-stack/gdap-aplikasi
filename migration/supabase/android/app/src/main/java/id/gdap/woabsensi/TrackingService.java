@@ -46,11 +46,13 @@ public class TrackingService extends Service implements LocationListener {
     @Override public int onStartCommand(Intent intent, int flags, int id) {
         if (intent != null && "STOP".equals(intent.getAction())) { GpsRuntime.stop(this,true); stopSelf(); return START_NOT_STICKY; }
         boolean permitted = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED || checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
-        if (!permitted || !GpsRuntime.deviceReady(this,sessions.read())) { stopSelf(); return START_NOT_STICKY; }
+        if (!permitted || !GpsRuntime.canStartLocationService(this) || !GpsRuntime.deviceReady(this,sessions.read())) { stopSelf(); return START_NOT_STICKY; }
         NotificationManager manager = (NotificationManager)getSystemService(NOTIFICATION_SERVICE);
         if (Build.VERSION.SDK_INT >= 26) manager.createNotificationChannel(new NotificationChannel(CHANNEL,"Pelacakan lokasi",NotificationManager.IMPORTANCE_LOW));
         Notification initial = notification("Memeriksa status absensi. Sensor GPS belum aktif.");
-        if (Build.VERSION.SDK_INT >= 29) startForeground(NOTIFICATION,initial,ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION); else startForeground(NOTIFICATION,initial);
+        try{
+            if (Build.VERSION.SDK_INT >= 29) startForeground(NOTIFICATION,initial,ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION); else startForeground(NOTIFICATION,initial);
+        }catch(Exception unavailable){ stopSelf(); return START_NOT_STICKY; }
         if (!started) {
             started = true;
             handler.post(tick);

@@ -31,6 +31,9 @@ const tlsOptions = tlsCertPath
     }
   : null;
 const localOrigin = `${tlsOptions ? 'https' : 'http'}://${host}:${port}`;
+const loopbackHosts = host === 'localhost' ? ['localhost', '127.0.0.1'] : [host];
+const allowedHosts = new Set(loopbackHosts.map(loopbackHost => `${loopbackHost}:${port}`));
+const allowedOrigins = new Set(loopbackHosts.map(loopbackHost => `${tlsOptions ? 'https' : 'http'}://${loopbackHost}:${port}`));
 const apiPath = '/functions/v1/gdap-compatible';
 const voiceRoomsPath = '/functions/v1/gdap-voice-rooms';
 const siteRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../site/dist');
@@ -68,11 +71,6 @@ const apiEndpoints = new Map([
   [voiceRoomsPath, voiceRoomsUpstream]
 ]);
 
-const localConfig = configText.replace(
-  rpcMatch[0],
-  `rpcUrl:'${localOrigin}${apiPath}'`
-);
-
 function send(res, status, body, contentType) {
   res.writeHead(status, {
     'Cache-Control': 'no-store',
@@ -86,8 +84,8 @@ const handleRequest = async (req, res) => {
     const url = new URL(req.url, localOrigin);
     const endpoint = apiEndpoints.get(url.pathname);
     if (endpoint) {
-      if (req.headers.host !== `${host}:${port}` ||
-          req.headers.origin !== localOrigin) {
+      if (!allowedHosts.has(req.headers.host) ||
+          !allowedOrigins.has(req.headers.origin)) {
         send(res, 403, 'Forbidden', 'text/plain; charset=utf-8');
         return;
       }
@@ -96,7 +94,7 @@ const handleRequest = async (req, res) => {
         res.writeHead(204, {
           'Access-Control-Allow-Headers': 'content-type,authorization',
           'Access-Control-Allow-Methods': 'POST,OPTIONS',
-          'Access-Control-Allow-Origin': localOrigin,
+          'Access-Control-Allow-Origin': req.headers.origin,
           'Cache-Control': 'no-store'
         });
         res.end();
@@ -153,7 +151,7 @@ const handleRequest = async (req, res) => {
       return;
     }
 
-    if (req.headers.host !== `${host}:${port}` ||
+    if (!allowedHosts.has(req.headers.host) ||
         (req.method !== 'GET' && req.method !== 'HEAD')) {
       send(res, 405, 'Method not allowed', 'text/plain; charset=utf-8');
       return;
@@ -174,7 +172,9 @@ const handleRequest = async (req, res) => {
     }
 
     if ((await stat(file)).isDirectory()) file = path.join(file, 'index.html');
-    let body = file === configPath ? Buffer.from(localConfig) : await readFile(file);
+    const requestOrigin = `${tlsOptions ? 'https' : 'http'}://${req.headers.host}`;
+    const requestConfig = configText.replace(rpcMatch[0], `rpcUrl:'${requestOrigin}${apiPath}'`);
+    let body = file === configPath ? Buffer.from(requestConfig) : await readFile(file);
     if (path.basename(file) === 'index.html') {
       body = Buffer.from(body.toString('utf8').replace(
         'src="./config.js"',

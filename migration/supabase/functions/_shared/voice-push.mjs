@@ -1,7 +1,7 @@
 const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-5][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 export function voicePushMessage(job,now=Date.now()){
  if(!job||!UUID.test(job.callId)||!['ring','clear'].includes(job.kind)||job.platform!=='android'||typeof job.token!=='string'||job.token.length<20||job.token.length>4096||!Number.isSafeInteger(job.expiresAt)||typeof job.sessionTag!=='string'||!/^[a-f0-9]{64}$/.test(job.sessionTag))throw Error('Invalid call delivery');
- const ttl=Math.min(60,Math.floor((job.expiresAt-now)/1000));if(ttl<=0)return null;
+ const ttl=Math.min(90,Math.floor((job.expiresAt-now)/1000));if(ttl<=0)return null;
  // Data-only: Android must check the current account and deadline before it
  // shows a ring. FCM must never auto-display a stale/account-switched call.
  const callerName=typeof job.callerName==='string'?job.callerName.replace(/[\u0000-\u001f\u007f]+/g,' ').trim().slice(0,80):'';

@@ -38,7 +38,7 @@ begin
  perform public.gdap_voice_call(a,'start',jsonb_build_object('target','eaea0000-0000-4000-8000-000000000002','requestId',request_value));perform pg_temp.check_incoming((select count(*)=2 from gdap_private.voice_deliveries where call_id=id_value),'start retry creates no duplicate push');checks:=checks+1;
  r:=public.gdap_voice_push_claim();perform pg_temp.check_incoming(jsonb_array_length(r)=2,'claim two rings');checks:=checks+1;job:=r->0;
  perform pg_temp.check_incoming(job->>'sessionTag' in(encode(extensions.digest(b,'sha256'),'hex'),encode(extensions.digest(b2,'sha256'),'hex')) and not(job ? 'caller') and not(job ? 'credentials') and not(job ? 'session_hash'),'safe session-bound job');checks:=checks+1;
- perform pg_temp.check_incoming((job->>'expiresAt')::bigint<=extract(epoch from clock_timestamp()+interval '45 seconds')*1000,'ring deadline');checks:=checks+1;
+ perform pg_temp.check_incoming((job->>'expiresAt')::bigint<=extract(epoch from clock_timestamp()+interval '90 seconds')*1000,'ring deadline');checks:=checks+1;
  perform pg_temp.check_incoming(not public.gdap_voice_push_finish((job->>'id')::uuid,gen_random_uuid(),'sent'),'wrong lease cannot acknowledge');checks:=checks+1;
  perform public.gdap_voice_push_finish((job->>'id')::uuid,(job->>'lease')::uuid,'retry');perform pg_temp.check_incoming((select state='pending' and ready_at>clock_timestamp() from gdap_private.voice_deliveries where id=(job->>'id')::uuid),'retry remains pending');checks:=checks+1;
  perform public.gdap_voice_push_finish((r->1->>'id')::uuid,(r->1->>'lease')::uuid,'sent');
