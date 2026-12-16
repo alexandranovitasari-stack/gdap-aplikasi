@@ -15,7 +15,8 @@ public final class AndroidRolePolicyTest {
         }
         for(String role:new String[]{null,""," "}){check(!AndroidRolePolicy.trackingExempt(role));check(!AndroidRolePolicy.canTrack(role));}
         check(GpsAccessGate.allowed(false,true,true,true,false,true,100,101));
-        check(!GpsAccessGate.allowed(false,true,true,true,false,true,100,5100));
+        check(GpsAccessGate.allowed(false,true,true,true,false,true,100,10099));
+        check(!GpsAccessGate.allowed(false,true,true,true,false,true,100,30100));
         System.out.println("PASS: "+checks+" Android attendance role and GPS boundary checks");
     }
 }

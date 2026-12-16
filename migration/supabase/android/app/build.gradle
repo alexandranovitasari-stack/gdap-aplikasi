@@ -6,8 +6,8 @@ android {
         applicationId 'id.gdap.woabsensi.dev'
         minSdk 24
         targetSdk 36
-        versionCode 51
-        versionName '0.9.37-supabase-dev'
+        versionCode 56
+        versionName '0.9.42-supabase-dev'
         def endpoint = providers.gradleProperty('woApiUrl').getOrElse('')
         buildConfigField 'String', 'API_URL', '"' + endpoint.replace('\\','\\\\').replace('"','\\"') + '"'
         def webEndpoint = providers.gradleProperty('woWebUrl').getOrElse('')

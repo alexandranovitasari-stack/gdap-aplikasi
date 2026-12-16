@@ -15,6 +15,11 @@ test('incoming call screen is private and Android 14 permission denial retains a
  assert.match(push,/setOngoing\(true\).setAutoCancel\(false\)/);
  assert.match(push,/setTimeoutAfter\(Math.max\(1000,Math.min\(90000,expires-now\)\)\)/);
  assert.match(push,/Notification.FLAG_INSISTENT/);
+ assert.match(push,/postRingNotification\(context,caller,open,accept,decline,expires,now,id\)/);
+ assert.match(push,/catch\(Throwable failure\)\{/);
+ assert.ok(push.includes('ring fallback plain notification='));
+ assert.ok(push.includes('ring fallback failed='));
+ assert.ok(push.includes('ring notify failed='));
  assert.doesNotMatch(push,/startActivity\(|startForegroundService\(/);
 });
 test('answer requires live recipient inspection, explicit action, mic grant and visible unchanged session',async()=>{
@@ -26,7 +31,11 @@ test('answer requires live recipient inspection, explicit action, mic grant and 
  assert.match(activity,/if\(busy\|\|joined\|\|!visible\|\|!verified\|\|!openable\(\)\)return/);
  assert.match(activity,/requestPermissions\(new String\[\]\{Manifest.permission.RECORD_AUDIO\}/);
  assert.match(activity,/"voice_inspect"/);assert.match(activity,/"voice_accept"/);
- assert.match(activity,/if\(closed\|\|!visible\|\|!sameSession\(\)\)\{endAbandoned\(session\);return;\}/);
+ assert.match(activity,/if\(closed\|\|!visible\|\|!sameToken\(session\)\)\{endAbandoned\(session\);return;\}/);
+ assert.match(activity,/private boolean sameToken\(JSONObject expected\)/);
+ assert.match(activity,/tag=CallPush\.sessionTag\(session\);verified=true/);
+ assert.match(activity,/String currentTag=CallPush\.sessionTag\(session\);String permit=NativeVoicePermit\.issue\(id,currentTag/);
+ assert.match(activity,/hinted!=null&&sameSession\(\)/);
  assert.match(activity,/NativeVoicePermit.issue/);
  assert.doesNotMatch(activity,/setMicrophoneEnabled|LiveKit.create|voice_token|putExtra\("token"/);
  assert.match(activity,/if\(!openable\(\)\)\{finish\(\);return;\}/);
@@ -36,7 +45,7 @@ test('answer requires live recipient inspection, explicit action, mic grant and 
 test('delayed or skewed local expiry does not close the call screen before the server decides',async()=>{
  const activity=await fs.readFile(new URL('java/id/gdap/woabsensi/IncomingCallActivity.java',dir),'utf8');
  const push=await fs.readFile(new URL('java/id/gdap/woabsensi/CallPush.java',dir),'utf8');
- assert.match(activity,/private boolean openable\(\)\{return CallPushPolicy\.validId\(id\)&&sameSession\(\)&&!CallPush\.dismissed\(this,id,tag\);/);
+ assert.match(activity,/private boolean openable\(\)\{return CallPushPolicy\.validId\(id\)&&new SessionStore\(this\)\.read\(\)!=null&&!CallPush\.dismissed\(this,id,tag\);/);
  assert.doesNotMatch(activity,/validPending/);
  assert.match(activity,/elapsedRealtime\(\)-openedAt>180000/);assert.match(activity,/!verified&&expires<=System\.currentTimeMillis\(\)&&SystemClock\.elapsedRealtime\(\)-openedAt>30000/);
  assert.match(activity,/if\(busy\|\|joined\|\|!visible\|\|!openable\(\)\)return;/);
@@ -80,10 +89,20 @@ test('presence polling restarts after boot, update, FCM wake and watchdog alarm 
  assert.match(manifest,/PresenceRestartReceiver[^>]+android:exported="true"/);
  assert.match(manifest,/android\.intent\.action\.BOOT_COMPLETED/);assert.match(manifest,/android\.intent\.action\.MY_PACKAGE_REPLACED/);
  assert.match(receiver,/ACTION_BOOT_COMPLETED/);assert.match(receiver,/ACTION_MY_PACKAGE_REPLACED/);assert.match(receiver,/RESTART\.equals\(action\)/);
- assert.match(receiver,/new SessionStore\(context\)\.read\(\)!=null\)VoicePresenceService\.start\(context\)/);
- assert.match(presence,/scheduleWatchdog\(\)/);assert.match(presence,/setAndAllowWhileIdle\(AlarmManager\.RTC_WAKEUP/);
- assert.match(presence,/PresenceRestartReceiver\.class\)\.setAction\(PresenceRestartReceiver\.RESTART\)/);
- assert.match(messaging,/if\(new SessionStore\(this\)\.read\(\)!=null\)VoicePresenceService\.start\(this\)/);
+  assert.match(receiver,/session==null\)return;/);
+  assert.match(receiver,/VoicePresenceService\.start\(context\)/);
+  assert.match(receiver,/presence restart start failed=/);
+  assert.match(receiver,/VoicePresenceService\.scheduleWatchdog\(context\)/);
+  assert.match(receiver,/goAsync\(\)/);
+  assert.match(receiver,/callWebMethod\("pollVoiceCalls",token\)/);
+  assert.match(receiver,/token\.equals\(current\.optString\("token"\)\)/);
+  assert.match(receiver,/CallPush\.reconcilePolled\(context,poll\.optJSONArray\("calls"\),current\)/);
+  assert.match(receiver,/watchdog poll ok calls=/);
+  assert.match(receiver,/watchdog poll failed=/);
+  assert.match(presence,/scheduleWatchdog\(\)/);assert.match(presence,/static void scheduleWatchdog\(Context context\)/);assert.match(presence,/setAndAllowWhileIdle\(AlarmManager\.RTC_WAKEUP/);
+  assert.match(presence,/PresenceRestartReceiver\.class\)\.setAction\(PresenceRestartReceiver\.RESTART\)/);
+  assert.match(messaging,/fcm entry gdapCall=/);
+  assert.match(messaging,/if\(new SessionStore\(this\)\.read\(\)!=null\)VoicePresenceService\.start\(this\)/);
  assert.match(presence,/return START_STICKY;/);
 });
 test('call notification self-test and full-screen permission shortcut are gesture-gated exact navigation',async()=>{
@@ -105,4 +124,33 @@ test('call notification self-test and full-screen permission shortcut are gestur
  assert.match(main,/fullscreenWarningShown/);assert.match(main,/canUseFullScreenIntent\(\)\)\{/);
  assert.match(webPush,/gdapmigration:\/\/call-test/);assert.match(webPush,/gdapmigration:\/\/call-fullscreen-settings/);
  assert.match(webPush,/Tes notifikasi panggilan/);assert.match(webPush,/Izinkan layar penuh/);
+ assert.match(webPush,/gdapmigration:\/\/call-diagnostics/);assert.match(webPush,/Diagnostik panggilan/);
+});
+test('on-device call diagnostics record receive, activity finish reasons and crashes without secrets',async()=>{
+ const diag=await fs.readFile(new URL('java/id/gdap/woabsensi/CallDiagnostics.java',dir),'utf8');
+ const push=await fs.readFile(new URL('java/id/gdap/woabsensi/CallPush.java',dir),'utf8');
+ const activityFile=await fs.readFile(new URL('java/id/gdap/woabsensi/IncomingCallActivity.java',dir),'utf8');
+ const presence=await fs.readFile(new URL('java/id/gdap/woabsensi/VoicePresenceService.java',dir),'utf8');
+ const main=await fs.readFile(new URL('java/id/gdap/woabsensi/MainActivity.java',dir),'utf8');
+ const policy=await fs.readFile(new URL('java/id/gdap/woabsensi/WebNavigationPolicy.java',dir),'utf8');
+ assert.match(diag,/final class CallDiagnostics/);assert.match(diag,/setDefaultUncaughtExceptionHandler/);
+ assert.doesNotMatch(diag,/token|callerName|callId/);
+ assert.match(push,/CallDiagnostics\.log\(context,"receive event=/);
+ assert.match(push,/receive dropped by accept policy/);assert.match(push,/ring posted fsi=/);
+ assert.match(activityFile,/activity finish not-openable/);assert.match(activityFile,/activity finish unverified-expired/);
+ assert.match(activityFile,/activity finish terminal-or-mismatch/);assert.match(activityFile,/inspect state=/);
+ assert.match(activityFile,/activity open validId=/);
+  assert.match(presence,/presence session rejected, session cleared/);
+  assert.match(presence,/presence service started/);assert.match(presence,/presence poll ok calls=/);assert.match(presence,/presence poll failed=/);
+  const receiver=await fs.readFile(new URL('java/id/gdap/woabsensi/PresenceRestartReceiver.java',dir),'utf8');
+  assert.match(receiver,/watchdog poll ok calls=/);assert.match(receiver,/watchdog poll failed=/);
+  const workPush=await fs.readFile(new URL('java/id/gdap/woabsensi/WorkPush.java',dir),'utf8');
+  assert.match(workPush,/push registered voice enabled/);assert.match(workPush,/push registration failed=/);assert.match(workPush,/push token fetch failed/);assert.match(workPush,/push sync skipped firebase not initialized/);
+ assert.match(policy,/"gdapmigration:\/\/call-diagnostics"/);
+ assert.match(main,/"call-diagnostics"\.equals\(target\.getHost\(\)\)/);assert.match(main,/showCallDiagnostics\(\)/);
+ const theme=await fs.readFile(new URL('java/id/gdap/woabsensi/WorkspaceTheme.java',dir),'utf8');
+ assert.match(theme,/toolbarAction\(c,"Diagnostik",CYAN,diagAction\)/);
+ assert.match(theme,/company\.setSingleLine\(true\);company\.setEllipsize/);
+ assert.match(main,/WorkspaceTheme\.setting\(this,"Diagnostik panggilan",v->showCallDiagnostics\(\)\)/);
+ assert.match(main,/v->showCallDiagnostics\(\)/);
 });

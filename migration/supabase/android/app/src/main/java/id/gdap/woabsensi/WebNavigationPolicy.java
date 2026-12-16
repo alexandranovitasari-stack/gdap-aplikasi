@@ -14,6 +14,9 @@ final class WebNavigationPolicy {
     static boolean fullscreenSettings(String target,String current,String endpoint,boolean mainFrame,boolean gesture){
         return exactNavigation(target,"gdapmigration://call-fullscreen-settings",current,endpoint,mainFrame,gesture);
     }
+    static boolean callDiagnostics(String target,String current,String endpoint,boolean mainFrame,boolean gesture){
+        return exactNavigation(target,"gdapmigration://call-diagnostics",current,endpoint,mainFrame,gesture);
+    }
     private static boolean exactNavigation(String target,String expected,String current,String endpoint,boolean mainFrame,boolean gesture){
         return mainFrame&&gesture&&expected.equals(target)&&trusted(current,endpoint);
     }

@@ -29,20 +29,24 @@ public final class VoicePresenceService extends Service {
     private SessionStore sessions;
     private volatile boolean stopped;
     private boolean started;
+    private boolean pollSuccessLogged;
+    private String lastPollFailure="";
     private long lastAttempt=Long.MIN_VALUE/2;
     private final Runnable tick=new Runnable(){@Override public void run(){
         if(stopped)return;
         JSONObject session=sessions.read();
-        if(session==null){stopSelf();return;}
+        if(session==null){CallDiagnostics.log(VoicePresenceService.this,"presence stop no session");stopSelf();return;}
         sendPresence(session);
         scheduleWatchdog();
         handler.postDelayed(this,INTERVAL_MS);
     }};
-    private void scheduleWatchdog(){
+    private void scheduleWatchdog(){scheduleWatchdog(this);}
+    static void scheduleWatchdog(Context context){
         try{
-            AlarmManager alarms=(AlarmManager)getSystemService(ALARM_SERVICE);
-            Intent intent=new Intent(this,PresenceRestartReceiver.class).setAction(PresenceRestartReceiver.RESTART);
-            PendingIntent pending=PendingIntent.getBroadcast(this,7004,intent,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
+            AlarmManager alarms=(AlarmManager)context.getSystemService(ALARM_SERVICE);
+            if(alarms==null)return;
+            Intent intent=new Intent(context,PresenceRestartReceiver.class).setAction(PresenceRestartReceiver.RESTART);
+            PendingIntent pending=PendingIntent.getBroadcast(context,7004,intent,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
             alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,System.currentTimeMillis()+60000,pending);
         }catch(Exception ignored){}
     }
@@ -60,7 +64,7 @@ public final class VoicePresenceService extends Service {
 
     @Override public int onStartCommand(Intent intent,int flags,int startId){
         if(intent!=null&&"STOP".equals(intent.getAction())){stopSelf();return START_NOT_STICKY;}
-        if(sessions.read()==null){stopSelf();return START_NOT_STICKY;}
+        if(sessions.read()==null){CallDiagnostics.log(this,"presence start no session");stopSelf();return START_NOT_STICKY;}
         NotificationManager manager=(NotificationManager)getSystemService(NOTIFICATION_SERVICE);
         if(Build.VERSION.SDK_INT>=26)manager.createNotificationChannel(new NotificationChannel(CHANNEL,"Kesiapan telepon GDAP",NotificationManager.IMPORTANCE_LOW));
         Notification notification=(Build.VERSION.SDK_INT>=26?new Notification.Builder(this,CHANNEL):new Notification.Builder(this).setPriority(Notification.PRIORITY_LOW)).setSmallIcon(R.drawable.ic_notification)
@@ -69,7 +73,7 @@ public final class VoicePresenceService extends Service {
         if(Build.VERSION.SDK_INT>=34)startForeground(NOTIFICATION,notification,ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
         else startForeground(NOTIFICATION,notification);
         stopped=false;
-        if(!started){started=true;handler.post(tick);}
+        if(!started){started=true;CallDiagnostics.log(this,"presence service started");handler.post(tick);}
         return START_STICKY;
     }
 
@@ -82,12 +86,17 @@ public final class VoicePresenceService extends Service {
                 JSONObject current=sessions.read();
                 if(!stopped&&current!=null&&token.equals(current.optString("token"))){
                     JSONObject poll=ApiClient.callWebMethod("pollVoiceCalls",token);
+                    lastPollFailure="";
+                    if(!pollSuccessLogged){pollSuccessLogged=true;CallDiagnostics.log(this,"presence poll ok calls="+(poll.optJSONArray("calls")==null?0:poll.optJSONArray("calls").length()));}
                     CallPush.reconcilePolled(this,poll.optJSONArray("calls"),current);
                 }
             }catch(ApiClient.RejectedSession expired){
+                CallDiagnostics.log(this,"presence session rejected, session cleared");
                 handler.post(()->{if(!stopped){sessions.clear();stopSelf();}});
-            }catch(Exception ignored){
-                // The server's short presence lease expires if the app loses connectivity.
+            }catch(Exception unavailable){
+                String failure=unavailable.getClass().getSimpleName()+":"+(unavailable.getMessage()==null?"":unavailable.getMessage().replace('\n',' '));
+                if(failure.length()>90)failure=failure.substring(0,90);
+                if(!failure.equals(lastPollFailure)){lastPollFailure=failure;CallDiagnostics.log(this,"presence poll failed="+failure);}
             }finally{sending.set(false);}
         });
     }
@@ -98,6 +107,7 @@ public final class VoicePresenceService extends Service {
     }
 
     @Override public void onDestroy(){
+        if(started)CallDiagnostics.log(this,"presence service destroyed");
         stopped=true;handler.removeCallbacksAndMessages(null);network.shutdownNow();
         stopForeground(STOP_FOREGROUND_REMOVE);super.onDestroy();
     }

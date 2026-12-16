@@ -59,14 +59,15 @@ final class CallPush {
     }
     static synchronized void receive(Context context,Map<String,String> data){
         JSONObject session=new SessionStore(context).read();String id=data.get("callId"),event=data.get("callEvent"),tag=data.get("sessionTag");long expires,now=System.currentTimeMillis();
-        try{expires=Long.parseLong(data.getOrDefault("expiresAt","0"));}catch(Exception invalid){return;}
-        if(!CallPushPolicy.accept(id,event,tag,sessionTag(session),expires,now,session!=null))return;
+        try{expires=Long.parseLong(data.getOrDefault("expiresAt","0"));}catch(Exception invalid){CallDiagnostics.log(context,"receive dropped unparseable expiresAt");return;}
+        CallDiagnostics.log(context,"receive event="+event+" validId="+CallPushPolicy.validId(id)+" expiresInMs="+(expires-now)+" tagMatch="+(tag!=null&&tag.equals(sessionTag(session)))+" session="+(session!=null)+" notifAllowed="+notificationsAllowed(context));
+        if(!CallPushPolicy.accept(id,event,tag,sessionTag(session),expires,now,session!=null)){CallDiagnostics.log(context,"receive dropped by accept policy event="+event);return;}
         var prefs=context.getSharedPreferences("voice_push",Context.MODE_PRIVATE);var editor=prefs.edit();
         for(var item:prefs.getAll().entrySet())if(item.getValue() instanceof Long&&((Long)item.getValue())<=now)editor.remove(item.getKey());editor.apply();
         String key=tag+"|"+id;
-        if("clear".equals(event)){android.util.Log.i("GdapCallPush","server_clear");prefs.edit().putLong(key,expires+60000).apply();cancel(context,id);return;}
+        if("clear".equals(event)){android.util.Log.i("GdapCallPush","server_clear");CallDiagnostics.log(context,"receive clear");prefs.edit().putLong(key,expires+60000).apply();cancel(context,id);return;}
         // A clear may arrive before an older ring; never resurrect that call.
-        if(prefs.getLong(key,0)>now||!notificationsAllowed(context))return;
+        if(prefs.getLong(key,0)>now||!notificationsAllowed(context)){CallDiagnostics.log(context,"receive dropped dismissed="+(prefs.getLong(key,0)>now)+" notifAllowed="+notificationsAllowed(context));return;}
         VoiceRoomService.callPriority("ring:"+id,true);
         new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(()->VoiceRoomService.callPriority("ring:"+id,false),Math.max(1,expires-now));
         channel(context);
@@ -75,15 +76,39 @@ final class CallPush {
         Intent answer=new Intent(launch).setAction("id.gdap.ANSWER_CALL");
         Intent reject=new Intent(context,CallActionReceiver.class).setAction("id.gdap.DECLINE_CALL").setData(Uri.parse("gdapmigration://decline/"+id)).putExtra("gdapCall",id).putExtra("gdapCallTag",tag).putExtra("gdapCallExpires",expires);
         PendingIntent open=PendingIntent.getActivity(context,0,launch,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE),accept=PendingIntent.getActivity(context,0,answer,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE),decline=PendingIntent.getBroadcast(context,0,reject,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
-        var builder=(Build.VERSION.SDK_INT>=26?new Notification.Builder(context,CHANNEL):new Notification.Builder(context).setPriority(Notification.PRIORITY_MAX)).setSmallIcon(R.drawable.ic_notification).setContentTitle(caller).setContentText("Panggilan suara masuk").setContentIntent(open).setCategory(Notification.CATEGORY_CALL).setVisibility(Notification.VISIBILITY_PUBLIC).setOnlyAlertOnce(true).setOngoing(true).setAutoCancel(false);if(Build.VERSION.SDK_INT>=26)builder.setTimeoutAfter(Math.max(1000,Math.min(90000,expires-now)));
-        if(Build.VERSION.SDK_INT>=31)builder.setStyle(Notification.CallStyle.forIncomingCall(new Person.Builder().setName(caller).setImportant(true).build(),decline,accept));
-        else builder.addAction(new Notification.Action.Builder(null,"Tolak",decline).build()).addAction(new Notification.Action.Builder(null,"Terima",accept).build());
+        postRingNotification(context,caller,open,accept,decline,expires,now,id);
+    }
+    private static Notification.Builder ringBuilder(Context context,String caller,PendingIntent open,long expires,long now){
+        var builder=(Build.VERSION.SDK_INT>=26?new Notification.Builder(context,CHANNEL):new Notification.Builder(context).setPriority(Notification.PRIORITY_MAX)).setSmallIcon(R.drawable.ic_notification).setContentTitle(caller).setContentText("Panggilan suara masuk").setContentIntent(open).setCategory(Notification.CATEGORY_CALL).setVisibility(Notification.VISIBILITY_PUBLIC).setOnlyAlertOnce(true).setOngoing(true).setAutoCancel(false);
+        if(Build.VERSION.SDK_INT>=26)builder.setTimeoutAfter(Math.max(1000,Math.min(90000,expires-now)));
+        return builder;
+    }
+    private static void postRingNotification(Context context,String caller,PendingIntent open,PendingIntent accept,PendingIntent decline,long expires,long now,String id){
         var manager=context.getSystemService(NotificationManager.class);
-        if(Build.VERSION.SDK_INT<34||manager.canUseFullScreenIntent())builder.setFullScreenIntent(open,true);
-        // Android presents the call UI; FCM never directly starts audio or an activity.
-        Notification notification=builder.build();notification.flags|=Notification.FLAG_INSISTENT;
-        manager.notify("gdap-call-"+id,2,notification);
-        android.util.Log.i("GdapCallPush","ring_posted ttlMs="+Math.max(1000,Math.min(90000,expires-now)));
+        if(manager==null){CallDiagnostics.log(context,"ring dropped no notification manager");return;}
+        boolean fullScreen=Build.VERSION.SDK_INT<34||manager.canUseFullScreenIntent();
+        Notification notification;
+        try{
+            var builder=ringBuilder(context,caller,open,expires,now);
+            if(Build.VERSION.SDK_INT>=31)builder.setStyle(Notification.CallStyle.forIncomingCall(new Person.Builder().setName(caller).setImportant(true).build(),decline,accept));
+            else builder.addAction(new Notification.Action.Builder(null,"Tolak",decline).build()).addAction(new Notification.Action.Builder(null,"Terima",accept).build());
+            if(fullScreen)builder.setFullScreenIntent(open,true);
+            notification=builder.build();
+        }catch(Throwable failure){
+            CallDiagnostics.log(context,"ring fallback plain notification="+failure.getClass().getSimpleName());
+            try{
+                var builder=ringBuilder(context,caller,open,expires,now);
+                builder.addAction(new Notification.Action.Builder(null,"Tolak",decline).build()).addAction(new Notification.Action.Builder(null,"Terima",accept).build());
+                if(fullScreen)builder.setFullScreenIntent(open,true);
+                notification=builder.build();
+            }catch(Throwable fallbackFailure){CallDiagnostics.log(context,"ring fallback failed="+fallbackFailure.getClass().getSimpleName());return;}
+        }
+        notification.flags|=Notification.FLAG_INSISTENT;
+        try{
+            manager.notify("gdap-call-"+id,2,notification);
+            android.util.Log.i("GdapCallPush","ring_posted ttlMs="+Math.max(1000,Math.min(90000,expires-now)));
+            CallDiagnostics.log(context,"ring posted fsi="+fullScreen);
+        }catch(Throwable failure){CallDiagnostics.log(context,"ring notify failed="+failure.getClass().getSimpleName());}
     }
     static boolean postTestNotification(Context context){
         if(!notificationsAllowed(context))return false;

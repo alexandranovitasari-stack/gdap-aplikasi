@@ -6,8 +6,10 @@ import com.google.firebase.messaging.FirebaseMessagingService;
 import com.google.firebase.messaging.RemoteMessage;
 
 public final class WorkMessagingService extends FirebaseMessagingService {
+    @Override public void onCreate(){super.onCreate();CallDiagnostics.install(this);}
     @Override public void onNewToken(String token){WorkPush.register(this,token);}
     @Override public void onMessageReceived(RemoteMessage message){
+        CallDiagnostics.log(this,"fcm entry gdapCall="+message.getData().get("gdapCall")+" keys="+message.getData().keySet());
         try{if(new SessionStore(this).read()!=null)VoicePresenceService.start(this);}catch(Exception ignored){}
         if("1".equals(message.getData().get("gdapCall"))){try{CallPush.receive(this,message.getData());}catch(Exception ignored){}return;}
         if(new SessionStore(this).read()==null||!GpsRuntime.notificationPermission(this))return;

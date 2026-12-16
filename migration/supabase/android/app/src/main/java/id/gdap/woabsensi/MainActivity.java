@@ -54,7 +54,7 @@ public class MainActivity extends Activity {
     private final Runnable guard=new Runnable(){@Override public void run(){if(visible){checkAccess();handler.postDelayed(this,1000);}}};
 
     @Override public void onCreate(Bundle state){
-        super.onCreate(state);sessions=new SessionStore(this);startWork=new StartWorkFlow(this,sessions);qrLogin=new NativeQrLogin(this,sessions);
+        super.onCreate(state);CallDiagnostics.install(this);sessions=new SessionStore(this);startWork=new StartWorkFlow(this,sessions);qrLogin=new NativeQrLogin(this,sessions);
         startWork.restore(state);inboxRequested="1".equals(getIntent().getStringExtra("gdapInbox"));WorkPush.channel(this);
         androidx.core.content.ContextCompat.registerReceiver(this,voiceStateReceiver,new IntentFilter(VoiceCallService.STATE_EVENT),androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED);
         androidx.core.content.ContextCompat.registerReceiver(this,voiceRoomStateReceiver,new IntentFilter(VoiceRoomService.STATE_EVENT),androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED);
@@ -64,6 +64,14 @@ public class MainActivity extends Activity {
     }
     @Override public void onStart(){super.onStart();visible=true;if(sessions.read()!=null)startVoicePresence();handler.post(guard);WorkPush.sync(this);requestWorkNotificationPermission();handler.postDelayed(this::checkCallNotificationSettings,1200);publishNativeVoice();publishNativeVoiceRoom();if(getIntent().getBooleanExtra("gdapCallAudioFailure",false)){getIntent().removeExtra("gdapCallAudioFailure");new AlertDialog.Builder(this).setTitle("Telepon belum tersambung").setMessage("Layanan audio gagal dimulai. Pastikan izin mikrofon dan notifikasi GDAP aktif, lalu atur baterai aplikasi ke Tidak dibatasi dan coba telepon kembali.").setPositiveButton("OK",null).show();}if(getIntent().getBooleanExtra("gdapVoiceControls",false)){getIntent().removeExtra("gdapVoiceControls");showNativeControls();}if(getIntent().getBooleanExtra("gdapVoiceRoomControls",false)){getIntent().removeExtra("gdapVoiceRoomControls");showNativeVoiceRoomControls();}}
     private void startVoicePresence(){try{VoicePresenceService.start(this);}catch(Exception ignored){}}
+    private void showCallDiagnostics(){
+        String text=CallDiagnostics.text(this);
+        new AlertDialog.Builder(this).setTitle("Diagnostik panggilan")
+            .setMessage(text)
+            .setNegativeButton("Tutup",null)
+            .setNeutralButton("Salin",(dialog,which)->{try{android.content.ClipboardManager clipboard=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);if(clipboard!=null)clipboard.setPrimaryClip(android.content.ClipData.newPlainText("diagnostik panggilan",text));}catch(Exception ignored){}})
+            .setPositiveButton("Bersihkan",(dialog,which)->{getSharedPreferences("call_diagnostics",MODE_PRIVATE).edit().clear().commit();showCallDiagnostics();}).show();
+    }
     private void requestWorkNotificationPermission(){
         JSONObject current=sessions.read();
         if(!visible||current==null||workPermissionPrompted||GpsRuntime.notificationPermission(this))return;
@@ -129,7 +137,7 @@ public class MainActivity extends Activity {
     }
     private void showGate(String message){
         screen="GATE";disposeWeb();LinearLayout outer=root();
-        outer.addView(WorkspaceTheme.header(this,sessions.read()!=null,v->qrLogin.scan(),v->confirmLogout()));
+        outer.addView(WorkspaceTheme.header(this,sessions.read()!=null,v->qrLogin.scan(),v->showCallDiagnostics(),v->confirmLogout()));
         ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);page=WorkspaceTheme.column(this);
         int pad=WorkspaceTheme.dp(this,20);page.setPadding(pad,pad,pad,pad);scroll.addView(page);outer.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         TextView eyebrow=WorkspaceTheme.label(this,"PERSIAPAN RUANG KERJA",11,WorkspaceTheme.CYAN,true);eyebrow.setLetterSpacing(.12f);WorkspaceTheme.add(page,eyebrow,0);
@@ -150,6 +158,7 @@ public class MainActivity extends Activity {
         });WorkspaceTheme.add(page,gateAction,20);
         WorkspaceTheme.add(page,WorkspaceTheme.setting(this,"Pengaturan lokasi HP",v->startActivity(new Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS))),12);
         WorkspaceTheme.add(page,WorkspaceTheme.setting(this,"Izin aplikasi",v->startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName())))),10);
+        WorkspaceTheme.add(page,WorkspaceTheme.setting(this,"Diagnostik panggilan",v->showCallDiagnostics()),10);
         gateFooter=WorkspaceTheme.label(this,"GDAP Workspace · PT. Global Data Akses Persada",11,WorkspaceTheme.MUTED,false);gateFooter.setGravity(android.view.Gravity.CENTER);WorkspaceTheme.add(page,gateFooter,24);
         updateGate(sessions.read());
     }
@@ -252,7 +261,7 @@ public class MainActivity extends Activity {
         });
     }
     private void showWeb(String url,String mode){
-        disposeWeb();screen=mode;LinearLayout outer=root();outer.addView(WorkspaceTheme.header(this,"WORK".equals(mode)&&sessions.read()!=null,v->qrLogin.scan(),v->confirmLogout()));
+        disposeWeb();screen=mode;LinearLayout outer=root();outer.addView(WorkspaceTheme.header(this,"WORK".equals(mode)&&sessions.read()!=null,v->qrLogin.scan(),v->showCallDiagnostics(),v->confirmLogout()));
         status=WorkspaceTheme.notice(this,"Memuat ruang kerja…");outer.addView(status);
         ProgressBar progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);progress.setProgressTintList(android.content.res.ColorStateList.valueOf(WorkspaceTheme.CYAN));outer.addView(progress,new LinearLayout.LayoutParams(-1,WorkspaceTheme.dp(this,2)));
         if(Build.VERSION.SDK_INT>=29&&WebView.getCurrentWebViewPackage()==null){status.setText("Android System WebView tidak tersedia atau dinonaktifkan pada perangkat ini. Perbarui atau aktifkan WebView/Chrome di Play Store, lalu coba lagi.");return;}
@@ -294,6 +303,10 @@ public class MainActivity extends Activity {
                     }
                     if("call-fullscreen-settings".equals(target.getHost())){
                         if(sessions.read()!=null&&"WORK".equals(screen)&&WebNavigationPolicy.fullscreenSettings(target.toString(),view.getUrl(),BuildConfig.WEB_URL,request.isForMainFrame(),request.hasGesture()))CallNotificationSettings.openFullscreen(MainActivity.this);
+                        return true;
+                    }
+                    if("call-diagnostics".equals(target.getHost())){
+                        if(sessions.read()!=null&&"WORK".equals(screen)&&WebNavigationPolicy.callDiagnostics(target.toString(),view.getUrl(),BuildConfig.WEB_URL,request.isForMainFrame(),request.hasGesture()))showCallDiagnostics();
                         return true;
                     }
                     if("login".equals(target.getHost()))handleLoginLink(new Intent(Intent.ACTION_VIEW,target));

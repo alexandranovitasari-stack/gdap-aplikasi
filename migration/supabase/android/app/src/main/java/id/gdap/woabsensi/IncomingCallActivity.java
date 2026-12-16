@@ -25,9 +25,9 @@ public final class IncomingCallActivity extends Activity {
     private final Runnable tick=new Runnable(){@Override public void run(){
         if(closed)return;
         if(joined){refreshAudio();}
-        else if(!openable()&&!busy){finish();return;}
-        else if(SystemClock.elapsedRealtime()-openedAt>180000){finish();return;}
-        else if(!verified&&expires<=System.currentTimeMillis()&&SystemClock.elapsedRealtime()-openedAt>30000){finish();return;}
+        else if(!openable()&&!busy){CallDiagnostics.log(IncomingCallActivity.this,"activity finish not-openable");finish();return;}
+        else if(SystemClock.elapsedRealtime()-openedAt>180000){CallDiagnostics.log(IncomingCallActivity.this,"activity finish 180s cap");finish();return;}
+        else if(!verified&&expires<=System.currentTimeMillis()&&SystemClock.elapsedRealtime()-openedAt>30000){CallDiagnostics.log(IncomingCallActivity.this,"activity finish unverified-expired");finish();return;}
         else if(countdown!=null)countdown.setText("Menunggu jawaban Â· "+Math.max(0,(expires-System.currentTimeMillis()+999)/1000)+" detik");
         handler.postDelayed(this,1000);
     }};
@@ -37,15 +37,18 @@ public final class IncomingCallActivity extends Activity {
         super.onCreate(state);
         id=getIntent().getStringExtra("gdapCall");tag=getIntent().getStringExtra("gdapCallTag");expires=getIntent().getLongExtra("gdapCallExpires",0);
         openedAt=SystemClock.elapsedRealtime();
-        if(!openable()){finish();return;}
+        CallDiagnostics.install(this);
+        CallDiagnostics.log(this,"activity open validId="+CallPushPolicy.validId(id)+" sameSession="+sameSession()+" hasSession="+(new SessionStore(this).read()!=null)+" dismissed="+CallPush.dismissed(this,id,tag)+" expiresInMs="+(expires-System.currentTimeMillis()));
+        if(!openable()){CallDiagnostics.log(this,"activity finish at create not-openable");finish();return;}
         if(Build.VERSION.SDK_INT>=27){setShowWhenLocked(true);setTurnScreenOn(true);}
         else getWindow().addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED|WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
         androidx.core.content.ContextCompat.registerReceiver(this,audioState,new IntentFilter(VoiceCallService.STATE_EVENT),androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED);
         answerRequested="id.gdap.ANSWER_CALL".equals(getIntent().getAction());
         render();handler.post(tick);
     }
-    private boolean openable(){return CallPushPolicy.validId(id)&&sameSession()&&!CallPush.dismissed(this,id,tag);}
+    private boolean openable(){return CallPushPolicy.validId(id)&&new SessionStore(this).read()!=null&&!CallPush.dismissed(this,id,tag);}
     private boolean sameSession(){return tag!=null&&tag.equals(CallPush.sessionTag(new SessionStore(this).read()));}
+    private boolean sameToken(JSONObject expected){if(expected==null||expected.optString("token").isEmpty())return false;JSONObject current=new SessionStore(this).read();return current!=null&&expected.optString("token").equals(current.optString("token"));}
     private void render(){
         ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setBackgroundColor(WorkspaceTheme.BACKGROUND);
         LinearLayout content=WorkspaceTheme.column(this);int p=WorkspaceTheme.dp(this,24);content.setPadding(p,p,p,p);content.setGravity(Gravity.CENTER);
@@ -54,7 +57,7 @@ public final class IncomingCallActivity extends Activity {
         TextView heading=WorkspaceTheme.label(this,"PANGGILAN MASUK",13,WorkspaceTheme.CYAN,true);heading.setGravity(Gravity.CENTER);WorkspaceTheme.add(content,heading,24);
         caller=WorkspaceTheme.label(this,"Panggilan suara masuk",28,WorkspaceTheme.TEXT,true);caller.setGravity(Gravity.CENTER);WorkspaceTheme.add(content,caller,16);
         String hinted=getIntent()==null?null:getIntent().getStringExtra("gdapCallerName");
-        if(hinted!=null){hinted=hinted.replaceAll("[\\\\p{Cntrl}]"," ").trim();if(!hinted.isEmpty()&&!"null".equals(hinted))caller.setText(hinted);}
+        if(hinted!=null&&sameSession()){hinted=hinted.replaceAll("[\\\\p{Cntrl}]"," ").trim();if(!hinted.isEmpty()&&!"null".equals(hinted))caller.setText(hinted);}
         notice=WorkspaceTheme.notice(this,"Memeriksa panggilanâ€¦");notice.setGravity(Gravity.CENTER);WorkspaceTheme.add(content,notice,20);
         countdown=WorkspaceTheme.label(this,"",14,WorkspaceTheme.MUTED,false);countdown.setGravity(Gravity.CENTER);WorkspaceTheme.add(content,countdown,16);
         accept=WorkspaceTheme.action(this,"Terima",true,v->answer());accept.setEnabled(false);WorkspaceTheme.add(content,accept,32);
@@ -69,7 +72,7 @@ public final class IncomingCallActivity extends Activity {
         if(!id.equals(intent.getStringExtra("gdapCall"))||!tag.equals(intent.getStringExtra("gdapCallTag")))return;
         setIntent(intent);
         String hinted=intent.getStringExtra("gdapCallerName");
-        if(caller!=null&&!joined&&hinted!=null){hinted=hinted.replaceAll("[\\p{Cntrl}]"," ").trim();if(!hinted.isEmpty()&&!"null".equals(hinted))caller.setText(hinted);}
+        if(caller!=null&&!joined&&hinted!=null&&sameSession()){hinted=hinted.replaceAll("[\\p{Cntrl}]"," ").trim();if(!hinted.isEmpty()&&!"null".equals(hinted))caller.setText(hinted);}
         if("id.gdap.ANSWER_CALL".equals(intent.getAction())&&!joined){answerRequested=true;if(verified)answer();}
     }
     private void inspect(){
@@ -80,9 +83,10 @@ public final class IncomingCallActivity extends Activity {
             handler.post(()->{busy=false;if(closed||joined||!visible)return;
                 String state=result.optString("state"),direction=result.optString("direction"),resultId=result.optString("id");
                 boolean terminal="ended".equals(state)||"declined".equals(state)||"cancelled".equals(state)||"missed".equals(state)||"completed".equals(state)||"expired".equals(state);
-                if(terminal||"outgoing".equals(direction)||(!resultId.isEmpty()&&!resultId.equals(id))){finish();return;}
-                if(!openable()||!"ringing".equals(state)||(!direction.isEmpty()&&!"incoming".equals(direction))||!result.optBoolean("canControl")){notice.setText("Panggilan masih diperiksa. Tunggu sebentar…");return;}
-                verified=true;JSONObject peer=result.optJSONObject("peer");if(peer!=null)caller.setText(peer.optString("name","Rekan GDAP"));notice.setText("Panggilan suara masuk. Pilih Terima atau Tolak.");accept.setEnabled(true);if(answerRequested)answer();});
+                CallDiagnostics.log(this,"inspect state="+state+" dir="+direction+" canControl="+result.optBoolean("canControl")+" idMatch="+resultId.equals(id)+" terminal="+terminal);
+                if(terminal||"outgoing".equals(direction)||(!resultId.isEmpty()&&!resultId.equals(id))){CallDiagnostics.log(this,"activity finish terminal-or-mismatch");finish();return;}
+                if(!openable()||!sameToken(session)||!"ringing".equals(state)||(!direction.isEmpty()&&!"incoming".equals(direction))||!result.optBoolean("canControl")){notice.setText("Panggilan masih diperiksa. Tunggu sebentar…");return;}
+                tag=CallPush.sessionTag(session);verified=true;JSONObject peer=result.optJSONObject("peer");if(peer!=null)caller.setText(peer.optString("name","Rekan GDAP"));notice.setText("Panggilan suara masuk. Pilih Terima atau Tolak.");accept.setEnabled(true);if(answerRequested)answer();});
         }catch(Exception unavailable){handler.post(()->{busy=false;verified=false;if(!closed){accept.setEnabled(false);notice.setText("Status panggilan belum dapat diperiksa. Periksa internet.");}});}});
     }
     private void answer(){
@@ -105,8 +109,8 @@ public final class IncomingCallActivity extends Activity {
     private void completeAnswer(JSONObject result,JSONObject session){
         busy=false;answering=false;
         String resultId=result.optString("id");if((!resultId.isEmpty()&&!resultId.equals(id))||(!result.optString("direction").isEmpty()&&!"incoming".equals(result.optString("direction")))||!"accepted".equals(result.optString("state"))||!result.optBoolean("canControl")){if(!closed)finish();return;}
-        if(closed||!visible||!sameSession()){endAbandoned(session);return;}
-        String permit=NativeVoicePermit.issue(id,tag,SystemClock.elapsedRealtime());
+        if(closed||!visible||!sameToken(session)){endAbandoned(session);return;}
+        String currentTag=CallPush.sessionTag(session);String permit=NativeVoicePermit.issue(id,currentTag,SystemClock.elapsedRealtime());tag=currentTag;
         String peerLabel=caller==null?"":caller.getText().toString();
         try{Intent joinIntent=new Intent(this,VoiceCallService.class).setAction("JOIN").putExtra("callId",id).putExtra("permit",permit).putExtra("gdapCallerName","Panggilan suara masuk".equals(peerLabel)?"":peerLabel);if(android.os.Build.VERSION.SDK_INT>=26)startForegroundService(joinIntent);else startService(joinIntent);joined=true;CallPush.dismiss(this,id,tag,expires);reject.setEnabled(true);notice.setText("Menyiapkan audioâ€¦");refreshAudio();}
         catch(Exception unavailable){NativeVoicePermit.clear();endAbandoned(session);CallPush.dismiss(this,id,tag,expires);joined=true;accept.setEnabled(false);reject.setEnabled(true);reject.setText("Tutup");reject.setOnClickListener(v->finish());notice.setText("Audio gagal dimulai. Periksa izin mikrofon, notifikasi panggilan, dan pengaturan baterai GDAP. Layar ini tetap terbuka agar kendalanya terlihat.");countdown.setText("Panggilan belum tersambung");showAudioFailureNotification(peerLabel);}
@@ -128,7 +132,7 @@ public final class IncomingCallActivity extends Activity {
         var worker=Executors.newSingleThreadExecutor();worker.execute(()->{try{ApiClient.call(new JSONObject().put("action","voice_end").put("token",session.optString("token")).put("callId",id));}catch(Exception unavailable){}finally{worker.shutdown();}});
     }
     private void decline(){
-        if(answering||!sameSession())return;
+        if(answering||new SessionStore(this).read()==null)return;
         if(joined){control("END");finish();return;}
         if(!openable()){finish();return;}
         sendBroadcast(new Intent(this,CallActionReceiver.class).setAction("id.gdap.DECLINE_CALL").putExtra("gdapCall",id).putExtra("gdapCallTag",tag).putExtra("gdapCallExpires",expires));finish();

@@ -4,6 +4,6 @@ final class GpsAccessGate {
     static boolean allowed(boolean noc, boolean consent, boolean locationPermission,
                            boolean locationEnabled, boolean stoppedByUser, boolean sameSession, long readyAt, long now) {
         return noc || (consent && locationPermission && locationEnabled && !stoppedByUser
-            && sameSession && readyAt > 0 && now >= readyAt && now - readyAt < 5000);
+            && sameSession && readyAt > 0 && now >= readyAt && now - readyAt < 30000);
     }
 }

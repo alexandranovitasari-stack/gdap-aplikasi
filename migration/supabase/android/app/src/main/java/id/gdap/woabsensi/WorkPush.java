@@ -13,6 +13,7 @@ final class WorkPush {
     private static final String LEGACY_CHANNEL="gdap-work-v1";
     private static final ExecutorService network=Executors.newSingleThreadExecutor();
     private static boolean pending;
+    private static boolean firebaseMissingLogged;
     private static long nextAttempt;
     static void channel(Context context){
         if(android.os.Build.VERSION.SDK_INT<26)return;
@@ -42,13 +43,14 @@ final class WorkPush {
     }
     static synchronized void sync(Context context){
         Context app=context.getApplicationContext();
-        if(com.google.firebase.FirebaseApp.getApps(app).isEmpty()){android.util.Log.w("GdapPush","Firebase Android configuration is missing; call polling fallback remains active.");return;}
+        if(com.google.firebase.FirebaseApp.getApps(app).isEmpty()){android.util.Log.w("GdapPush","Firebase Android configuration is missing; call polling fallback remains active.");if(!firebaseMissingLogged){firebaseMissingLogged=true;CallDiagnostics.log(app,"push sync skipped firebase not initialized");}return;}
         if(pending||System.currentTimeMillis()<nextAttempt||new SessionStore(app).read()==null||!GpsRuntime.notificationPermission(app))return;
         pending=true;nextAttempt=System.currentTimeMillis()+60000;channel(app);
         FirebaseMessaging.getInstance().setAutoInitEnabled(true);
         FirebaseMessaging.getInstance().getToken().addOnCompleteListener(result->{
             synchronized(WorkPush.class){pending=false;}
             if(result.isSuccessful())register(app,result.getResult());
+            else CallDiagnostics.log(app,"push token fetch failed");
         });
     }
     static void register(Context context,String deviceToken){
@@ -66,8 +68,8 @@ final class WorkPush {
                 JSONObject current=new SessionStore(app).read();if(current==null||!token.equals(current.optString("token")))return;
                 ApiClient.call(new JSONObject().put("action","register_push").put("token",token).put("installation",identity).put("platform","android").put("deviceToken",deviceToken));
                 ApiClient.call(new JSONObject().put("action","register_voice_push").put("token",token).put("installation",identity).put("enabled",true));
-                current=new SessionStore(app).read();if(current!=null&&token.equals(current.optString("token")))prefs.edit().putString("registered",fingerprint).putLong("registeredAt",System.currentTimeMillis()).apply();
-            }catch(Exception ignored){/* Retry on the next foreground attempt without blocking work or GPS. */}
+                current=new SessionStore(app).read();if(current!=null&&token.equals(current.optString("token"))){prefs.edit().putString("registered",fingerprint).putLong("registeredAt",System.currentTimeMillis()).apply();CallDiagnostics.log(app,"push registered voice enabled");}
+            }catch(Exception unavailable){CallDiagnostics.log(app,"push registration failed="+unavailable.getClass().getSimpleName()+":"+(unavailable.getMessage()==null?"":unavailable.getMessage().replace('\n',' ')));}
         });
     }
     static void clear(Context context){

@@ -34,18 +34,19 @@ final class WorkspaceTheme {
         button.setBackground(shape(primary?CYAN:SURFACE,primary?0:BORDER,14,c));
         button.setBackgroundTintList(null);button.setStateListAnimator(null);button.setOnClickListener(listener);return button;
     }
-    static LinearLayout header(Context c,boolean scan,View.OnClickListener scanAction,View.OnClickListener exitAction){
+    static LinearLayout header(Context c,boolean scan,View.OnClickListener scanAction,View.OnClickListener diagAction,View.OnClickListener exitAction){
         LinearLayout header=new LinearLayout(c);header.setGravity(Gravity.CENTER_VERTICAL);header.setPadding(dp(c,12),dp(c,2),dp(c,8),dp(c,2));header.setBackgroundColor(SURFACE);
         ImageView logo=new ImageView(c);logo.setImageResource(R.drawable.logo_company);logo.setScaleType(ImageView.ScaleType.FIT_CENTER);logo.setContentDescription("Logo PT. Global Data Akses Persada");header.addView(logo,new LinearLayout.LayoutParams(dp(c,36),dp(c,36)));
         LinearLayout brand=column(c);brand.setPadding(dp(c,8),0,dp(c,6),0);
-        TextView company=label(c,"PT. GLOBAL DATA AKSES PERSADA",11,TEXT,true);brand.addView(company);
-        TextView tagline=label(c,"CONNECTED IN YOUR LIVE",9,MUTED,false);tagline.setLetterSpacing(.08f);tagline.setPadding(0,dp(c,3),0,0);brand.addView(tagline);
+        TextView company=label(c,"PT. GLOBAL DATA AKSES PERSADA",11,TEXT,true);company.setSingleLine(true);company.setEllipsize(android.text.TextUtils.TruncateAt.END);company.setMinWidth(0);brand.addView(company);
+        TextView tagline=label(c,"CONNECTED IN YOUR LIVE",9,MUTED,false);tagline.setLetterSpacing(.08f);tagline.setPadding(0,dp(c,3),0,0);tagline.setSingleLine(true);tagline.setEllipsize(android.text.TextUtils.TruncateAt.END);tagline.setMinWidth(0);brand.addView(tagline);
         header.addView(brand,new LinearLayout.LayoutParams(0,-2,1));
         if(scan){Button qr=toolbarAction(c,"Scan Web",CYAN,scanAction);qr.setContentDescription("Scan QR Login Web GDAP");header.addView(qr,new LinearLayout.LayoutParams(-2,dp(c,48)));}
+        if(diagAction!=null){Button diag=toolbarAction(c,"Diagnostik",CYAN,diagAction);diag.setContentDescription("Diagnostik panggilan");header.addView(diag,new LinearLayout.LayoutParams(-2,dp(c,48)));}
         header.addView(toolbarAction(c,"Keluar",MAGENTA,exitAction),new LinearLayout.LayoutParams(-2,dp(c,48)));return header;
     }
     private static Button toolbarAction(Context c,String title,int color,View.OnClickListener listener){
-        Button button=action(c,title,false,listener);button.setTextSize(12);button.setTextColor(color);button.setPadding(dp(c,10),0,dp(c,10),0);
+        Button button=action(c,title,false,listener);button.setTextSize(11);button.setTextColor(color);button.setPadding(dp(c,6),0,dp(c,6),0);
         button.setMinWidth(dp(c,48));button.setMinimumWidth(dp(c,48));button.setMinHeight(dp(c,48));button.setMinimumHeight(dp(c,48));
         android.graphics.drawable.RippleDrawable ripple=new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(Color.rgb(43,65,90)),shape(Color.TRANSPARENT,0,10,c),shape(Color.WHITE,0,10,c));button.setBackground(ripple);return button;
     }

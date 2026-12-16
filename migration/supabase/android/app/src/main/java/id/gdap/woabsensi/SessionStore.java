@@ -44,7 +44,7 @@ final class SessionStore {
             JSONObject value = new JSONObject(new String(cipher.doFinal(Base64.decode(data, Base64.NO_WRAP)), StandardCharsets.UTF_8));
             if (value.optLong("expiresAt") <= System.currentTimeMillis()) { clear(); return null; }
             return value;
-        } catch (Exception e) { clear(); return null; }
+        } catch (Exception e) { return null; }
     }
     static boolean canTrack(JSONObject session) {
         return session != null && AndroidRolePolicy.canTrack(session.optString("role"));

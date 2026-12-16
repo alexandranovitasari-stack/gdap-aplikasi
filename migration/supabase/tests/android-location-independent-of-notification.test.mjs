@@ -11,6 +11,9 @@ test('denying notification permission does not lock GPS tracking or the work scr
   assert.match(runtime, /locationPermission\(context\)\s*&&\s*locationEnabled\(context\)/);
   assert.doesNotMatch(runtime.match(/static boolean deviceReady[\s\S]*?\n    }/)?.[0] ?? '', /notificationPermission/);
   assert.doesNotMatch(gate, /notificationPermission/);
+  assert.match(gate, /now - readyAt < 30000/);
+  const sessionStore = await fs.readFile(new URL('SessionStore.java', android), 'utf8');
+  assert.doesNotMatch(sessionStore.match(/catch \(Exception e\) \{[^}]*\}/)?.[0] ?? '', /clear\(\)/);
   assert.match(activity, /if\(!GpsRuntime\.locationPermission\(this\)\)\{status\.setText\("Izinkan akses lokasi/);
   assert.doesNotMatch(activity.match(/private void startTracking\(\)\{[\s\S]*?\n    }/)?.[0] ?? '', /notificationPermission/);
 });
