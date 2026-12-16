@@ -1,6 +1,7 @@
+
 > Pembaruan 6 Desember 2026: [Walkie DEV 0.9.20 dan petunjuk uji awal](docs/walkie-uji-dev-20261206.md). Mode uji DEV sudah aktif; bukti HP/audio nyata tetap menunggu pengujian.
 
-# GDAP DEV
+# gdap-aplikasi
 
 Rencana pengerjaan Walkie terbaru: [mode siaga, prioritas telepon, dan paket siap uji DEV](docs/RENCANA-WALKIE-SIAP-UJI.md).
 
@@ -37,3 +38,4 @@ Build web dan APK tidak memublikasikan GDAP utama. Android memakai ID `id.gdap.w
 Baca [PETUNJUK-DEV.md](PETUNJUK-DEV.md) untuk mulai, mengirim perubahan, dan alur review menuju GDAP utama.
 
 Backend DEV memiliki salinan data utama yang diizinkan pemilik. Data, foto, akun dan kunci layanan tidak berada di repository. Repository hanya berisi sumber dan perangkat pengujian.
+
