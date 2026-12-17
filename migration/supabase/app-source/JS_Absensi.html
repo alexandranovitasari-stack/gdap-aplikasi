@@ -8,19 +8,22 @@ var aturanAbsensiWeb=null;
 var isPengajuanLembur = false; var dataWO = ""; var catatanLembur = "";
 var modelWajahAbsensi=null, pemuatanModelWajahAbsensi=null, deteksiWajahAbsensiLolos=false, nomorFotoAbsensi=0, fotoDitolakAbsensi=false;
 var streamKameraAbsensi=null,pemeriksaanFotoBerjalan=false,waktuFotoAbsensi='',lokasiFotoAbsensi='',deteksiKameraBerjalan=false,nomorSesiDeteksiKamera=0,wajahLiveLolos=false,sedangAmbilFotoAbsensi=false,nomorPermintaanKameraAbsensi=0,permintaanKameraAbsensi=false,timerMetadataLiveAbsensi=null,pemuatanLokasiFotoAbsensi=null,lokasiFotoGagalAbsensi='',nomorSesiMetadataAbsensi=0,permintaanLokasiBerjalanAbsensi=false;
+var fotoLampiranBase64='',kameraLampiranAktif=false,kirimAbsenOtomatisPernah=false,sedangKirimAbsenOtomatis=false,percobaanKirimOtomatis=0,tipeAbsenTerakhir='Masuk';
 
 function cekStatusIzinTelat() {
   var status = document.getElementById("statusKehadiran").value;
   var boxJam = document.getElementById("boxEstimasiTiba");
   if (status === "Izin Telat") boxJam.style.display = "block";
   else { boxJam.style.display = "none"; document.getElementById("estimasiJamTiba").value = ""; }
+  var boxFoto = document.getElementById("boxLampiranFoto");
+  if (boxFoto) boxFoto.style.display = (status === "Izin Telat" || status === "Izin" || status === "Sakit") ? "block" : "none";
 }
 
 function inisialisasiFormAbsensi(siap) {
  if(!siap){aturanAbsensiWeb=null;gdapRun.withSuccessHandler(function(p){aturanAbsensiWeb=p;inisialisasiFormAbsensi(true);}).withFailureHandler(function(e){Swal.fire('Gagal memuat aturan',e.message,'error');}).getAturanAbsensi();return;}
  muatJadwalAbsensiSaya();
  document.getElementById('statusKehadiran').value='Hadir';cekStatusIzinTelat();
- isPengajuanLembur=false;dataWO='';catatanLembur='';nomorFotoAbsensi++;fotoBase64Data='';deteksiWajahAbsensiLolos=false;fotoDitolakAbsensi=false;pemeriksaanFotoBerjalan=false;waktuFotoAbsensi='';lokasiFotoAbsensi='';var fotoPreview=document.getElementById('previewKamera');if(fotoPreview){fotoPreview.removeAttribute('src');fotoPreview.style.display='none';fotoPreview.classList.remove('face-valid','face-invalid');}document.getElementById('retakeFotoAbsensi').hidden=true;tampilkanStatusDeteksiWajah('','');tampilkanMetadataFotoAbsensi('');
+ isPengajuanLembur=false;dataWO='';catatanLembur='';nomorFotoAbsensi++;fotoBase64Data='';deteksiWajahAbsensiLolos=false;fotoDitolakAbsensi=false;pemeriksaanFotoBerjalan=false;waktuFotoAbsensi='';lokasiFotoAbsensi='';var fotoPreview=document.getElementById('previewKamera');if(fotoPreview){fotoPreview.removeAttribute('src');fotoPreview.style.display='none';fotoPreview.classList.remove('face-valid','face-invalid');}document.getElementById('retakeFotoAbsensi').hidden=true;var tombolUlangInit=document.getElementById('kirimUlangAbsensi');if(tombolUlangInit)tombolUlangInit.hidden=true;kirimAbsenOtomatisPernah=false;percobaanKirimOtomatis=0;tampilkanStatusDeteksiWajah('','');tampilkanMetadataFotoAbsensi('');hapusLampiranFoto();
     // Gunakan variabel unik yang baru dibuat di atas
     var namaKaryawan = typeof userLogin !== 'undefined' ? userLogin.nama : (absenNamaUser ? absenNamaUser : '');
     var roleKaryawan = typeof userLogin !== 'undefined' ? userLogin.role : (absenRoleUser ? absenRoleUser : '');
@@ -91,37 +94,164 @@ function tampilkanMetadataFotoAbsensi(waktu){var el=document.getElementById('met
 function tampilkanMetadataLiveAbsensi(){var el=document.getElementById('metadataKameraLiveAbsensi');if(!el)return;el.replaceChildren();var waktu=new Intl.DateTimeFormat('id-ID',{dateStyle:'medium',timeStyle:'medium',timeZone:'Asia/Jakarta'}).format(new Date())+' WIB',lokasi=lokasiFotoAbsensi|| (lokasiFotoGagalAbsensi?'belum tersedia':'mencari GPS…');el.appendChild(document.createTextNode('Nama: '+(absenNamaUser||'Tidak tersedia')+' · Lokasi: '+lokasi+' · Waktu: '+waktu));if(lokasiFotoAbsensi){el.appendChild(document.createTextNode(' · '));var link=document.createElement('a');link.href='https://maps.google.com/?q='+encodeURIComponent(lokasiFotoAbsensi);link.target='_blank';link.rel='noopener noreferrer';link.textContent='Buka peta';el.appendChild(link);}if(lokasiFotoGagalAbsensi){el.appendChild(document.createElement('br'));el.appendChild(document.createTextNode(lokasiFotoGagalAbsensi));}}
 function mulaiMetadataLiveAbsensi(){var sesi=++nomorSesiMetadataAbsensi;if(timerMetadataLiveAbsensi)clearInterval(timerMetadataLiveAbsensi);lokasiFotoAbsensi='';lokasiFotoGagalAbsensi='';permintaanLokasiBerjalanAbsensi=true;tampilkanMetadataLiveAbsensi();timerMetadataLiveAbsensi=setInterval(tampilkanMetadataLiveAbsensi,1000);pemuatanLokasiFotoAbsensi=dapatkanLokasiFotoAbsensi().then(function(lokasi){if(sesi!==nomorSesiMetadataAbsensi)return '';lokasiFotoAbsensi=lokasi;lokasiFotoGagalAbsensi='';return lokasi;}).catch(function(error){if(sesi===nomorSesiMetadataAbsensi)lokasiFotoGagalAbsensi=error&&error.message?error.message:'Lokasi tidak berhasil didapat.';return '';}).finally(function(){if(sesi===nomorSesiMetadataAbsensi){permintaanLokasiBerjalanAbsensi=false;tampilkanMetadataLiveAbsensi();}});}
 async function pastikanLokasiFotoAbsensi(){if(lokasiFotoAbsensi)return lokasiFotoAbsensi;if(permintaanLokasiBerjalanAbsensi&&pemuatanLokasiFotoAbsensi)await pemuatanLokasiFotoAbsensi;if(lokasiFotoAbsensi)return lokasiFotoAbsensi;if(!permintaanLokasiBerjalanAbsensi){lokasiFotoGagalAbsensi='';permintaanLokasiBerjalanAbsensi=true;pemuatanLokasiFotoAbsensi=dapatkanLokasiFotoAbsensi().then(function(lokasi){lokasiFotoAbsensi=lokasi;lokasiFotoGagalAbsensi='';return lokasi;}).catch(function(error){lokasiFotoGagalAbsensi=error&&error.message?error.message:'Lokasi tidak berhasil didapat.';return '';}).finally(function(){permintaanLokasiBerjalanAbsensi=false;tampilkanMetadataLiveAbsensi();});await pemuatanLokasiFotoAbsensi;}if(lokasiFotoAbsensi)return lokasiFotoAbsensi;throw new Error(lokasiFotoGagalAbsensi||'Lokasi GPS belum tersedia. Aktifkan GPS lalu coba lagi.');}
-function statusLiveWajahAbsensi(keadaan,pesan){var status=document.getElementById('statusKameraAbsensi'),video=document.getElementById('videoKameraAbsensi'),button=document.getElementById('ambilFotoAbsensi');if(!status||!video)return;status.className='attendance-camera-hint attendance-live-face'+(keadaan?' is-'+keadaan:'');status.textContent=pesan;video.classList.toggle('face-valid',keadaan==='valid');if(button)button.disabled=keadaan!=='valid'||sedangAmbilFotoAbsensi;wajahLiveLolos=keadaan==='valid';}
+function statusLiveWajahAbsensi(keadaan,pesan){if(keadaan==='checking')keadaan='invalid';var status=document.getElementById('statusKameraAbsensi'),video=document.getElementById('videoKameraAbsensi'),button=document.getElementById('ambilFotoAbsensi');if(!status||!video)return;status.className='attendance-camera-hint attendance-live-face'+(keadaan?' is-'+keadaan:'');status.textContent=pesan;video.classList.toggle('face-valid',keadaan==='valid');video.classList.toggle('face-invalid',keadaan==='invalid');if(button)button.disabled=keadaan!=='valid'||sedangAmbilFotoAbsensi;wajahLiveLolos=keadaan==='valid';}
 function pesanKesalahanKameraAbsensi(error){var name=error&&error.name;if(name==='NotAllowedError'||name==='SecurityError')return 'Izin kamera ditolak. Izinkan kamera untuk aplikasi GDAP di pengaturan ponsel/browser, lalu coba lagi.';if(name==='NotFoundError'||name==='DevicesNotFoundError')return 'Kamera tidak ditemukan. Pastikan perangkat memiliki kamera dan coba lagi.';if(name==='NotReadableError'||name==='TrackStartError')return 'Kamera sedang dipakai aplikasi lain. Tutup aplikasi tersebut lalu coba lagi.';if(name==='OverconstrainedError'||name==='ConstraintNotSatisfiedError')return 'Pengaturan kamera tidak didukung perangkat. Tutup kamera lalu coba lagi.';if(name==='AbortError')return 'Kamera terhenti sebelum siap. Buka kembali kamera dan coba lagi.';return 'Kamera gagal dibuka. Periksa izin kamera, tutup aplikasi kamera lain, lalu coba lagi.';}
-function tutupKameraAbsensi(){nomorPermintaanKameraAbsensi++;permintaanKameraAbsensi=false;nomorSesiMetadataAbsensi++;if(timerMetadataLiveAbsensi){clearInterval(timerMetadataLiveAbsensi);timerMetadataLiveAbsensi=null;}permintaanLokasiBerjalanAbsensi=false;nomorSesiDeteksiKamera++;deteksiKameraBerjalan=false;wajahLiveLolos=false;sedangAmbilFotoAbsensi=false;var modal=document.getElementById('modalKameraAbsensi'),video=document.getElementById('videoKameraAbsensi');if(streamKameraAbsensi){streamKameraAbsensi.getTracks().forEach(function(track){track.stop();});streamKameraAbsensi=null;}if(video){video.srcObject=null;video.classList.remove('face-valid');}if(modal)modal.hidden=true;var button=document.getElementById('ambilFotoAbsensi');if(button)button.disabled=true;}
-function evaluasiWajahKameraAbsensi(predictions,video){if(!predictions||predictions.length!==1)return {valid:false,message:!predictions||predictions.length===0?'Wajah belum terdeteksi. Hadapkan wajah ke kamera dan tambah pencahayaan.':'Terdeteksi beberapa wajah. Pastikan hanya satu wajah terlihat.'};var face=predictions[0];if(!face.topLeft||!face.bottomRight)return {valid:false,message:'Deteksi belum stabil. Tahan ponsel dan wajah sebentar.'};var rawScore=face.probability,score=typeof rawScore==='number'?rawScore:rawScore&&rawScore.length?rawScore[0]:undefined,left=face.topLeft[0],top=face.topLeft[1],width=face.bottomRight[0]-left,height=face.bottomRight[1]-top,frameWidth=video.videoWidth||video.width,frameHeight=video.videoHeight||video.height,area=(width*height)/(frameWidth*frameHeight);if(!frameWidth||!frameHeight||width<=0||height<=0)return {valid:false,message:'Kamera sedang menyiapkan gambar. Tunggu sebentar.'};if(score!==undefined&&score<0.55)return {valid:false,message:'Wajah belum terbaca jelas. Lihat ke kamera dan tambah pencahayaan.'};if(width<frameWidth*0.08||height<frameHeight*0.10||area<0.008)return {valid:false,message:'Wajah terlalu jauh atau kecil. Dekatkan ponsel sedikit.'};if(width>frameWidth*0.95||height>frameHeight*0.97)return {valid:false,message:'Wajah terlalu dekat. Jauhkan ponsel sampai seluruh wajah terlihat.'};return {valid:true,message:'Wajah terdeteksi. Tahan posisi untuk mengambil foto.'};}
-async function mulaiDeteksiLiveWajahAbsensi(video){var sesi=++nomorSesiDeteksiKamera;deteksiKameraBerjalan=true;var retry=document.getElementById('ulangiPemeriksaWajah'),wajahStabil=0;if(retry)retry.hidden=true;statusLiveWajahAbsensi('checking','Menyiapkan pemeriksa wajah lokal…');try{var model=await muatModelWajahAbsensi();if(sesi!==nomorSesiDeteksiKamera||!streamKameraAbsensi)return;while(deteksiKameraBerjalan&&sesi===nomorSesiDeteksiKamera&&streamKameraAbsensi){var result=evaluasiWajahKameraAbsensi(await model.estimateFaces(video,false),video);if(sesi!==nomorSesiDeteksiKamera)return;if(result.valid){wajahStabil++;statusLiveWajahAbsensi(wajahStabil>=2?'valid':'checking',wajahStabil>=2?result.message:'Wajah terlihat. Tahan posisi sebentar…');}else{wajahStabil=0;statusLiveWajahAbsensi('invalid',result.message);}await new Promise(function(resolve){setTimeout(resolve,250);});}}catch(error){if(sesi===nomorSesiDeteksiKamera){if(retry)retry.hidden=false;statusLiveWajahAbsensi('invalid','Pemeriksa wajah gagal disiapkan. Muat ulang halaman, pastikan koneksi aktif, lalu tekan Coba lagi. '+String(error&&error.message||error).slice(0,140));}}}
+function tutupKameraAbsensi(){nomorPermintaanKameraAbsensi++;permintaanKameraAbsensi=false;nomorSesiMetadataAbsensi++;if(timerMetadataLiveAbsensi){clearInterval(timerMetadataLiveAbsensi);timerMetadataLiveAbsensi=null;}permintaanLokasiBerjalanAbsensi=false;nomorSesiDeteksiKamera++;deteksiKameraBerjalan=false;wajahLiveLolos=false;sedangAmbilFotoAbsensi=false;kameraLampiranAktif=false;var modal=document.getElementById('modalKameraAbsensi'),video=document.getElementById('videoKameraAbsensi');if(streamKameraAbsensi){streamKameraAbsensi.getTracks().forEach(function(track){track.stop();});streamKameraAbsensi=null;}if(video){video.srcObject=null;video.classList.remove('face-valid');video.classList.remove('face-invalid');}if(modal)modal.hidden=true;var button=document.getElementById('ambilFotoAbsensi');if(button)button.disabled=true;}
+function evaluasiWajahKameraAbsensi(predictions,video){if(!predictions||predictions.length!==1)return {valid:false,message:!predictions||predictions.length===0?'Wajah belum terdeteksi. Hadapkan wajah ke kamera dan tambah pencahayaan.':'Terdeteksi beberapa wajah. Pastikan hanya satu wajah terlihat.'};var face=predictions[0];if(!face.topLeft||!face.bottomRight)return {valid:false,message:'Deteksi belum stabil. Tahan ponsel dan wajah sebentar.'};var rawScore=face.probability,score=typeof rawScore==='number'?rawScore:rawScore&&rawScore.length?rawScore[0]:undefined,left=face.topLeft[0],top=face.topLeft[1],width=face.bottomRight[0]-left,height=face.bottomRight[1]-top,frameWidth=video.videoWidth||video.width,frameHeight=video.videoHeight||video.height,area=(width*height)/(frameWidth*frameHeight);if(!frameWidth||!frameHeight||width<=0||height<=0)return {valid:false,message:'Kamera sedang menyiapkan gambar. Tunggu sebentar.'};if(score!==undefined&&score<0.55)return {valid:false,message:'Wajah belum terbaca jelas. Lihat ke kamera dan tambah pencahayaan.'};if(width<frameWidth*0.08||height<frameHeight*0.10||area<0.008)return {valid:false,message:'Wajah terlalu jauh atau kecil. Dekatkan ponsel sedikit.'};if(width>frameWidth*0.98||height>frameHeight*0.99)return {valid:false,message:'Wajah terlalu dekat. Jauhkan ponsel sampai seluruh wajah terlihat.'};return {valid:true,message:'Wajah terdeteksi. Tahan posisi untuk mengambil foto.'};}
+async function mulaiDeteksiLiveWajahAbsensi(video){var sesi=++nomorSesiDeteksiKamera;deteksiKameraBerjalan=true;var retry=document.getElementById('ulangiPemeriksaWajah'),wajahStabil=0,wajahGagal=0,kesalahanGambar=0;if(retry)retry.hidden=true;statusLiveWajahAbsensi('checking','Menyiapkan pemeriksa wajah lokal…');try{var model=await muatModelWajahAbsensi();if(sesi!==nomorSesiDeteksiKamera||!streamKameraAbsensi)return;while(deteksiKameraBerjalan&&sesi===nomorSesiDeteksiKamera&&streamKameraAbsensi){var result;try{result=evaluasiWajahKameraAbsensi(await model.estimateFaces(video,false),video);kesalahanGambar=0;}catch(gagalGambar){kesalahanGambar++;if(kesalahanGambar>=10)throw gagalGambar;result={valid:false,message:'Gambar kamera belum siap. Tahan posisi dan tunggu sebentar…'};}if(sesi!==nomorSesiDeteksiKamera)return;if(result.valid){wajahGagal=0;wajahStabil++;if(wajahStabil>=2){statusLiveWajahAbsensi('valid',result.message);if(!kirimAbsenOtomatisPernah&&!sedangKirimAbsenOtomatis)mulaiKirimAbsenOtomatis().catch(function(){});}else statusLiveWajahAbsensi('checking','Wajah terlihat. Tahan posisi sebentar…');}else{wajahStabil=0;wajahGagal++;if(wajahGagal>=3)statusLiveWajahAbsensi('invalid',result.message);else if(wajahLiveLolos)statusLiveWajahAbsensi('valid','Wajah masih terdeteksi. Tahan posisi sebentar…');else statusLiveWajahAbsensi('checking',result.message);}await new Promise(function(resolve){setTimeout(resolve,250);});}}catch(error){if(sesi===nomorSesiDeteksiKamera){deteksiKameraBerjalan=false;if(retry)retry.hidden=false;statusLiveWajahAbsensi('invalid','Pemeriksa wajah gagal disiapkan. Muat ulang halaman, pastikan koneksi aktif, lalu tekan Coba lagi. '+String(error&&error.message||error).slice(0,140));}}}
+function tungguFrameKameraAbsensi(video){return new Promise(function(resolve){if(video.videoWidth>0){resolve();return;}var timer=setInterval(function(){if(video.videoWidth>0){clearInterval(timer);resolve();}},150);setTimeout(function(){clearInterval(timer);resolve();},5000);});}
 function ulangiDeteksiLiveWajahAbsensi(){var video=document.getElementById('videoKameraAbsensi');if(video&&streamKameraAbsensi)mulaiDeteksiLiveWajahAbsensi(video);}
+function resetPosisiDialogKameraAbsensi(){var dialog=document.querySelector('.attendance-camera-dialog');if(!dialog)return;dialog.classList.remove('is-dragged','is-dragging');dialog.style.left='';dialog.style.top='';}
+function pasangGeserDialogKameraAbsensi(){
+  var dialog=document.querySelector('.attendance-camera-dialog'),head=dialog&&dialog.querySelector('.attendance-camera-dialog-head');
+  if(!dialog||!head||head.getAttribute('data-geser')==='1')return;
+  head.setAttribute('data-geser','1');
+  var aktif=false,offsetX=0,offsetY=0;
+  function batasAtas(){return Math.max(0,window.innerHeight-dialog.getBoundingClientRect().height);}
+  head.addEventListener('pointerdown',function(event){
+    if(event.target&&event.target.closest&&event.target.closest('button'))return;
+    var rect=dialog.getBoundingClientRect();
+    aktif=true;offsetX=event.clientX-rect.left;offsetY=event.clientY-rect.top;
+    dialog.classList.add('is-dragged','is-dragging');
+    dialog.style.left=Math.round(rect.left)+'px';dialog.style.top=Math.round(rect.top)+'px';
+    if(head.setPointerCapture){try{head.setPointerCapture(event.pointerId);}catch(e){}}
+    event.preventDefault();
+  });
+  head.addEventListener('pointermove',function(event){
+    if(!aktif)return;
+    var rect=dialog.getBoundingClientRect(),maxLeft=Math.max(0,window.innerWidth-rect.width);
+    var left=Math.min(Math.max(0,event.clientX-offsetX),maxLeft),top=Math.min(Math.max(0,event.clientY-offsetY),batasAtas());
+    dialog.style.left=Math.round(left)+'px';dialog.style.top=Math.round(top)+'px';
+  });
+  function selesai(event){
+    if(!aktif)return;aktif=false;dialog.classList.remove('is-dragging');
+    if(event&&head.releasePointerCapture){try{head.releasePointerCapture(event.pointerId);}catch(e){}}
+  }
+  head.addEventListener('pointerup',selesai);
+  head.addEventListener('pointercancel',selesai);
+  window.addEventListener('resize',function(){
+    if(!dialog.classList.contains('is-dragged'))return;
+    var rect=dialog.getBoundingClientRect();
+    dialog.style.left=Math.round(Math.min(Math.max(0,rect.left),Math.max(0,window.innerWidth-rect.width)))+'px';
+    dialog.style.top=Math.round(Math.min(Math.max(0,rect.top),batasAtas()))+'px';
+  });
+}
 async function bukaKameraAbsensi(){
   var modal=document.getElementById('modalKameraAbsensi'),video=document.getElementById('videoKameraAbsensi'),button=document.getElementById('ambilFotoAbsensi');
   if(permintaanKameraAbsensi||(modal&&!modal.hidden))return;
   if(!navigator.mediaDevices||typeof navigator.mediaDevices.getUserMedia!=='function'){Swal.fire('Kamera tidak tersedia','Buka GDAP melalui HTTPS atau localhost dan gunakan browser yang mengizinkan akses kamera.','error');return;}
-  nomorFotoAbsensi++;fotoBase64Data='';deteksiWajahAbsensiLolos=false;fotoDitolakAbsensi=false;waktuFotoAbsensi='';lokasiFotoAbsensi='';pemeriksaanFotoBerjalan=false;document.getElementById('retakeFotoAbsensi').hidden=true;var oldPreview=document.getElementById('previewKamera');oldPreview.removeAttribute('src');oldPreview.style.display='none';oldPreview.classList.remove('face-valid','face-invalid');tampilkanStatusDeteksiWajah('','');tampilkanMetadataFotoAbsensi('');
-  modal.hidden=false;statusLiveWajahAbsensi('checking','Meminta izin kamera…');var retry=document.getElementById('ulangiPemeriksaWajah');if(retry)retry.hidden=true;var permintaan=++nomorPermintaanKameraAbsensi;permintaanKameraAbsensi=true;
-  try{var stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'user'},width:{ideal:640,max:1280},height:{ideal:480,max:1280},frameRate:{ideal:20,max:30}},audio:false});if(permintaan!==nomorPermintaanKameraAbsensi||modal.hidden){stream.getTracks().forEach(function(track){track.stop();});return;}streamKameraAbsensi=stream;permintaanKameraAbsensi=false;video.srcObject=stream;await video.play();mulaiMetadataLiveAbsensi();button.disabled=true;mulaiDeteksiLiveWajahAbsensi(video);}
+  if(!kameraLampiranAktif){nomorFotoAbsensi++;fotoBase64Data='';deteksiWajahAbsensiLolos=false;fotoDitolakAbsensi=false;waktuFotoAbsensi='';lokasiFotoAbsensi='';pemeriksaanFotoBerjalan=false;document.getElementById('retakeFotoAbsensi').hidden=true;var oldPreview=document.getElementById('previewKamera');oldPreview.removeAttribute('src');oldPreview.style.display='none';oldPreview.classList.remove('face-valid','face-invalid');tampilkanStatusDeteksiWajah('','');tampilkanMetadataFotoAbsensi('');kirimAbsenOtomatisPernah=false;percobaanKirimOtomatis=0;var ulangKirimAwal=document.getElementById('kirimUlangAbsensi');if(ulangKirimAwal)ulangKirimAwal.hidden=true;}
+  var judulKamera=document.getElementById('judulKameraAbsensi');if(judulKamera)judulKamera.textContent=kameraLampiranAktif?'Ambil foto lampiran':'Arahkan wajah ke kamera';
+  if(button)button.textContent=kameraLampiranAktif?'Ambil foto':'Ambil selfie';
+  modal.hidden=false;resetPosisiDialogKameraAbsensi();pasangGeserDialogKameraAbsensi();statusLiveWajahAbsensi('checking','Meminta izin kamera…');var retry=document.getElementById('ulangiPemeriksaWajah');if(retry)retry.hidden=true;var permintaan=++nomorPermintaanKameraAbsensi;permintaanKameraAbsensi=true;
+  try{var stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'user'},width:{ideal:640,max:1280},height:{ideal:480,max:1280},frameRate:{ideal:20,max:30}},audio:false});if(permintaan!==nomorPermintaanKameraAbsensi||modal.hidden){stream.getTracks().forEach(function(track){track.stop();});return;}streamKameraAbsensi=stream;permintaanKameraAbsensi=false;video.srcObject=stream;await video.play();await tungguFrameKameraAbsensi(video);if(permintaan!==nomorPermintaanKameraAbsensi||modal.hidden)return;mulaiMetadataLiveAbsensi();if(kameraLampiranAktif){statusLiveWajahAbsensi('valid','Kamera siap. Tekan Ambil foto untuk mengambil foto lampiran.');}else{button.disabled=true;mulaiDeteksiLiveWajahAbsensi(video);}}
   catch(error){if(permintaan!==nomorPermintaanKameraAbsensi)return;tutupKameraAbsensi();Swal.fire('Kamera gagal dibuka',pesanKesalahanKameraAbsensi(error),'error');}
 }
 function dapatkanLokasiFotoAbsensi(){return new Promise(function(resolve,reject){if(!navigator.geolocation){reject(new Error('Browser atau WebView tidak menyediakan GPS. Aktifkan layanan lokasi pada perangkat dan gunakan GDAP versi terbaru.'));return;}navigator.geolocation.getCurrentPosition(function(pos){resolve(pos.coords.latitude.toFixed(6)+', '+pos.coords.longitude.toFixed(6));},function(error){var pesan=error.code===1?'Izin lokasi ditolak. Izinkan lokasi untuk GDAP di pengaturan ponsel.' :error.code===2?'GPS tidak mendapatkan posisi. Aktifkan lokasi dan coba di area dengan sinyal GPS.':'GPS terlalu lama merespons. Aktifkan lokasi, tunggu beberapa detik, lalu coba lagi.';reject(new Error(pesan));},{enableHighAccuracy:true,timeout:20000,maximumAge:0});});}
 async function ambilFotoKameraAbsensi(){
-  var video=document.getElementById('videoKameraAbsensi'),status=document.getElementById('statusKameraAbsensi'),button=document.getElementById('ambilFotoAbsensi'),canvas=document.getElementById('kanvas');if(!video||!video.videoWidth||!streamKameraAbsensi||!wajahLiveLolos)return;
+  if(kameraLampiranAktif)return ambilFotoLampiranKamera();
+  var video=document.getElementById('videoKameraAbsensi'),status=document.getElementById('statusKameraAbsensi'),button=document.getElementById('ambilFotoAbsensi'),canvas=document.getElementById('kanvas');if(!video||!video.videoWidth||!streamKameraAbsensi||!wajahLiveLolos)return false;
   sedangAmbilFotoAbsensi=true;button.disabled=true;status.textContent='Mencatat lokasi foto…';
   try{
-    lokasiFotoAbsensi=await pastikanLokasiFotoAbsensi();var liveResult=evaluasiWajahKameraAbsensi(await modelWajahAbsensi.estimateFaces(video,false),video);if(!liveResult.valid){wajahLiveLolos=false;statusLiveWajahAbsensi('invalid',liveResult.message);throw new Error(liveResult.message+' Foto belum diambil.');}waktuFotoAbsensi=new Date().toISOString();canvas.width=video.videoWidth;canvas.height=video.videoHeight;canvas.getContext('2d').drawImage(video,0,0,canvas.width,canvas.height);
+    lokasiFotoAbsensi=await pastikanLokasiFotoAbsensi();var liveResult=null;for(var cobaPeriksa=0;cobaPeriksa<3;cobaPeriksa++){liveResult=evaluasiWajahKameraAbsensi(await modelWajahAbsensi.estimateFaces(video,false),video);if(liveResult.valid)break;if(!wajahLiveLolos)break;await new Promise(function(resolve){setTimeout(resolve,300);});}if(!liveResult.valid){wajahLiveLolos=false;statusLiveWajahAbsensi('invalid',liveResult.message);throw new Error(liveResult.message+' Foto belum diambil.');}waktuFotoAbsensi=new Date().toISOString();canvas.width=video.videoWidth;canvas.height=video.videoHeight;canvas.getContext('2d').drawImage(video,0,0,canvas.width,canvas.height);
     var blob=await new Promise(function(resolve){canvas.toBlob(resolve,'image/jpeg',0.88);});if(!blob)throw new Error('Foto kamera gagal diproses.');
     var file=new File([blob],'selfie-absensi.jpg',{type:'image/jpeg'}),captured=new Date(waktuFotoAbsensi),waktuTampil=new Intl.DateTimeFormat('id-ID',{dateStyle:'long',timeStyle:'medium',timeZone:'Asia/Jakarta'}).format(captured);
     tampilkanMetadataFotoAbsensi(waktuTampil+' WIB');tutupKameraAbsensi();previewFoto({target:{files:[file]}});
-  }catch(error){sedangAmbilFotoAbsensi=false;var message=error&&error.message?error.message:'Foto tidak dapat diambil.';if(wajahLiveLolos)statusLiveWajahAbsensi('valid','Wajah masih terdeteksi. '+message);else statusLiveWajahAbsensi('invalid',message);button.disabled=!wajahLiveLolos;}
+    return true;
+  }catch(error){sedangAmbilFotoAbsensi=false;var message=error&&error.message?error.message:'Foto tidak dapat diambil.';if(wajahLiveLolos)statusLiveWajahAbsensi('valid','Wajah masih terdeteksi. '+message);else statusLiveWajahAbsensi('invalid',message);button.disabled=!wajahLiveLolos;return false;}
 }
 window.addEventListener('pagehide',tutupKameraAbsensi);
+pasangGeserDialogKameraAbsensi();
+
+// ===== FOTO LAMPIRAN (kamera atau unggah galeri) =====
+function kompresFotoAbsensi(img,maksSisi,kualitas){var lebar=img&&img.width?img.width:1,tinggi=img&&img.height?img.height:1,skala=Math.min(1,maksSisi/Math.max(lebar,tinggi));var canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(lebar*skala));canvas.height=Math.max(1,Math.round(tinggi*skala));canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);return canvas.toDataURL('image/jpeg',kualitas);}
+function statusLampiranFotoAbsensi(keadaan,pesan){var status=document.getElementById('statusLampiranFoto');if(!status)return;status.hidden=!pesan;status.className='attendance-attach-status'+(keadaan?' is-'+keadaan:'');status.textContent=pesan||'';}
+function terapkanFotoLampiran(img,sumber){
+  fotoLampiranBase64=kompresFotoAbsensi(img,1000,0.68);
+  var gambar=document.getElementById('gambarLampiranFoto'),pratinjau=document.getElementById('pratinjauLampiranFoto'),toggle=document.getElementById('btnTambahLampiran'),pilihan=document.getElementById('pilihanLampiranFoto');
+  if(gambar)gambar.src=fotoLampiranBase64;
+  if(pratinjau)pratinjau.hidden=false;
+  if(toggle)toggle.hidden=true;
+  if(pilihan)pilihan.hidden=true;
+  statusLampiranFotoAbsensi('valid','Foto lampiran siap dikirim ('+sumber+').');
+}
+function tampilkanPilihanLampiranFoto(){var pilihan=document.getElementById('pilihanLampiranFoto');if(pilihan)pilihan.hidden=!pilihan.hidden;}
+function pilihFileLampiranFoto(){var input=document.getElementById('inputLampiranFoto');if(input)input.click();}
+async function prosesLampiranFoto(event){
+  var input=event&&event.target,file=input&&input.files&&input.files[0];
+  if(!file)return;
+  if(file.size>5*1024*1024){statusLampiranFotoAbsensi('invalid','Ukuran foto melebihi 5 MB. Kompres atau pilih foto lain.');input.value='';return;}
+  if(file.type&&file.type.indexOf('image/')!==0){statusLampiranFotoAbsensi('invalid','Berkas harus berupa gambar.');input.value='';return;}
+  try{
+    var url=URL.createObjectURL(file),img=new Image();
+    await new Promise(function(resolve,reject){img.onload=resolve;img.onerror=function(){reject(new Error('Foto tidak dapat dibaca.'));};img.src=url;});
+    URL.revokeObjectURL(url);
+    terapkanFotoLampiran(img,'unggah dari galeri');
+  }catch(error){statusLampiranFotoAbsensi('invalid','Foto tidak dapat dibaca. '+String(error&&error.message||error));}
+  if(input)input.value='';
+}
+function hapusLampiranFoto(){
+  fotoLampiranBase64='';
+  var gambar=document.getElementById('gambarLampiranFoto'),pratinjau=document.getElementById('pratinjauLampiranFoto'),toggle=document.getElementById('btnTambahLampiran'),pilihan=document.getElementById('pilihanLampiranFoto');
+  if(gambar)gambar.removeAttribute('src');
+  if(pratinjau)pratinjau.hidden=true;
+  if(toggle)toggle.hidden=false;
+  if(pilihan)pilihan.hidden=true;
+  statusLampiranFotoAbsensi('','');
+}
+function bukaKameraLampiran(){kameraLampiranAktif=true;bukaKameraAbsensi();}
+async function ambilFotoLampiranKamera(){
+  var video=document.getElementById('videoKameraAbsensi'),button=document.getElementById('ambilFotoAbsensi'),canvas=document.getElementById('kanvas');
+  if(!video||!video.videoWidth||!streamKameraAbsensi)return false;
+  sedangAmbilFotoAbsensi=true;if(button)button.disabled=true;
+  try{
+    canvas.width=video.videoWidth;canvas.height=video.videoHeight;
+    canvas.getContext('2d').drawImage(video,0,0,canvas.width,canvas.height);
+    var blob=await new Promise(function(resolve){canvas.toBlob(resolve,'image/jpeg',0.92);});
+    if(!blob)throw new Error('Foto kamera gagal diproses.');
+    var url=URL.createObjectURL(blob),img=new Image();
+    await new Promise(function(resolve,reject){img.onload=resolve;img.onerror=function(){reject(new Error('Foto tidak dapat dibaca.'));};img.src=url;});
+    URL.revokeObjectURL(url);
+    terapkanFotoLampiran(img,'kamera');
+    tutupKameraAbsensi();
+    return true;
+  }catch(error){
+    sedangAmbilFotoAbsensi=false;
+    statusLiveWajahAbsensi('invalid','Foto lampiran gagal diambil. '+String(error&&error.message||error));
+    if(button)button.disabled=false;
+    return false;
+  }
+}
+
+// ===== ABSEN OTOMATIS SAAT WAJAH HIJAU =====
+function tipeAbsenAktif(){var wrapPulang=document.getElementById('btnPulangWrapper');return wrapPulang&&wrapPulang.style.display==='block'?'Pulang':'Masuk';}
+function tampilkanTombolKirimUlang(){var tombol=document.getElementById('kirimUlangAbsensi');if(tombol&&fotoBase64Data)tombol.hidden=false;}
+function kirimUlangAbsensi(){var tombol=document.getElementById('kirimUlangAbsensi');if(tombol)tombol.hidden=true;prosesAbsensi(tipeAbsenTerakhir||tipeAbsenAktif());}
+async function mulaiKirimAbsenOtomatis(){
+  if(kirimAbsenOtomatisPernah||sedangKirimAbsenOtomatis)return;
+  var form=document.getElementById('formAbsenWrapper');
+  if(!form||form.style.display==='none')return;
+  kirimAbsenOtomatisPernah=true;sedangKirimAbsenOtomatis=true;
+  try{
+    tampilkanStatusDeteksiWajah('checking','Wajah terdeteksi. Foto diambil otomatis…');
+    var jepret=await ambilFotoKameraAbsensi();
+    if(!jepret)throw new Error('Foto belum dapat diambil otomatis. Buka kamera lalu tekan Ambil selfie.');
+    var batas=Date.now()+25000;
+    while(pemeriksaanFotoBerjalan&&Date.now()<batas)await new Promise(function(resolve){setTimeout(resolve,200);});
+    if(!deteksiWajahAbsensiLolos)throw new Error('Foto tidak lolos pemeriksaan wajah. Ambil ulang foto agar wajah terbaca jelas.');
+    tipeAbsenTerakhir=tipeAbsenAktif();
+    prosesAbsensi(tipeAbsenTerakhir);
+  }catch(error){
+    var pesan=String(error&&error.message||error),modal=document.getElementById('modalKameraAbsensi');
+    percobaanKirimOtomatis++;
+    if(!modal||modal.hidden)tampilkanStatusDeteksiWajah('invalid',pesan);
+    if(percobaanKirimOtomatis<3)setTimeout(function(){kirimAbsenOtomatisPernah=false;},3000);
+  }finally{sedangKirimAbsenOtomatis=false;}
+}
 function muatModelWajahAbsensi(){
   if(modelWajahAbsensi)return Promise.resolve(modelWajahAbsensi);if(pemuatanModelWajahAbsensi)return pemuatanModelWajahAbsensi;
   function batasWaktu(promise,ms,message){return new Promise(function(resolve,reject){var timer=setTimeout(function(){reject(new Error(message));},ms);Promise.resolve(promise).then(function(value){clearTimeout(timer);resolve(value);},function(error){clearTimeout(timer);reject(error);});});}
-  function loadScript(urls,ready){if(ready())return Promise.resolve();var index=0;return new Promise(function(resolve,reject){function next(lastError){if(ready())return resolve();if(index>=urls.length)return reject(lastError||new Error('Pustaka deteksi wajah tidak tersedia.'));var script=document.createElement('script'),timer;script.src=urls[index++];script.async=true;timer=setTimeout(function(){script.remove();next(new Error('Waktu pemuatan pustaka wajah habis.'));},20000);script.onload=function(){clearTimeout(timer);if(ready())resolve();else next(new Error('Berkas pustaka wajah termuat tetapi tidak dapat digunakan.'));};script.onerror=function(){clearTimeout(timer);script.remove();next(new Error('Tidak dapat memuat '+script.src));};document.head.appendChild(script);}});}
+  function loadScript(urls,ready){if(ready())return Promise.resolve();var index=0;return new Promise(function(resolve,reject){function next(lastError){if(ready())return resolve();if(index>=urls.length)return reject(lastError||new Error('Pustaka deteksi wajah tidak tersedia.'));var script=document.createElement('script'),timer;script.src=urls[index++];script.async=true;timer=setTimeout(function(){script.remove();next(new Error('Waktu pemuatan pustaka wajah habis.'));},20000);script.onload=function(){clearTimeout(timer);if(ready())resolve();else next(new Error('Berkas pustaka wajah termuat tetapi tidak dapat digunakan.'));};script.onerror=function(){clearTimeout(timer);script.remove();next(new Error('Tidak dapat memuat '+script.src));};document.head.appendChild(script);}next();});}
   pemuatanModelWajahAbsensi=(async function(){
     statusLiveWajahAbsensi('checking','Memuat TensorFlow lokal…');
     await loadScript([new URL('/models/tf.min.js',window.location.origin).toString()],function(){return !!window.tf;});
@@ -162,6 +292,7 @@ document.getElementById('statusKehadiran').addEventListener('change', function()
 
 function prosesAbsensi(tipe) {
   if(!aturanAbsensiWeb){Swal.fire('Belum siap','Muat ulang halaman absensi terlebih dahulu.','warning');return;}
+  tipeAbsenTerakhir=tipe;
   const status = document.getElementById('statusKehadiran').value; const catatan = document.getElementById('catatanKaryawan').value.trim();
   if(pemeriksaanFotoBerjalan){Swal.fire('Tunggu sebentar','Pemeriksaan wajah pada foto masih berlangsung.','info');return;}
   if(fotoDitolakAbsensi){Swal.fire('Foto tidak valid','Foto harus berisi tepat satu wajah yang jelas. Ambil ulang foto sebelum mengirim.','error');return;}
@@ -197,10 +328,11 @@ function eksekusiKirimData(tipe, status, catatanReguler) {
   if (navigator.geolocation) {
     navigator.geolocation.getCurrentPosition((pos) => { kirimKeServer(tipe, status, catatanReguler, `${pos.coords.latitude}, ${pos.coords.longitude}`); }, (err) => {
       if (tombolMasuk) { tombolMasuk.disabled = false; tombolMasuk.innerHTML = 'Absen masuk'; } if (tombolPulang) { tombolPulang.disabled = false; tombolPulang.innerHTML = 'Absen pulang'; }
+      tampilkanTombolKirimUlang();
       Swal.fire('Lokasi Gagal!', 'GPS tidak terlacak.', 'error');
     }, { enableHighAccuracy: true, timeout: 10000 });
   } else {
-    if (tombolMasuk) { tombolMasuk.disabled = false; tombolMasuk.innerHTML = 'Absen masuk'; } if (tombolPulang) { tombolPulang.disabled = false; tombolPulang.innerHTML = 'Absen pulang'; } Swal.fire('Error', 'Browser tidak mendukung GPS.', 'error');
+    if (tombolMasuk) { tombolMasuk.disabled = false; tombolMasuk.innerHTML = 'Absen masuk'; } if (tombolPulang) { tombolPulang.disabled = false; tombolPulang.innerHTML = 'Absen pulang'; } tampilkanTombolKirimUlang(); Swal.fire('Error', 'Browser tidak mendukung GPS.', 'error');
   }
 }
 
@@ -208,7 +340,7 @@ function kirimKeServer(tipe, status, catatanReguler, lokasiAktual) {
     // Variabel dikirim pakai nama yang anti-bentrok
     var catatanFoto='';if(waktuFotoAbsensi&&lokasiFotoAbsensi){var waktuCatatan=new Intl.DateTimeFormat('id-ID',{dateStyle:'long',timeStyle:'medium',timeZone:'Asia/Jakarta'}).format(new Date(waktuFotoAbsensi));catatanFoto='[Foto selfie diambil '+waktuCatatan+' WIB; GPS '+lokasiFotoAbsensi+']';}
     var catatanKirim=isPengajuanLembur?catatanLembur:catatanReguler;if(catatanFoto)catatanKirim=(catatanKirim?catatanKirim+'\n':'')+catatanFoto;
-    const dataPaket = { nama: absenNamaUser, role: absenRoleUser, tipeAbsen: tipe, statusKehadiran: status, catatan: catatanKirim, fotoBase64: fotoBase64Data, lokasi: lokasiAktual, waktuFoto: waktuFotoAbsensi, lokasiFoto: lokasiFotoAbsensi, idWO: dataWO, isLembur: isPengajuanLembur, estimasiJamTiba: status==='Izin Telat'?document.getElementById('estimasiJamTiba').value:'' };
+    const dataPaket = { nama: absenNamaUser, role: absenRoleUser, tipeAbsen: tipe, statusKehadiran: status, catatan: catatanKirim, fotoBase64: fotoBase64Data, fotoLampiran: fotoLampiranBase64 || '', lokasi: lokasiAktual, waktuFoto: waktuFotoAbsensi, lokasiFoto: lokasiFotoAbsensi, idWO: dataWO, isLembur: isPengajuanLembur, estimasiJamTiba: status==='Izin Telat'?document.getElementById('estimasiJamTiba').value:'' };
     gdapRun
       .withSuccessHandler((respon) => {
           Swal.fire('Sukses!', respon, 'success').then(() => {
@@ -223,6 +355,7 @@ function kirimKeServer(tipe, status, catatanReguler, lokasiAktual) {
           var btnM = document.getElementById('btnMasuk'); var btnP = document.getElementById('btnPulang');
           if (btnM) { btnM.disabled = false; btnM.innerHTML = 'Absen masuk'; }
           if (btnP) { btnP.disabled = false; btnP.innerHTML = 'Absen pulang'; }
+          tampilkanTombolKirimUlang();
           Swal.fire('Koneksi Terputus', err.message, 'error');
       }).simpanDataAbsen(dataPaket);
 }

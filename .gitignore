@@ -27,3 +27,4 @@ node_modules/
 **/active-source-manifest.json
 **/domain/gis-manifest.json
 **/functions/_shared/domain/
+.aider*

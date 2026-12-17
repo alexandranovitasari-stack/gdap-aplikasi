@@ -67,6 +67,11 @@ function simpanDataAbsenDenganKunci_(data) {
     let namaFile = "Absen_" + data.nama.replace(/\s/g, "_") + "_" + new Date().getTime() + ".jpg";
     linkFoto = saveFileToDrive_(data.fotoBase64, namaFile);
   }
+  if (data.fotoLampiran && data.fotoLampiran !== "") {
+    validasiFotoAbsensi_(data.fotoLampiran, false);
+    let linkLampiran = saveFileToDrive_(data.fotoLampiran, "Lampiran_" + String(data.nama || "Karyawan").replace(/\s/g, "_") + "_" + new Date().getTime() + ".jpg");
+    data.catatan = (data.catatan ? data.catatan + "\n" : "") + "[Lampiran foto: " + linkLampiran + "]";
+  }
 
   if (data.statusKehadiran !== "Hadir") {
     sheet.appendRow([tanggal, data.nama, data.role, waktu, data.lokasi, linkFoto, "-", "-", "-", "0 Jam", "0 Jam", "0 Jam", "0 Jam", data.statusKehadiran, "", "", data.catatan]);

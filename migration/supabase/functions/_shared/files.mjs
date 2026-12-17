@@ -1,6 +1,6 @@
 import {Buffer} from 'node:buffer';
 import {sha256} from './credentials.mjs';
-const imageKeys=new Set(['fotoBase64','fotoKTP','fotoRumah','dataBase64']);
+const imageKeys=new Set(['fotoBase64','fotoKTP','fotoRumah','dataBase64','fotoLampiran']);
 const refPattern=/gdap-file:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/g;
 export function containsInternalReference(value){
  if(typeof value==='string')return value.includes('gdap-file:');
