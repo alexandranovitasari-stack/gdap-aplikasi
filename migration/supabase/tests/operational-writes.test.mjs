@@ -107,7 +107,7 @@ test('APK start requires a selfie, uses server identity, and does not duplicate 
  assert.throws(()=>createOperationalWrites(ctx).startShift(body),error=>error.code==='PHOTO_REQUIRED');
  const bytes=Buffer.alloc(80);bytes[0]=255;bytes[1]=216;bytes[78]=255;bytes[79]=217;const content=bytes.toString('base64');
  ctx.files={[createHash('sha256').update(content).digest('hex')]:{reference:'gdap-file:11111111-1111-4111-8111-111111111111'}};
- const plan=createOperationalWrites(ctx).startShift({...body,fotoBase64:'data:image/jpeg;base64,'+content});assert.equal(plan.result.started,true);assert.equal(plan.changes.Absensi.rows.at(-1)[1],ctx.actor.nama);assert.equal(plan.changes.Absensi.rows.at(-1)[5],ctx.files[Object.keys(ctx.files)[0]].reference);
+ const plan=createOperationalWrites(ctx).startShift({...body,fotoBase64:'data:image/jpeg;base64,'+content});assert.equal(plan.result.started,true);assert.equal(plan.changes.Absensi.rows.at(-1)[1],ctx.actor.nama);assert.equal(plan.changes.Absensi.rows.at(-1)[5],ctx.files[Object.keys(ctx.files)[0]].reference);assert.equal(plan.changes.Absensi.rows.at(-1)[16],'Masuk & Mulai Kerja dari APK');
  ctx.tables.Absensi=plan.changes.Absensi;const resumed=createOperationalWrites(ctx).startShift(body);assert.equal(resumed.result.alreadyWorking,true);assert.deepEqual(resumed.changes,{});
  ctx.tables.Absensi.rows.at(-1)[6]='23:59:59';assert.throws(()=>createOperationalWrites(ctx).startShift(body),error=>error.code==='ATTENDANCE_CLOSED');
 });

@@ -76,7 +76,7 @@ function simpanDataAbsenDenganKunci_(data) {
   }
 
   if (data.tipeAbsen === "Masuk") {
-    sheet.appendRow([tanggal, data.nama, data.role, waktu, data.lokasi, linkFoto, "", "", "", "", "", "", "", "", "", "", ""]);
+    sheet.appendRow([tanggal, data.nama, data.role, waktu, data.lokasi, linkFoto, "", "", "", "", "", "", "", "", "", "", data.catatan || ""]);
     sheet.getRange(sheet.getLastRow(),kolomAturanAbsensi_(sheet)).setValue(JSON.stringify(aturan));
     notifAbsensiDiizinkan_(data.nama, "MASUK KERJA", "Memulai Sesi", data.fotoBase64, data.lokasi); 
     return "Absen Masuk berhasil dicatat!";

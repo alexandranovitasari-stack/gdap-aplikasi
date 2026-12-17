@@ -14,6 +14,15 @@ test('Android defaults keep the DEV application and backend separate',async()=>{
  assert.match(build,/applicationId 'id\.gdap\.woabsensi\.dev'/);assert.match(props,/woApiUrl=https:\/\/ynfqolxzidbjvrujkbda\.supabase\.co\//);
  assert(!props.includes('jyhiiraqabfmsvvoqyqf'));assert(!props.includes('https://gdap-workspace.movingdrum16.chatgpt.site'));
 });
+test('attendance WebView camera access is limited to the trusted signed-in DEV work session',async()=>{
+ const activity=await fs.readFile(new URL('app/src/main/java/id/gdap/woabsensi/MainActivity.java',android),'utf8');
+ const policy=await fs.readFile(new URL('app/src/main/java/id/gdap/woabsensi/WebNavigationPolicy.java',android),'utf8');
+ assert.match(policy,/cameraRequest\(String origin,String current,String endpoint,String\[\] resources,boolean visible,boolean loggedIn,boolean working\)/);
+ assert.match(policy,/"android\.webkit\.resource\.VIDEO_CAPTURE"\.equals\(resources\[0\]\)/);
+ assert.match(activity,/cameraForPhoto\(\(\)->finishWebCamera\(\),\(\)->denyWebCamera\(\)\)/);
+ assert.match(activity,/request\.grant\(new String\[\]\{PermissionRequest\.RESOURCE_VIDEO_CAPTURE\}\)/);
+ assert.match(activity,/checkSelfPermission\(Manifest\.permission\.CAMERA\)/);
+});
 test('Android call presence polls incoming calls independently from GPS while backgrounded',async()=>{
  const manifest=await fs.readFile(new URL('app/src/main/AndroidManifest.xml',android),'utf8');
  const service=await fs.readFile(new URL('app/src/main/java/id/gdap/woabsensi/VoicePresenceService.java',android),'utf8');

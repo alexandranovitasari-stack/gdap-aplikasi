@@ -39,6 +39,8 @@ public class MainActivity extends Activity {
     private Uri captureUri;
     private PermissionRequest microphoneRequest;
     private String microphoneSession="";
+    private PermissionRequest webCameraRequest;
+    private String webCameraSession="";
     private static final int MICROPHONE_REQUEST=14;
     private static final int NATIVE_AUDIO_REQUEST=15;
     private String nativeAudioCall="",nativeAudioTag="";
@@ -332,6 +334,10 @@ public class MainActivity extends Activity {
         web.setWebChromeClient(new WebChromeClient(){
             @Override public void onPermissionRequest(PermissionRequest request){
                 runOnUiThread(()->{
+                    if(allowWebCamera(request)){
+                        webCameraRequest=request;JSONObject current=sessions.read();webCameraSession=current.optString("token");
+                        cameraForPhoto(()->finishWebCamera(),()->denyWebCamera());return;
+                    }
                     denyMicrophone();
                     if(!allowMicrophone(request)){request.deny();return;}
                     microphoneRequest=request;microphoneSession=sessions.read().optString("token");
@@ -339,7 +345,7 @@ public class MainActivity extends Activity {
                     else requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},MICROPHONE_REQUEST);
                 });
             }
-            @Override public void onPermissionRequestCanceled(PermissionRequest request){runOnUiThread(()->{if(microphoneRequest==request){microphoneRequest=null;microphoneSession="";}});}
+            @Override public void onPermissionRequestCanceled(PermissionRequest request){runOnUiThread(()->{if(microphoneRequest==request){microphoneRequest=null;microphoneSession="";}if(webCameraRequest==request){webCameraRequest=null;webCameraSession="";}});}
             @Override public void onProgressChanged(WebView view,int value){progress.setProgress(value);progress.setVisibility(value<100?View.VISIBLE:View.GONE);}
             @Override public void onGeolocationPermissionsShowPrompt(String origin,GeolocationPermissions.Callback callback){
                 callback.invoke(origin,visible&&GpsRuntime.locationPermission(MainActivity.this)&&GpsRuntime.locationEnabled(MainActivity.this)&&WebNavigationPolicy.geolocationOrigin(origin,BuildConfig.WEB_URL)&&sessions.read()!=null&&"WORK".equals(screen),false);
@@ -528,6 +534,13 @@ public class MainActivity extends Activity {
     }
     private boolean allowMicrophone(PermissionRequest request){
         return web!=null&&WebNavigationPolicy.microphoneRequest(request.getOrigin().toString(),web.getUrl(),BuildConfig.WEB_URL,request.getResources(),visible,sessions.read()!=null,"WORK".equals(screen));
+    }
+    private boolean allowWebCamera(PermissionRequest request){
+        return web!=null&&WebNavigationPolicy.cameraRequest(request.getOrigin().toString(),web.getUrl(),BuildConfig.WEB_URL,request.getResources(),visible,sessions.read()!=null,"WORK".equals(screen));
+    }
+    private void denyWebCamera(){PermissionRequest request=webCameraRequest;webCameraRequest=null;webCameraSession="";if(request!=null)request.deny();}
+    private void finishWebCamera(){
+        PermissionRequest request=webCameraRequest;if(request==null)return;JSONObject current=sessions.read();boolean grant=current!=null&&visible&&"WORK".equals(screen)&&webCameraSession.equals(current.optString("token"))&&checkSelfPermission(Manifest.permission.CAMERA)==android.content.pm.PackageManager.PERMISSION_GRANTED&&allowWebCamera(request);webCameraRequest=null;webCameraSession="";if(grant)request.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});else request.deny();
     }
     private void denyMicrophone(){if(microphoneRequest!=null){microphoneRequest.deny();microphoneRequest=null;}microphoneSession="";}
     private void finishMicrophone(){

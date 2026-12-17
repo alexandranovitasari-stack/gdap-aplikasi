@@ -5,6 +5,9 @@ final class WebNavigationPolicy {
     static boolean microphoneRequest(String origin,String current,String endpoint,String[] resources,boolean visible,boolean loggedIn,boolean working){
         return visible&&loggedIn&&working&&trusted(current,endpoint)&&geolocationOrigin(origin,endpoint)&&resources!=null&&resources.length==1&&"android.webkit.resource.AUDIO_CAPTURE".equals(resources[0]);
     }
+    static boolean cameraRequest(String origin,String current,String endpoint,String[] resources,boolean visible,boolean loggedIn,boolean working){
+        return visible&&loggedIn&&working&&trusted(current,endpoint)&&geolocationOrigin(origin,endpoint)&&resources!=null&&resources.length==1&&"android.webkit.resource.VIDEO_CAPTURE".equals(resources[0]);
+    }
     static boolean notificationSettings(String target,String current,String endpoint,boolean mainFrame,boolean gesture){
         return exactNavigation(target,"gdapmigration://notifications",current,endpoint,mainFrame,gesture);
     }

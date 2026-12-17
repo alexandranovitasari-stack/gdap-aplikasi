@@ -1,0 +1,11 @@
+Camera face detection assets
+
+Copyright 2019 Google LLC. All Rights Reserved.
+
+Bundled runtime: TensorFlow.js 4.22.0, https://www.npmjs.com/package/@tensorflow/tfjs
+Bundled detector: @tensorflow-models/blazeface 0.1.0,
+https://www.npmjs.com/package/@tensorflow-models/blazeface
+Model source: https://tfhub.dev/tensorflow/tfjs-model/blazeface/1/default/1
+
+These assets are distributed under the Apache License, Version 2.0. See
+../LICENSE-APACHE-2.0.txt for the license text.
